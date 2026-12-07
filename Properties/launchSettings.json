@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "Wireless Battery Monitor Widget (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "Wireless Battery Monitor Widget (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

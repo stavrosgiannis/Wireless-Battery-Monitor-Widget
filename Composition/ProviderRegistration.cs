@@ -1,0 +1,31 @@
+using Microsoft.Extensions.DependencyInjection;
+using Wireless_Battery_Monitor_Widget.Core;
+using Wireless_Battery_Monitor_Widget.Core.Providers;
+using Wireless_Battery_Monitor_Widget.Providers.Bluetooth;
+using Wireless_Battery_Monitor_Widget.Providers.Logitech;
+using Wireless_Battery_Monitor_Widget.Providers.SteelSeries;
+
+namespace Wireless_Battery_Monitor_Widget.Composition;
+
+/// <summary>
+/// Composition root for the battery side of the app. Adding a provider means one line in
+/// <see cref="AddBatteryProviders"/>; the monitor and the UI pick it up from the container.
+/// </summary>
+internal static class ProviderRegistration
+{
+    public static IServiceCollection AddBatteryProviders(this IServiceCollection services) => services
+        .AddProvider<BluetoothBatteryProvider>()
+        .AddReader<LogitechBatteryReader>()
+        .AddReader<SteelSeriesBatteryReader>()
+        .AddSingleton<BatteryMonitor>();
+
+    /// <summary>Registers a provider that schedules itself (watchers, push notifications).</summary>
+    private static IServiceCollection AddProvider<TProvider>(this IServiceCollection services)
+        where TProvider : class, IBatteryProvider =>
+        services.AddSingleton<IBatteryProvider, TProvider>();
+
+    /// <summary>Registers a reader that is polled by a <see cref="PollingBatteryProvider"/>.</summary>
+    private static IServiceCollection AddReader<TReader>(this IServiceCollection services)
+        where TReader : class, IBatteryReader, new() =>
+        services.AddSingleton<IBatteryProvider>(_ => new PollingBatteryProvider(new TReader()));
+}

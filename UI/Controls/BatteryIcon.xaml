@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="Wireless_Battery_Monitor_Widget.UI.Controls.BatteryIcon"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsTabStop="False">
+
+    <!--
+        The whole battery (outline, terminal nub, charge level and, while charging, the bolt) is ONE path
+        in ONE color, built in code on whole device pixels (BatteryGeometry). The bolt is part of that
+        path with the even-odd rule: it is cut out of the level and drawn solid on the empty part, so it
+        always contrasts and never splits the icon. ThemeResource brushes follow the hosting window's theme.
+    -->
+    <Grid x:Name="Root">
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup x:Name="LevelStates">
+                <VisualState x:Name="Normal" />
+                <VisualState x:Name="Low">
+                    <VisualState.Setters>
+                        <Setter Target="Shape.Fill" Value="#F78C1E" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Critical">
+                    <VisualState.Setters>
+                        <Setter Target="Shape.Fill" Value="#E8312F" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Charging">
+                    <VisualState.Setters>
+                        <Setter Target="Shape.Fill" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+
+        <Path
+            x:Name="Shape"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top"
+            Fill="{ThemeResource TextFillColorPrimaryBrush}" />
+    </Grid>
+</UserControl>
