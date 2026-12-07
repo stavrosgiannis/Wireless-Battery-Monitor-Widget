@@ -109,10 +109,10 @@ namespace Wireless_Battery_Monitor_Widget
         {
             var lines = devices
                 .Where(d => d.Battery is not null)
-                .Select(d => $"{d.Name}: {d.Battery!.Percent} %{(d.Battery.IsCharging == true ? " (lÃ¤dt)" : "")}")
+                .Select(d => $"{d.Name}: {d.Battery!.Percent} %{(d.Battery.IsCharging == true ? " (lädt)" : "")}")
                 .ToList();
             return lines.Count == 0
-                ? $"{AppName}\nKein GerÃ¤t mit Akkustand gefunden"
+                ? $"{AppName}\nKein Gerät mit Akkustand gefunden"
                 : string.Join("\n", lines);
         }
 
