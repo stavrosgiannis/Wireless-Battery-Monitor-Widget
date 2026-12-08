@@ -1,33 +1,43 @@
-using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Wireless_Battery_Monitor_Widget.Core.Devices;
 using Wireless_Battery_Monitor_Widget.UI.Controls;
 
 namespace Wireless_Battery_Monitor_Widget.UI;
 
-/// <summary>One device row: icon, name, connection / charging line, optional spare battery, level.</summary>
-internal static class FlyoutRow
+/// <summary>
+/// One device on the "Geräte" tab: icon tile, name, "Verbunden · LIGHTSPEED" (· ⚡ Lädt), extra batteries
+/// such as "Akku in der Basis 80%", and on the right the battery icon with the level.
+/// </summary>
+internal static class DeviceCard
 {
-    /// <summary>Styles from the flyout's XAML, so colors follow its theme.</summary>
-    public sealed record Styles(Style Secondary, Style ChargingIcon);
+    private const double IconTileSize = 40;
+    private const double DeviceGlyphSize = 20;
+    private const double LevelIconSize = 20;
+    private const double ExtraIconSize = 12;
+    private const double PercentMinWidth = 40;
+
+    /// <summary>Styles from DevicesView.xaml (so colors follow the window's theme) and the battery thresholds.</summary>
+    public sealed record Styles(Style Card, Style IconTile, Style Name, Style Secondary, Style Charging, Style ChargingIcon, Style Percent, BatteryLevels Levels);
 
     public static FrameworkElement Create(WirelessDevice device, Styles styles)
     {
-        var grid = new Grid { Padding = new Thickness(12, 8, 12, 8), ColumnSpacing = 12 };
+        var grid = new Grid { ColumnSpacing = 12 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        grid.Children.Add(new FontIcon
+        grid.Children.Add(new Border
         {
-            Glyph = Glyphs.ForDevice(device.Kind),
-            FontSize = 20,
-            VerticalAlignment = VerticalAlignment.Center,
+            Style = styles.IconTile,
+            Width = IconTileSize,
+            Height = IconTileSize,
+            Child = new FontIcon { Glyph = Glyphs.ForDevice(device.Kind), FontSize = DeviceGlyphSize },
         });
 
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = device.Name, TextTrimming = TextTrimming.CharacterEllipsis });
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1 };
+        text.Children.Add(new TextBlock { Text = device.Name, Style = styles.Name });
         text.Children.Add(CreateDetailLine(device, styles));
         foreach (var extra in device.ExtraBatteries)
             text.Children.Add(CreateExtraBatteryLine(extra, styles));
@@ -38,41 +48,36 @@ internal static class FlyoutRow
         Grid.SetColumn(level, 2);
         grid.Children.Add(level);
 
-        ToolTipService.SetToolTip(grid, device.Name);
-        return grid;
+        var card = new Border { Style = styles.Card, Child = grid };
+        AutomationProperties.SetName(card, AccessibleText(device));
+        ToolTipService.SetToolTip(card, device.Name);
+        return card;
     }
 
-    /// <summary>"LIGHTSPEED · ⚡ lädt" in small secondary text.</summary>
+    /// <summary>"Verbunden · LIGHTSPEED", followed by "· ⚡ Lädt" while charging.</summary>
     private static FrameworkElement CreateDetailLine(WirelessDevice device, Styles styles)
     {
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        line.Children.Add(Secondary(ConnectionText(device), styles));
+        line.Children.Add(Secondary(DetailText(device), styles));
         if (device.Battery?.IsCharging == true)
         {
             line.Children.Add(Secondary("·", styles));
             line.Children.Add(new FontIcon { Glyph = Glyphs.Lightning, Style = styles.ChargingIcon });
-            line.Children.Add(Secondary("lädt", styles));
+            line.Children.Add(new TextBlock { Text = Strings.Get("DeviceCharging"), Style = styles.Charging });
         }
         return line;
     }
 
-    /// <summary>"🔋 Akku in der Basis 100% · lädt", e.g. for the spare battery in a base station's slot.</summary>
+    /// <summary>"🔋 Akku in der Basis 100% · Lädt", e.g. for the spare battery in a base station's slot.</summary>
     private static FrameworkElement CreateExtraBatteryLine(ExtraBattery extra, Styles styles)
     {
         int percent = extra.State.Percent;
         bool isCharging = extra.State.IsCharging == true;
-        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        line.Children.Add(BatteryIcon.Create(percent, isCharging, 12));
-        line.Children.Add(Secondary($"{ExtraBatteryText(extra.Kind)} {percent}%" + (isCharging ? " · lädt" : ""), styles));
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 2, 0, 0) };
+        line.Children.Add(BatteryIcon.Create(percent, isCharging, ExtraIconSize, styles.Levels));
+        line.Children.Add(Secondary(ExtraBatteryText(extra), styles));
         return line;
     }
-
-    private static string ExtraBatteryText(ExtraBatteryKind kind) => kind switch
-    {
-        ExtraBatteryKind.ChargingSlot => "Akku in der Basis",
-        ExtraBatteryKind.ChargingCase => "Ladecase",
-        _ => "Zusatzakku",
-    };
 
     private static FrameworkElement CreateLevel(WirelessDevice device, Styles styles)
     {
@@ -85,30 +90,54 @@ internal static class FlyoutRow
         if (device.Battery is not { } battery)
         {
             panel.Children.Add(Secondary("–", styles));
-            ToolTipService.SetToolTip(panel, "Kein Akkuwert verfügbar");
+            ToolTipService.SetToolTip(panel, Strings.Get("DeviceNoLevel"));
             return panel;
         }
 
-        panel.Children.Add(BatteryIcon.Create(battery.Percent, battery.IsCharging == true, 20));
-        panel.Children.Add(new TextBlock
-        {
-            Text = $"{battery.Percent}%",
-            FontWeight = FontWeights.SemiBold,
-            MinWidth = 36,
-            TextAlignment = TextAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
+        panel.Children.Add(BatteryIcon.Create(battery.Percent, battery.IsCharging == true, LevelIconSize, styles.Levels));
+        panel.Children.Add(new TextBlock { Text = $"{battery.Percent}%", Style = styles.Percent, MinWidth = PercentMinWidth });
         return panel;
     }
 
+    private static string DetailText(WirelessDevice device)
+    {
+        string connected = Strings.Get("DeviceConnected");
+        string connection = ConnectionText(device);
+        return connection.Length == 0 ? connected : $"{connected} · {connection}";
+    }
+
+    private static string ExtraBatteryText(ExtraBattery extra) =>
+        $"{ExtraBatteryName(extra.Kind)} {extra.State.Percent}%"
+        + (extra.State.IsCharging == true ? $" · {Strings.Get("DeviceCharging")}" : "");
+
+    private static string ExtraBatteryName(ExtraBatteryKind kind) => kind switch
+    {
+        ExtraBatteryKind.ChargingSlot => Strings.Get("ExtraBatteryChargingSlot"),
+        ExtraBatteryKind.ChargingCase => Strings.Get("ExtraBatteryChargingCase"),
+        _ => Strings.Get("ExtraBatteryOther"),
+    };
+
     private static string ConnectionText(WirelessDevice device) => device.Connection switch
     {
-        ConnectionType.BluetoothLe or ConnectionType.BluetoothClassic => "Bluetooth",
-        ConnectionType.UsbReceiver => device.ReceiverName ?? "Funkempfänger",
-        ConnectionType.BaseStation => "Basisstation",
-        ConnectionType.UsbCable => "USB-Kabel",
+        ConnectionType.BluetoothLe or ConnectionType.BluetoothClassic => Strings.Get("ConnectionBluetooth"),
+        ConnectionType.UsbReceiver => device.ReceiverName ?? Strings.Get("ConnectionReceiver"),
+        ConnectionType.BaseStation => Strings.Get("ConnectionBaseStation"),
+        ConnectionType.UsbCable => Strings.Get("ConnectionUsbCable"),
         _ => "",
     };
+
+    /// <summary>What a screen reader announces for the card.</summary>
+    private static string AccessibleText(WirelessDevice device)
+    {
+        var parts = new List<string> { device.Name, DetailText(device) };
+        if (device.Battery is { } battery)
+        {
+            parts.Add($"{battery.Percent}%");
+            if (battery.IsCharging == true) parts.Add(Strings.Get("DeviceCharging"));
+        }
+        parts.AddRange(device.ExtraBatteries.Select(ExtraBatteryText));
+        return string.Join(", ", parts);
+    }
 
     private static TextBlock Secondary(string text, Styles styles) => new() { Text = text, Style = styles.Secondary };
 }

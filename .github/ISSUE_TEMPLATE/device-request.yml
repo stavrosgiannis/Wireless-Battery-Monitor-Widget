@@ -1,0 +1,46 @@
+name: Geräteanfrage / Device request
+description: Ein Gerät wird nicht erkannt oder zeigt keinen Akkustand. / A device is not detected or shows no battery level.
+title: "[Gerät] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Am einfachsten geht es aus der App: **Allgemein › Kompatibilität anfragen › Anfrage auf GitHub erstellen** füllt die Felder unten aus.
+        The easiest way is from the app: **General › Request compatibility › Create request on GitHub** fills in the fields below.
+
+        Die Daten enthalten keine Seriennummern, Benutzer- oder Computernamen. / The data contains no serial numbers, user or machine names.
+  - type: input
+    id: device
+    attributes:
+      label: Gerät / Device
+      description: Hersteller und Modell, z. B. „Logitech G Pro X Superlight 2“. / Brand and model.
+      placeholder: Logitech G Pro X Superlight 2
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: App-Version / App version
+    validations:
+      required: false
+  - type: input
+    id: windows
+    attributes:
+      label: Windows-Version / Windows version
+    validations:
+      required: false
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Gerätedaten / Device data
+      description: Aus der App kopiert. / Copied from the app.
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anmerkungen / Notes
+      description: Verbindung (Empfänger, Kabel, Bluetooth), was die Hersteller-Software anzeigt, … / Connection (receiver, cable, Bluetooth), what the vendor software shows, …
+    validations:
+      required: false

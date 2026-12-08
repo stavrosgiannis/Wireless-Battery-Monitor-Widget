@@ -29,6 +29,9 @@ internal static class LogitechDevices
 
     private const string DefaultReceiverFamily = "LIGHTSPEED";
 
+    /// <summary>Every receiver family name (search terms for the compatibility check).</summary>
+    public static IEnumerable<string> ReceiverFamilyNames => ReceiverFamilies.Values.Append(DefaultReceiverFamily).Distinct();
+
     public static string ReceiverFamily(ushort? productId) =>
         productId is ushort pid && ReceiverFamilies.TryGetValue(pid, out var name) ? name : DefaultReceiverFamily;
 }

@@ -6,9 +6,11 @@
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
   xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   xmlns:systemai="http://schemas.microsoft.com/appx/manifest/systemai/windows10"
-  IgnorableNamespaces="uap uap5 uap10 rescap systemai">
+  IgnorableNamespaces="uap uap5 uap10 com desktop rescap systemai">
 
   <Identity
     Name="9f8676b6-fd41-4633-9c94-56dc765f905b"
@@ -53,6 +55,17 @@
         <uap5:Extension Category="windows.startupTask">
           <uap5:StartupTask TaskId="WirelessBatteryMonitorStartup" Enabled="false" DisplayName="Wireless Battery Monitor" />
         </uap5:Extension>
+        <!-- Windows notifications (Services/Notifications): a click starts or activates the app. -->
+        <desktop:Extension Category="windows.toastNotificationActivation">
+          <desktop:ToastNotificationActivation ToastActivatorCLSID="8A35788A-70DE-4857-8EDA-2AB6D2A5CD9C" />
+        </desktop:Extension>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="Wireless Battery Monitor Widget.exe" Arguments="----AppNotificationActivated:" DisplayName="Notification activator">
+              <com:Class Id="8A35788A-70DE-4857-8EDA-2AB6D2A5CD9C" DisplayName="Notification activator" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
       </Extensions>
     </Application>
   </Applications>

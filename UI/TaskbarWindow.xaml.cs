@@ -5,6 +5,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
 using Windows.Graphics;
@@ -12,6 +13,7 @@ using WinUIEx;
 using Wireless_Battery_Monitor_Widget.Core;
 using Wireless_Battery_Monitor_Widget.Core.Devices;
 using Wireless_Battery_Monitor_Widget.Interop;
+using Wireless_Battery_Monitor_Widget.Services.Settings;
 using Wireless_Battery_Monitor_Widget.UI.Controls;
 
 namespace Wireless_Battery_Monitor_Widget.UI
@@ -27,13 +29,14 @@ namespace Wireless_Battery_Monitor_Widget.UI
     public sealed partial class TaskbarWindow : Window
     {
         private const double SegmentHeight = 36;     // DIPs, taskbar is 48 DIPs high
+        private const double PulseMinOpacity = 0.35;
+        private static readonly Duration PulseDuration = new(TimeSpan.FromMilliseconds(900));
         private static readonly TimeSpan PlacementInterval = TimeSpan.FromMilliseconds(750);
 
         private readonly nint _hwnd;
         private readonly BatteryMonitor _monitor;
         private readonly Action<RectInt32> _onSegmentClick;
-        private readonly TaskbarPillPositionSettings _positionSettings;
-        private TaskbarPillPosition? _position; // null: default place left of the tray
+        private readonly AppSettings _settings;
         private readonly DispatcherQueueTimer _placementTimer;
         private readonly DispatcherQueueTimer _occupancySettleTimer;
         private readonly WinEventWatcher _shellWatcher;
@@ -44,13 +47,12 @@ namespace Wireless_Battery_Monitor_Widget.UI
         private bool _isClosed;
 
         /// <param name="onSegmentClick">Called with the pill's screen bounds when it is clicked (opens the flyout above it).</param>
-        public TaskbarWindow(BatteryMonitor monitor, TaskbarPillPositionSettings positionSettings, Action<RectInt32> onSegmentClick)
+        public TaskbarWindow(BatteryMonitor monitor, AppSettings settings, Action<RectInt32> onSegmentClick)
         {
             InitializeComponent();
             _monitor = monitor;
             _onSegmentClick = onSegmentClick;
-            _positionSettings = positionSettings;
-            _position = positionSettings.Load();
+            _settings = settings;
 
             _hwnd = Win32Interop.GetWindowFromWindowId(AppWindow.Id);
 
@@ -68,17 +70,24 @@ namespace Wireless_Battery_Monitor_Widget.UI
 
             ApplyTaskbarTheme();
             InitializeDrag();
+            _hoverTimer = DispatcherQueue.CreateTimer();
+            _hoverTimer.Interval = HoverPollInterval;
+            _hoverTimer.Tick += (_, _) => CheckHover();
+            LoadSettings();
             _occupancy = new TaskbarOccupancy(DispatcherQueue, UpdatePlacement);
 
             // The pill's natural width changes with its content; resize the window to match.
             Pill.SizeChanged += (_, _) => UpdatePlacement();
 
             _monitor.DevicesChanged += OnDevicesChanged;
+            _settings.Changed += OnSettingChanged;
             Closed += (_, _) =>
             {
                 _isClosed = true;
                 _monitor.DevicesChanged -= OnDevicesChanged;
+                _settings.Changed -= OnSettingChanged;
                 _placementTimer?.Stop();
+                _hoverTimer.Stop();
                 _occupancySettleTimer?.Stop();
                 _shellWatcher?.Dispose();
                 _occupancy.Dispose();
@@ -158,7 +167,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
             };
             content.Children.Add(new FontIcon { Glyph = Glyphs.ForDevice(device.Kind), FontSize = 15 });
 
-            content.Children.Add(BatteryIcon.Create(percent, charging, 17));
+            content.Children.Add(BatteryIcon.Create(percent, charging, 17, _levels));
 
             content.Children.Add(new TextBlock
             {
@@ -190,6 +199,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
             };
             segment.PointerExited += (s, _) =>
                 ((Border)s).Background = new SolidColorBrush(Colors.Transparent);
+            if (_blinkWhenLow && !charging && _levels.IsLow(percent)) Pulse(content);
 
             return segment;
         }
@@ -201,12 +211,29 @@ namespace Wireless_Battery_Monitor_Widget.UI
             _ => "Zusatzakku",
         };
 
-        /// <summary>Forgets the dragged position and returns the pill to its default place left of the tray.</summary>
-        public void ResetPosition()
+        /// <summary>
+        /// Gently pulses a low segment's content while it is shown (opacity only: an independent animation
+        /// that runs on the compositor, not the UI thread).
+        /// </summary>
+        private static void Pulse(UIElement target)
         {
-            _positionSettings.Clear();
-            _position = null;
-            UpdatePlacement();
+            var animation = new DoubleAnimation
+            {
+                From = 1,
+                To = PulseMinOpacity,
+                Duration = PulseDuration,
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+            };
+            Storyboard.SetTarget(animation, target);
+            Storyboard.SetTargetProperty(animation, nameof(UIElement.Opacity));
+            var storyboard = new Storyboard { Children = { animation } };
+            if (target is FrameworkElement element)
+            {
+                element.Loaded += (_, _) => storyboard.Begin();
+                element.Unloaded += (_, _) => storyboard.Stop();
+            }
         }
 
         private void SetVisible(bool visible)

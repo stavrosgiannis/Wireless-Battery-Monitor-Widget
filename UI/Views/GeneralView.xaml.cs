@@ -1,0 +1,84 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Wireless_Battery_Monitor_Widget.Services.Diagnostics;
+using Wireless_Battery_Monitor_Widget.Services.Notifications;
+using Wireless_Battery_Monitor_Widget.Services.Settings;
+
+namespace Wireless_Battery_Monitor_Widget.UI.Views;
+
+/// <summary>What the "Allgemein" tab works with.</summary>
+/// <param name="Restart">Restarts the app (after a language change).</param>
+public sealed record GeneralViewServices(
+    AppSettings Settings, BatteryAlerts Alerts, NotificationService Notifications, DeviceReportBuilder Reports, Action Restart);
+
+/// <summary>
+/// The "Allgemein" tab: Widget-Position, Verhalten, Benachrichtigungen, System and Kompatibilität
+/// anfragen (one partial file per panel). Every control writes its setting at once; the controls
+/// follow <see cref="AppSettings.Changed"/>, so changes made elsewhere (tray menu, dragging the pill,
+/// reset) show up live.
+/// </summary>
+public sealed partial class GeneralView : UserControl
+{
+    private GeneralViewServices? _services;
+    private Dictionary<ToggleSwitch, (Func<bool> Get, Action<bool> Set)> _toggles = [];
+    private bool _isLoading; // controls are being set from the settings: no write-back
+
+    public GeneralView()
+    {
+        InitializeComponent();
+    }
+
+    private AppSettings Settings => _services!.Settings;
+
+    public void Initialize(GeneralViewServices services)
+    {
+        _services = services;
+        var s = services.Settings;
+        _toggles = new()
+        {
+            [WarnNoRoomToggle] = (() => s.WarnWhenNoRoom, v => s.WarnWhenNoRoom = v),
+            [AlwaysOnTopToggle] = (() => s.AlwaysOnTop, v => s.AlwaysOnTop = v),
+            [HideOnHoverToggle] = (() => s.HideOnHover, v => s.HideOnHover = v),
+            [InteractiveToggle] = (() => s.PillInteractive, v => s.PillInteractive = v),
+            [NotificationsToggle] = (() => s.NotificationsEnabled, v => s.NotificationsEnabled = v),
+            [NotifyLowToggle] = (() => s.NotifyLowBattery, v => s.NotifyLowBattery = v),
+            [NotifyConnectionToggle] = (() => s.NotifyConnection, v => s.NotifyConnection = v),
+            [NotifyFullToggle] = (() => s.NotifyFullyCharged, v => s.NotifyFullyCharged = v),
+            [BlinkToggle] = (() => s.BlinkWhenLow, v => s.BlinkWhenLow = v),
+        };
+        FooterText.Text = Strings.Format("GeneralFooter", DeviceReportBuilder.AppVersion);
+        NotificationsUnavailableText.Visibility = services.Notifications.IsAvailable ? Visibility.Collapsed : Visibility.Visible;
+        s.Changed += (_, _) => DispatcherQueue.TryEnqueue(Refresh);
+        Refresh();
+    }
+
+    /// <summary>Re-reads every setting into the controls (also the monitor list, which can change any time).</summary>
+    public void Refresh()
+    {
+        if (_services is null) return;
+        _isLoading = true;
+        try
+        {
+            foreach (var (toggle, binding) in _toggles) toggle.IsOn = binding.Get();
+            NotificationOptions.Opacity = Settings.NotificationsEnabled ? 1 : 0.5;
+            NotificationOptions.IsHitTestVisible = Settings.NotificationsEnabled;
+            RefreshPosition();
+            RefreshThreshold();
+            RefreshSystem();
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    /// <summary>Scrolls the tab to "Kompatibilität anfragen" (from "Fehlt ein Gerät?").</summary>
+    public void BringCompatibilityIntoView() =>
+        CompatibilityHeader.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0, AnimationDesired = true });
+
+    private void Toggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || sender is not ToggleSwitch toggle || !_toggles.TryGetValue(toggle, out var binding)) return;
+        binding.Set(toggle.IsOn);
+    }
+}

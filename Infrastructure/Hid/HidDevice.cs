@@ -85,7 +85,7 @@ internal sealed class HidDevice : IDisposable
 
     public void Dispose() => _stream.Dispose();
 
-    private static class NativeHid
+    internal static class NativeHid
     {
         public const uint GENERIC_READ = 0x80000000;
         public const uint GENERIC_WRITE = 0x40000000;
@@ -132,21 +132,50 @@ internal sealed class HidDevice : IDisposable
         [DllImport("hid.dll")]
         private static extern int HidP_GetCaps(nint preparsedData, out HidpCaps caps);
 
-        public static bool TryGetReportLengths(SafeFileHandle handle, out int input, out int output)
+        public static bool TryGetReportLengths(SafeFileHandle handle, out int input, out int output) =>
+            TryGetReportLengths(handle, out input, out output, out _) && input > 0 && output > 0;
+
+        /// <summary>Input, output and feature report sizes (including the report id byte; 0: none).</summary>
+        public static bool TryGetReportLengths(SafeFileHandle handle, out int input, out int output, out int feature)
         {
-            input = output = 0;
+            input = output = feature = 0;
             if (!HidD_GetPreparsedData(handle, out nint data)) return false;
             try
             {
                 if (HidP_GetCaps(data, out var caps) != HIDP_STATUS_SUCCESS) return false;
                 input = caps.InputReportByteLength;
                 output = caps.OutputReportByteLength;
-                return input > 0 && output > 0;
+                feature = caps.FeatureReportByteLength;
+                return true;
             }
             finally
             {
                 HidD_FreePreparsedData(data);
             }
+        }
+
+        private const int MaxHidStringBytes = 254; // USB string descriptors hold at most 126 characters
+
+        [DllImport("hid.dll")]
+        [return: MarshalAs(UnmanagedType.U1)]
+        private static extern bool HidD_GetManufacturerString(SafeFileHandle device, byte[] buffer, int length);
+
+        [DllImport("hid.dll")]
+        [return: MarshalAs(UnmanagedType.U1)]
+        private static extern bool HidD_GetProductString(SafeFileHandle device, byte[] buffer, int length);
+
+        public static string? ManufacturerString(SafeFileHandle device) =>
+            ReadString(buffer => HidD_GetManufacturerString(device, buffer, buffer.Length));
+
+        public static string? ProductString(SafeFileHandle device) =>
+            ReadString(buffer => HidD_GetProductString(device, buffer, buffer.Length));
+
+        private static string? ReadString(Func<byte[], bool> read)
+        {
+            var buffer = new byte[MaxHidStringBytes + 2];
+            if (!read(buffer)) return null;
+            string text = System.Text.Encoding.Unicode.GetString(buffer).TrimEnd('\0').Trim();
+            return text.Length > 0 ? text : null;
         }
     }
 }

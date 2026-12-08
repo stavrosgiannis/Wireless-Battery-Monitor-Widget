@@ -10,7 +10,9 @@ namespace Wireless_Battery_Monitor_Widget.UI
     /// from the anchored edge; without one, left of the tray on the primary taskbar. In both cases it is
     /// moved to the nearest gap between the shell's own buttons (<see cref="TaskbarOccupancy"/>), without
     /// changing what is saved, so it returns once room is free again; if its taskbar has no gap wide
-    /// enough, it goes to the default place. Sized for the DPI of the taskbar's monitor.
+    /// enough, it goes to the default place. The default place is on the monitor chosen in the settings
+    /// (the primary one if none or gone); in fixed mode the pill is always there.
+    /// Sized for the DPI of the taskbar's monitor.
     /// </summary>
     public sealed partial class TaskbarWindow
     {
@@ -27,7 +29,8 @@ namespace Wireless_Battery_Monitor_Widget.UI
         private int _ticksSinceOccupancyRefresh;
         private int _settleScansLeft;
 
-        private readonly record struct Placement(Taskbar Taskbar, RectInt32 Bounds);
+        /// <param name="HasNoRoom">No free gap was wide enough: the pill overlaps the taskbar's buttons.</param>
+        private readonly record struct Placement(Taskbar Taskbar, RectInt32 Bounds, bool HasNoRoom);
 
         private void UpdatePlacement()
         {
@@ -45,35 +48,43 @@ namespace Wireless_Battery_Monitor_Widget.UI
             }
 
             _pillTaskbar = placement.Taskbar;
+            ReportRoom(placement.HasNoRoom);
             Native.RestoreIfMinimized(_hwnd);
             // Compared with the real window, which the system rescales when it lands on another DPI.
             if (!IsWindowAt(placement.Bounds)) AppWindow.MoveAndResize(placement.Bounds);
             _lastBounds = placement.Bounds;
 
-            SetVisible(true);
-            Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, 0, 0, 0, 0,
-                Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER);
+            SetVisible(!_isHoverHidden);
+            if (_alwaysOnTop)
+                Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, 0, 0, 0, 0,
+                    Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER);
         }
 
         private Placement? ResolvePlacement()
         {
-            Taskbar? primary = _taskbars.FirstOrDefault(t => t.IsPrimary) ?? _taskbars.FirstOrDefault();
-            if (_position is { } position)
+            Taskbar? fallback = DefaultTaskbar();
+            if (EffectivePosition is { } position)
             {
-                Taskbar? taskbar = SavedTaskbar(position) ?? primary;
+                Taskbar? taskbar = SavedTaskbar(position) ?? fallback;
                 if (taskbar is null || !taskbar.IsVisible) return null; // hidden (auto-hide): the pill too
                 var size = PixelSize(taskbar);
                 int desired = position.ToWindowLeft(taskbar.Bounds.Left, taskbar.Bounds.Right, size.Width, taskbar.Scale);
                 if (FitLeft(taskbar, desired, size.Width) is int left)
-                    return new Placement(taskbar, BoundsOn(taskbar, left, size));
+                    return new Placement(taskbar, BoundsOn(taskbar, left, size), HasNoRoom: false);
                 // No gap wide enough on that taskbar: the default place.
             }
 
-            if (primary is not { IsVisible: true }) return null;
-            var primarySize = PixelSize(primary);
-            int defaultLeft = DefaultLeft(primary, primarySize.Width);
-            return new Placement(primary, BoundsOn(primary, FitLeft(primary, defaultLeft, primarySize.Width) ?? defaultLeft, primarySize));
+            if (fallback is not { IsVisible: true }) return null;
+            var defaultSize = PixelSize(fallback);
+            int defaultLeft = DefaultLeft(fallback, defaultSize.Width);
+            int? fitted = FitLeft(fallback, defaultLeft, defaultSize.Width);
+            return new Placement(fallback, BoundsOn(fallback, fitted ?? defaultLeft, defaultSize), HasNoRoom: fitted is null);
         }
+
+        /// <summary>The taskbar of the default place: the chosen monitor's, else the primary one.</summary>
+        private Taskbar? DefaultTaskbar() =>
+            (_monitorId is { } id ? Taskbars.OnMonitor(_taskbars, id) : null)
+            ?? _taskbars.FirstOrDefault(t => t.IsPrimary) ?? _taskbars.FirstOrDefault();
 
         private Taskbar? SavedTaskbar(TaskbarPillPosition position) =>
             position.MonitorId is { } id ? Taskbars.OnMonitor(_taskbars, id) : null;
@@ -151,9 +162,10 @@ namespace Wireless_Battery_Monitor_Widget.UI
                 return;
             }
 
-            var saved = _position is { } position ? SavedTaskbar(position) : null;
+            var saved = EffectivePosition is { } position ? SavedTaskbar(position) : null;
+            var fallback = DefaultTaskbar();
             _occupancy.Refresh(_taskbars.Where(t =>
-                t.IsPrimary || t.Hwnd == _pillTaskbar?.Hwnd || t.Hwnd == saved?.Hwnd));
+                t.IsPrimary || t.Hwnd == _pillTaskbar?.Hwnd || t.Hwnd == saved?.Hwnd || t.Hwnd == fallback?.Hwnd));
         }
     }
 }

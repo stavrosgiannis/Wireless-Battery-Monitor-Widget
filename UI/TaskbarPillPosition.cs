@@ -1,5 +1,3 @@
-using Wireless_Battery_Monitor_Widget.Services.Settings;
-
 namespace Wireless_Battery_Monitor_Widget.UI;
 
 public enum TaskbarEdge
@@ -38,39 +36,4 @@ public sealed record TaskbarPillPosition(TaskbarEdge Anchor, double OffsetDip, s
     /// <summary>Keeps a window of <paramref name="width"/> completely inside the taskbar (left edge wins if too wide).</summary>
     public static int ClampLeft(int left, int taskbarLeft, int taskbarRight, int width) =>
         Math.Max(taskbarLeft, Math.Min(left, taskbarRight - width));
-}
-
-/// <summary>Loads and saves the user's <see cref="TaskbarPillPosition"/>; none saved means the default place.</summary>
-public sealed class TaskbarPillPositionSettings(ISettingsStore store)
-{
-    private const string AnchorKey = "TaskbarPill.Anchor";
-    private const string OffsetKey = "TaskbarPill.OffsetDip";
-    private const string MonitorKey = "TaskbarPill.Monitor";
-
-    public TaskbarPillPosition? Load()
-    {
-        if (!store.TryGet<string>(AnchorKey, out var anchorText)
-            || !Enum.TryParse<TaskbarEdge>(anchorText, out var anchor)
-            || !Enum.IsDefined(anchor)
-            || !store.TryGet<double>(OffsetKey, out var offset)
-            || !double.IsFinite(offset) || offset < 0)
-            return null;
-        string? monitor = store.TryGet<string>(MonitorKey, out var id) && !string.IsNullOrWhiteSpace(id) ? id : null;
-        return new TaskbarPillPosition(anchor, offset, monitor);
-    }
-
-    public void Save(TaskbarPillPosition position)
-    {
-        store.Set(AnchorKey, position.Anchor.ToString());
-        store.Set(OffsetKey, position.OffsetDip);
-        if (position.MonitorId is { } monitor) store.Set(MonitorKey, monitor);
-        else store.Remove(MonitorKey);
-    }
-
-    public void Clear()
-    {
-        store.Remove(AnchorKey);
-        store.Remove(OffsetKey);
-        store.Remove(MonitorKey);
-    }
 }

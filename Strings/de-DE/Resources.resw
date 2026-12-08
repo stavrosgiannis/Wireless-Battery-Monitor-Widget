@@ -1,0 +1,372 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AppDisplayName" xml:space="preserve">
+    <value>Akku-Monitor</value>
+    <comment>App name in the window header and the tray</comment>
+  </data>
+  <data name="HeaderDevicesNone" xml:space="preserve">
+    <value>Kein Gerät verbunden</value>
+    <comment>Header subtitle</comment>
+  </data>
+  <data name="HeaderDevicesOne" xml:space="preserve">
+    <value>1 Gerät verbunden</value>
+    <comment>Header subtitle</comment>
+  </data>
+  <data name="HeaderDevicesMany" xml:space="preserve">
+    <value>{0} Geräte verbunden</value>
+    <comment>Header subtitle; {0} = count</comment>
+  </data>
+  <data name="RefreshNow" xml:space="preserve">
+    <value>Jetzt aktualisieren</value>
+    <comment>Header button tooltip and tray item</comment>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Schließen</value>
+    <comment>Header button tooltip</comment>
+  </data>
+  <data name="TabDevices.Text" xml:space="preserve">
+    <value>Geräte</value>
+    <comment>Tab</comment>
+  </data>
+  <data name="TabGeneral.Text" xml:space="preserve">
+    <value>Allgemein</value>
+    <comment>Tab</comment>
+  </data>
+  <data name="TabAppearance.Text" xml:space="preserve">
+    <value>Aussehen</value>
+    <comment>Tab</comment>
+  </data>
+  <data name="AppearancePlaceholderTitle.Text" xml:space="preserve">
+    <value>Kommt bald</value>
+  </data>
+  <data name="AppearancePlaceholderBody.Text" xml:space="preserve">
+    <value>Hier findest du bald die Einstellungen für Erscheinungsbild, Symbole und Animationen.</value>
+  </data>
+  <data name="DevicesSectionHeader.Text" xml:space="preserve">
+    <value>Verbunden</value>
+    <comment>Section header above the device cards</comment>
+  </data>
+  <data name="DevicesEmptyTitle.Text" xml:space="preserve">
+    <value>Kein Gerät gefunden</value>
+    <comment>Empty state</comment>
+  </data>
+  <data name="DevicesEmptyBody.Text" xml:space="preserve">
+    <value>Schalte dein kabelloses Gerät ein oder verbinde es mit dem PC – es erscheint dann automatisch hier.</value>
+    <comment>Empty state</comment>
+  </data>
+  <data name="DevicesSearching" xml:space="preserve">
+    <value>Suche Geräte…</value>
+    <comment>Status line</comment>
+  </data>
+  <data name="DevicesRefreshing" xml:space="preserve">
+    <value>Aktualisiere…</value>
+    <comment>Status line</comment>
+  </data>
+  <data name="DevicesUpdatedAt" xml:space="preserve">
+    <value>Aktualisiert um {0:HH:mm} Uhr</value>
+    <comment>Status line; {0} = time</comment>
+  </data>
+  <data name="MissingDeviceExpander.Header" xml:space="preserve">
+    <value>Fehlt ein Gerät?</value>
+    <comment>Expander below the device list</comment>
+  </data>
+  <data name="MissingDeviceText.Text" xml:space="preserve">
+    <value>Nicht jedes Gerät meldet seinen Akkustand an Windows. Sag uns, welches Gerät fehlt – wir prüfen, ob wir es unterstützen können.</value>
+  </data>
+  <data name="MissingDeviceButton.Content" xml:space="preserve">
+    <value>Kompatibilität anfragen</value>
+  </data>
+  <data name="DeviceConnected" xml:space="preserve">
+    <value>Verbunden</value>
+    <comment>Device card detail line</comment>
+  </data>
+  <data name="DeviceCharging" xml:space="preserve">
+    <value>Lädt</value>
+    <comment>Device card</comment>
+  </data>
+  <data name="DeviceNoLevel" xml:space="preserve">
+    <value>Kein Akkuwert verfügbar</value>
+    <comment>Tooltip</comment>
+  </data>
+  <data name="ConnectionBluetooth" xml:space="preserve">
+    <value>Bluetooth</value>
+  </data>
+  <data name="ConnectionReceiver" xml:space="preserve">
+    <value>Funkempfänger</value>
+    <comment>USB receiver without a known family name</comment>
+  </data>
+  <data name="ConnectionBaseStation" xml:space="preserve">
+    <value>Basisstation</value>
+  </data>
+  <data name="ConnectionUsbCable" xml:space="preserve">
+    <value>USB-Kabel</value>
+  </data>
+  <data name="ExtraBatteryChargingSlot" xml:space="preserve">
+    <value>Akku in der Basis</value>
+    <comment>Spare battery in a base station slot</comment>
+  </data>
+  <data name="ExtraBatteryChargingCase" xml:space="preserve">
+    <value>Ladecase</value>
+  </data>
+  <data name="ExtraBatteryOther" xml:space="preserve">
+    <value>Zusatzakku</value>
+  </data>
+  <data name="TrayOpenWindow" xml:space="preserve">
+    <value>Fenster öffnen</value>
+    <comment>Tray menu</comment>
+  </data>
+  <data name="TrayStartWithWindows" xml:space="preserve">
+    <value>Mit Windows starten</value>
+    <comment>Tray menu</comment>
+  </data>
+  <data name="TrayResetPosition" xml:space="preserve">
+    <value>Position zurücksetzen</value>
+    <comment>Tray menu</comment>
+  </data>
+  <data name="TrayQuit" xml:space="preserve">
+    <value>Beenden</value>
+    <comment>Tray menu</comment>
+  </data>
+  <data name="TrayToolTipCharging" xml:space="preserve">
+    <value>(lädt)</value>
+    <comment>Tray tooltip suffix</comment>
+  </data>
+  <data name="TrayToolTipNone" xml:space="preserve">
+    <value>Kein Gerät mit Akkustand gefunden</value>
+    <comment>Tray tooltip</comment>
+  </data>
+  <data name="SectionPosition.Text" xml:space="preserve">
+    <value>Widget-Position</value>
+  </data>
+  <data name="PillModeLabel.Text" xml:space="preserve">
+    <value>Modus</value>
+  </data>
+  <data name="PillModeFree.Content" xml:space="preserve">
+    <value>Frei verschiebbar (ziehen)</value>
+  </data>
+  <data name="PillModeFixed.Content" xml:space="preserve">
+    <value>Fest neben dem Infobereich</value>
+  </data>
+  <data name="MonitorLabel.Text" xml:space="preserve">
+    <value>Bildschirm</value>
+  </data>
+  <data name="MonitorPrimary" xml:space="preserve">
+    <value>Hauptbildschirm</value>
+  </data>
+  <data name="MonitorFallbackName" xml:space="preserve">
+    <value>Bildschirm {0}</value>
+  </data>
+  <data name="WarnNoRoomLabel.Text" xml:space="preserve">
+    <value>Warnen, wenn kein Platz in der Taskleiste</value>
+  </data>
+  <data name="WarnNoRoomDescription.Text" xml:space="preserve">
+    <value>Einmalige Benachrichtigung, wenn das Widget keine freie Lücke findet und Symbole verdeckt.</value>
+  </data>
+  <data name="ResetPositionLabel.Text" xml:space="preserve">
+    <value>Zurück an den Standardplatz links vom Infobereich</value>
+  </data>
+  <data name="ResetPositionButton.Content" xml:space="preserve">
+    <value>Position zurücksetzen</value>
+  </data>
+  <data name="SectionBehavior.Text" xml:space="preserve">
+    <value>Verhalten</value>
+  </data>
+  <data name="AlwaysOnTopLabel.Text" xml:space="preserve">
+    <value>Immer im Vordergrund</value>
+  </data>
+  <data name="AlwaysOnTopDescription.Text" xml:space="preserve">
+    <value>Hält das Widget über der Taskleiste, auch nachdem sie angeklickt wurde.</value>
+  </data>
+  <data name="HideOnHoverLabel.Text" xml:space="preserve">
+    <value>Beim Darüberfahren ausblenden</value>
+  </data>
+  <data name="HideOnHoverDescription.Text" xml:space="preserve">
+    <value>Das Widget macht Platz, solange die Maus darüber ist – Klicks gehen an die Taskleiste.</value>
+  </data>
+  <data name="InteractiveLabel.Text" xml:space="preserve">
+    <value>Interaktiv</value>
+  </data>
+  <data name="InteractiveDescription.Text" xml:space="preserve">
+    <value>Klicken öffnet dieses Fenster, Ziehen verschiebt das Widget. Aus: nur über das Infobereich-Symbol.</value>
+  </data>
+  <data name="SectionNotifications.Text" xml:space="preserve">
+    <value>Benachrichtigungen</value>
+  </data>
+  <data name="ThresholdLabel.Text" xml:space="preserve">
+    <value>Warnen, wenn Akku unter</value>
+  </data>
+  <data name="NotificationsLabel.Text" xml:space="preserve">
+    <value>Windows-Benachrichtigungen</value>
+  </data>
+  <data name="NotificationsUnavailable.Text" xml:space="preserve">
+    <value>Benachrichtigungen sind in dieser Umgebung nicht verfügbar.</value>
+  </data>
+  <data name="NotifyLowLabel.Text" xml:space="preserve">
+    <value>Hinweis bei niedrigem Akku</value>
+  </data>
+  <data name="NotifyLowDescription.Text" xml:space="preserve">
+    <value>Einmal pro Entladung; erneut erst nach dem Aufladen.</value>
+  </data>
+  <data name="NotifyConnectionLabel.Text" xml:space="preserve">
+    <value>Hinweis beim Verbinden oder Trennen</value>
+  </data>
+  <data name="NotifyFullLabel.Text" xml:space="preserve">
+    <value>Hinweis bei 100 % geladen (Kabel abziehen)</value>
+  </data>
+  <data name="TestNotificationButton.Content" xml:space="preserve">
+    <value>Test senden</value>
+  </data>
+  <data name="TestNotificationSent" xml:space="preserve">
+    <value>Testbenachrichtigung gesendet.</value>
+  </data>
+  <data name="TestNotificationFailed" xml:space="preserve">
+    <value>Konnte nicht angezeigt werden – sind Benachrichtigungen für die App in Windows erlaubt?</value>
+  </data>
+  <data name="BlinkLabel.Text" xml:space="preserve">
+    <value>Bei niedrigem Akku blinken</value>
+  </data>
+  <data name="BlinkDescription.Text" xml:space="preserve">
+    <value>Das Gerät im Widget pulsiert sanft, solange es unter dem Wert liegt und nicht lädt.</value>
+  </data>
+  <data name="SectionSystem.Text" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="AutostartLabel.Text" xml:space="preserve">
+    <value>Mit Windows starten</value>
+  </data>
+  <data name="AutostartBlockedLink.Content" xml:space="preserve">
+    <value>In den Windows-Einstellungen deaktiviert – dort einschalten</value>
+  </data>
+  <data name="LanguageLabel.Text" xml:space="preserve">
+    <value>Sprache</value>
+  </data>
+  <data name="LanguageAutomatic.Content" xml:space="preserve">
+    <value>Automatisch</value>
+  </data>
+  <data name="RestartInfo.Message" xml:space="preserve">
+    <value>Die neue Sprache gilt nach einem Neustart der App.</value>
+  </data>
+  <data name="RestartNowButton.Content" xml:space="preserve">
+    <value>Jetzt neu starten</value>
+  </data>
+  <data name="ResetSettingsLabel.Text" xml:space="preserve">
+    <value>Einstellungen zurücksetzen</value>
+  </data>
+  <data name="ResetSettingsDescription.Text" xml:space="preserve">
+    <value>Alle Einstellungen dieser App auf den Standard – außer „Mit Windows starten“.</value>
+  </data>
+  <data name="ResetSettingsButton.Content" xml:space="preserve">
+    <value>Zurücksetzen</value>
+  </data>
+  <data name="ResetSettingsConfirmText.Text" xml:space="preserve">
+    <value>Wirklich alle Einstellungen zurücksetzen? Die Widget-Position geht dabei verloren.</value>
+  </data>
+  <data name="ResetSettingsConfirmButton.Content" xml:space="preserve">
+    <value>Ja, zurücksetzen</value>
+  </data>
+  <data name="SectionCompatibility.Text" xml:space="preserve">
+    <value>Kompatibilität anfragen</value>
+  </data>
+  <data name="CompatibilitySearch.PlaceholderText" xml:space="preserve">
+    <value>Gerät suchen, z. B. G502 oder Arctis</value>
+  </data>
+  <data name="CompatibilityExplanation.Text" xml:space="preserve">
+    <value>Fehlt dein Gerät? Erstelle eine Anfrage auf GitHub. Der Browser öffnet sich mit vorausgefüllten technischen Daten (Geräte-IDs, keine Seriennummern, keine persönlichen Daten) – du siehst alles, bevor du es absendest.</value>
+  </data>
+  <data name="CreateIssueButton.Content" xml:space="preserve">
+    <value>Anfrage auf GitHub erstellen</value>
+  </data>
+  <data name="ReportExpander.Header" xml:space="preserve">
+    <value>Diese Daten werden eingefügt</value>
+  </data>
+  <data name="CopyReportButton.Content" xml:space="preserve">
+    <value>Kopieren</value>
+  </data>
+  <data name="ReportCopied" xml:space="preserve">
+    <value>In die Zwischenablage kopiert.</value>
+  </data>
+  <data name="ReportCollecting" xml:space="preserve">
+    <value>Sammle Gerätedaten…</value>
+  </data>
+  <data name="ReportFailed" xml:space="preserve">
+    <value>Die Gerätedaten konnten nicht gelesen werden.</value>
+  </data>
+  <data name="IssueTitlePrefix" xml:space="preserve">
+    <value>[Gerät] </value>
+  </data>
+  <data name="CompatibilityNoMatchTitle" xml:space="preserve">
+    <value>Kein bekanntes Modell</value>
+  </data>
+  <data name="CompatibilityNoMatchDetail" xml:space="preserve">
+    <value>Bluetooth-Geräte funktionieren, wenn Windows ihren Akkustand kennt. Für alles andere: frag unten an.</value>
+  </data>
+  <data name="Catalog_logitech_Title" xml:space="preserve">
+    <value>Logitech – unterstützt</value>
+  </data>
+  <data name="Catalog_logitech_Detail" xml:space="preserve">
+    <value>Mäuse und Tastaturen mit HID++ 2.0 über LIGHTSPEED-, Unifying- oder Bolt-Empfänger und per USB-Kabel.</value>
+  </data>
+  <data name="Catalog_steelseries_Title" xml:space="preserve">
+    <value>SteelSeries – unterstützt</value>
+  </data>
+  <data name="Catalog_steelseries_Detail" xml:space="preserve">
+    <value>Über die Basisstation, inklusive Ersatzakku im Ladeschacht.</value>
+  </data>
+  <data name="Catalog_bluetooth_Title" xml:space="preserve">
+    <value>Bluetooth – meist unterstützt</value>
+  </data>
+  <data name="Catalog_bluetooth_Detail" xml:space="preserve">
+    <value>Jedes Bluetooth-Gerät, das seinen Akkustand an Windows meldet (sichtbar unter Einstellungen › Bluetooth und Geräte).</value>
+  </data>
+  <data name="GeneralFooter" xml:space="preserve">
+    <value>Version {0} · Funktioniert offline und sammelt keine Daten.</value>
+  </data>
+  <data name="ToastLowTitle" xml:space="preserve">
+    <value>{0}: Akku schwach</value>
+  </data>
+  <data name="ToastLowText" xml:space="preserve">
+    <value>Noch {0} % – bitte bald aufladen.</value>
+  </data>
+  <data name="ToastFullTitle" xml:space="preserve">
+    <value>{0}: voll geladen</value>
+  </data>
+  <data name="ToastFullText" xml:space="preserve">
+    <value>100 % – du kannst das Kabel abziehen.</value>
+  </data>
+  <data name="ToastConnectedTitle" xml:space="preserve">
+    <value>{0} verbunden</value>
+  </data>
+  <data name="ToastConnectedText" xml:space="preserve">
+    <value>Akku: {0} %</value>
+  </data>
+  <data name="ToastDisconnectedTitle" xml:space="preserve">
+    <value>{0} getrennt</value>
+  </data>
+  <data name="ToastDisconnectedText" xml:space="preserve">
+    <value>Zuletzt {0} %</value>
+  </data>
+  <data name="ToastNoRoomTitle" xml:space="preserve">
+    <value>Kein Platz in der Taskleiste</value>
+  </data>
+  <data name="ToastNoRoomText" xml:space="preserve">
+    <value>Das Akku-Widget verdeckt gerade Symbole. Mach Platz oder wähle einen anderen Bildschirm.</value>
+  </data>
+  <data name="ToastTestTitle" xml:space="preserve">
+    <value>Testbenachrichtigung</value>
+  </data>
+  <data name="ToastTestText" xml:space="preserve">
+    <value>So sehen Hinweise des Akku-Monitors aus.</value>
+  </data>
+</root>

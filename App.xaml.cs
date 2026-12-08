@@ -2,34 +2,38 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Extensions.DependencyInjection;
-using StartupTaskState = Windows.ApplicationModel.StartupTaskState;
 using Wireless_Battery_Monitor_Widget.Composition;
 using Wireless_Battery_Monitor_Widget.Core;
 using Wireless_Battery_Monitor_Widget.Core.Devices;
 using Wireless_Battery_Monitor_Widget.Interop;
 using Wireless_Battery_Monitor_Widget.Services;
+using Wireless_Battery_Monitor_Widget.Services.Diagnostics;
+using Wireless_Battery_Monitor_Widget.Services.Notifications;
 using Wireless_Battery_Monitor_Widget.Services.Settings;
+using Wireless_Battery_Monitor_Widget.UI.Views;
 using Wireless_Battery_Monitor_Widget.UI;
 
 namespace Wireless_Battery_Monitor_Widget
 {
     /// <summary>
-    /// Runs in the background: the taskbar pill and a tray icon. A click on either opens the compact
-    /// device flyout (above the pill, or above the notification area for the tray icon).
+    /// Runs in the background: the taskbar pill and a tray icon. A click on either opens the app window
+    /// (<see cref="FlyoutWindow"/>: devices and settings), above the pill or above the notification area.
     /// </summary>
     public partial class App : Application
     {
-        private const string AppName = "Wireless Battery Monitor";
         private static readonly TimeSpan ResumeSettleDelay = TimeSpan.FromSeconds(3);
+        private static readonly TimeSpan ResumeQuietPeriod = TimeSpan.FromSeconds(30);
 
         private readonly ServiceProvider _services;
         private readonly BatteryMonitor _monitor;
+        private readonly AppSettings _settings;
+        private readonly NotificationService _notifications;
+        private BatteryAlerts? _alerts;
         private DispatcherQueue? _dispatcher;
         private TaskbarWindow? _taskbarWindow;
         private FlyoutWindow? _flyout;
         private TrayIcon? _trayIcon;
         private SystemResumeWatcher? _resumeWatcher;
-        private StartupTaskState? _autostartState;
 
         public App()
         {
@@ -37,8 +41,15 @@ namespace Wireless_Battery_Monitor_Widget
             _services = new ServiceCollection()
                 .AddBatteryProviders()
                 .AddSingleton<ISettingsStore, LocalSettingsStore>()
+                .AddSingleton<AppSettings>()
+                .AddSingleton<NotificationService>()
+                .AddSingleton<DeviceReportBuilder>()
                 .BuildServiceProvider();
             _monitor = _services.GetRequiredService<BatteryMonitor>();
+            _settings = _services.GetRequiredService<AppSettings>();
+            _notifications = _services.GetRequiredService<NotificationService>();
+            // Before any window loads its strings.
+            LanguageService.Apply(_settings.Language);
             // Keep running without any open window; "Beenden" in the tray menu ends the app.
             DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
         }
@@ -46,19 +57,23 @@ namespace Wireless_Battery_Monitor_Widget
         protected override async void OnLaunched(LaunchActivatedEventArgs args)
         {
             _dispatcher = DispatcherQueue.GetForCurrentThread();
+            _notifications.Register();
+            _notifications.Invoked += (_, _) => _dispatcher.TryEnqueue(ShowFlyout);
+            _alerts = new BatteryAlerts(_monitor, _settings, _notifications, _dispatcher);
 
             _monitor.DevicesChanged += OnDevicesChanged;
             _monitor.Start();
 
             _taskbarWindow = new TaskbarWindow(
                 _monitor,
-                new TaskbarPillPositionSettings(_services.GetRequiredService<ISettingsStore>()),
+                _settings,
                 pillBounds => GetFlyout().Toggle(pillBounds));
+            _taskbarWindow.NoRoomChanged += (_, hasNoRoom) => { if (hasNoRoom) _alerts.WarnNoRoom(); };
             try
             {
                 _trayIcon = new TrayIcon(
                     Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"),
-                    AppName,
+                    Strings.Get("AppDisplayName"),
                     BuildTrayMenu,
                     ToggleFlyout);
             }
@@ -74,20 +89,20 @@ namespace Wireless_Battery_Monitor_Widget
             // A second start of the app is redirected here (see Program.Main).
             SingleInstance.OnRedirected(() => _dispatcher.TryEnqueue(ShowFlyout));
 
-            _autostartState = await AutostartService.GetStateAsync();
+            await _settings.LoadAutostartAsync();
         }
 
         private TrayMenuItem[] BuildTrayMenu() =>
         [
-            new("Akkustand anzeigen", ShowFlyout, IsDefault: true),
-            new("Jetzt aktualisieren", () => _ = _monitor.RefreshNowAsync()),
-            new("Mit Windows starten", ToggleAutostart, IsChecked: AutostartService.IsOn(_autostartState)),
-            new("Position zurücksetzen", () => _taskbarWindow?.ResetPosition()),
+            new(Strings.Get("TrayOpenWindow"), ShowFlyout, IsDefault: true),
+            new(Strings.Get("RefreshNow"), () => _ = _monitor.RefreshNowAsync()),
+            new(Strings.Get("TrayStartWithWindows"), ToggleAutostart, IsChecked: _settings.StartWithWindows),
+            new(Strings.Get("TrayResetPosition"), () => _taskbarWindow?.ResetPosition()),
             TrayMenuItem.Separator,
-            new("Beenden", Quit),
+            new(Strings.Get("TrayQuit"), Quit),
         ];
 
-        /// <summary>Tray icon click: opens the flyout above the tray, or closes it when it is open.</summary>
+        /// <summary>Tray icon click: opens the window above the tray, or closes it when it is open.</summary>
         private void ToggleFlyout() => GetFlyout().Toggle();
 
         private void ShowFlyout()
@@ -96,17 +111,18 @@ namespace Wireless_Battery_Monitor_Widget
             if (!flyout.IsOpen) flyout.Show();
         }
 
-        private FlyoutWindow GetFlyout() => _flyout ??= new FlyoutWindow(_monitor);
+        private FlyoutWindow GetFlyout() => _flyout ??= new FlyoutWindow(_monitor, new GeneralViewServices(
+            _settings, _alerts!, _notifications, _services.GetRequiredService<DeviceReportBuilder>(), Restart));
 
         private async void ToggleAutostart()
         {
             try
             {
-                bool enable = !AutostartService.IsOn(_autostartState);
-                _autostartState = await AutostartService.SetAsync(enable);
+                bool enable = !_settings.StartWithWindows;
+                await _settings.SetStartWithWindowsAsync(enable);
 
                 // Disabled by the user in Settings: only they can turn it back on there.
-                if (enable && _autostartState == StartupTaskState.DisabledByUser)
+                if (enable && _settings.IsStartWithWindowsBlockedByUser)
                     await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:startupapps"));
             }
             catch (Exception ex)
@@ -124,6 +140,8 @@ namespace Wireless_Battery_Monitor_Widget
             Debug.WriteLine($"{DateTime.Now:HH:mm:ss.fff} [App] {reason}: refreshing");
             try
             {
+                // Devices reconnect one by one after sleep: no connect / disconnect notifications for that.
+                _alerts?.QuietFor(ResumeQuietPeriod);
                 if (reason == "resume") await Task.Delay(ResumeSettleDelay);
                 await _monitor.RefreshNowAsync();
             }
@@ -140,22 +158,38 @@ namespace Wireless_Battery_Monitor_Widget
         {
             var lines = devices
                 .Where(d => d.Battery is not null)
-                .Select(d => $"{d.Name}: {d.Battery!.Percent} %{(d.Battery.IsCharging == true ? " (lädt)" : "")}")
+                .Select(d => $"{d.Name}: {d.Battery!.Percent} %{(d.Battery.IsCharging == true ? " " + Strings.Get("TrayToolTipCharging") : "")}")
                 .ToList();
             return lines.Count == 0
-                ? $"{AppName}\nKein Gerät mit Akkustand gefunden"
+                ? $"{Strings.Get("AppDisplayName")}\n{Strings.Get("TrayToolTipNone")}"
                 : string.Join("\n", lines);
         }
 
         private void Quit()
         {
+            ShutDown();
+            Exit();
+        }
+
+        /// <summary>Restarts the app, e.g. after a language change (strings are loaded when windows are built).</summary>
+        private void Restart()
+        {
+            ShutDown();
+            // Starts a new instance once this process has ended (so the single-instance check lets it run).
+            var failure = Microsoft.Windows.AppLifecycle.AppInstance.Restart("");
+            Debug.WriteLine($"[App] Restart failed: {failure}");
+            Exit();
+        }
+
+        private void ShutDown()
+        {
             _monitor.DevicesChanged -= OnDevicesChanged;
+            _alerts?.Dispose();
             _resumeWatcher?.Dispose();
             _trayIcon?.Dispose();
             _flyout?.Close();
             _taskbarWindow?.Close();
-            _services.Dispose(); // disposes the monitor and every provider
-            Exit();
+            _services.Dispose(); // disposes the monitor, every provider and the notification service
         }
     }
 }

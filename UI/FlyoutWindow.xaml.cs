@@ -1,45 +1,59 @@
 using System.Diagnostics;
-using Microsoft.UI.Text;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
 using Windows.Graphics;
 using Windows.System;
 using Wireless_Battery_Monitor_Widget.Core;
 using Wireless_Battery_Monitor_Widget.Core.Devices;
 using Wireless_Battery_Monitor_Widget.Interop;
+using Wireless_Battery_Monitor_Widget.Services.Settings;
+using Wireless_Battery_Monitor_Widget.UI.Views;
 
 namespace Wireless_Battery_Monitor_Widget.UI
 {
+    /// <summary>The tabs of <see cref="FlyoutWindow"/>.</summary>
+    public enum FlyoutTab
+    {
+        Devices,
+        General,
+        Appearance,
+    }
+
     /// <summary>
-    /// Compact device list in the style of the Windows 11 tray flyouts: borderless, acrylic, rounded.
+    /// The app window, in the style of the Windows 11 tray flyouts: borderless, acrylic, rounded, with a
+    /// header (app name, connected devices, refresh, close) and the tabs "Geräte", "Allgemein" and "Aussehen".
     /// Opened from the pill it sits above the pill, on the pill's monitor; from the tray icon, bottom-right
-    /// above the notification area. Closes on Esc or when it loses focus.
+    /// above the notification area. It always opens on "Geräte" and closes on Esc, on the close button or
+    /// when it loses focus. Its height follows the page up to <see cref="MaxHeight"/>; longer pages scroll.
     /// The window is created once and only hidden, so reopening is instant.
     /// </summary>
     public sealed partial class FlyoutWindow : Window
     {
-        private const double FlyoutWidth = 320;        // DIPs
+        private const double FlyoutWidth = 420;        // DIPs
+        private const double MaxHeight = 620;          // DIPs, less when the work area is smaller
         private const double ScreenMargin = 12;        // DIPs to the taskbar and the screen edge
-        private const double MaxHeightRatio = 0.8;     // of the work area
         // A click on the tray icon first takes focus from the flyout (hiding it) and only then reports
         // the click. A toggle request this soon after hiding is that same click and must not reopen it.
         private static readonly TimeSpan ReopenGuard = TimeSpan.FromMilliseconds(500);
 
         private readonly nint _hwnd;
         private readonly BatteryMonitor _monitor;
+        private readonly AppSettings _settings;
         private DateTime _hiddenAt = DateTime.MinValue;
         private RectInt32? _anchor; // the pill it was opened from; null: the tray
+        private RectInt32 _lastBounds;
         private bool _isOpen;
         private bool _isClosed;
 
-        public FlyoutWindow(BatteryMonitor monitor)
+        public FlyoutWindow(BatteryMonitor monitor, GeneralViewServices general)
         {
             InitializeComponent();
             _monitor = monitor;
+            _settings = general.Settings;
+            GeneralPage.Initialize(general);
             _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
 
             var presenter = OverlappedPresenter.Create();
@@ -50,21 +64,34 @@ namespace Wireless_Battery_Monitor_Widget.UI
             presenter.IsAlwaysOnTop = true;
             AppWindow.SetPresenter(presenter);
             AppWindow.IsShownInSwitchers = false;
-            AppWindow.Title = "Akkustand";
             Native.MakeFlyoutWindow(_hwnd);
+
+            string appName = Strings.Get("AppDisplayName");
+            Title = appName;
+            AppNameText.Text = appName;
+            SetButtonText(RefreshButton, Strings.Get("RefreshNow"));
+            SetButtonText(CloseButton, Strings.Get("Close"));
+
+            // Also when a control inside (e.g. the expander) already handled the key.
+            Root.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(Root_KeyDown), handledEventsToo: true);
+            // The page got taller or shorter (expander, tab switch, devices): follow it.
+            PageHost.SizeChanged += (_, _) => { if (_isOpen) Place(); };
+            DevicesPage.CompatibilityRequested += (_, _) => ShowCompatibility();
 
             Activated += OnActivated;
             _monitor.DevicesChanged += OnDevicesChanged;
+            _settings.Changed += OnSettingChanged;
             Closed += (_, _) =>
             {
                 _isClosed = true;
                 _monitor.DevicesChanged -= OnDevicesChanged;
+                _settings.Changed -= OnSettingChanged;
             };
         }
 
         public bool IsOpen => _isOpen;
 
-        /// <summary>Opens the flyout, or closes it when it is open (tray icon / pill click).</summary>
+        /// <summary>Opens the window, or closes it when it is open (tray icon / pill click).</summary>
         /// <param name="anchor">Screen bounds of the clicked pill; null opens it above the tray.</param>
         public void Toggle(RectInt32? anchor = null)
         {
@@ -78,15 +105,16 @@ namespace Wireless_Battery_Monitor_Widget.UI
             _anchor = anchor;
             Native.RestoreIfMinimized(_hwnd);
             SystemTheme.Apply(Root);
+            ShowTab(FlyoutTab.Devices);
             Render(_monitor.Devices);
             Place();
+            _isOpen = true; // from here on, page size changes during the first layout re-place it
 
             AppWindow.Show(true);
             Activate();
             Native.SetForegroundWindow(_hwnd);
-            // Focus inside the window so Esc reaches Root.KeyDown; programmatic focus draws no focus rect.
+            // Focus inside the window so Esc reaches Root; programmatic focus draws no focus rect.
             RefreshButton.Focus(FocusState.Programmatic);
-            _isOpen = true;
         }
 
         public void Hide()
@@ -95,6 +123,40 @@ namespace Wireless_Battery_Monitor_Widget.UI
             _isOpen = false;
             _hiddenAt = DateTime.Now;
             AppWindow.Hide();
+        }
+
+        /// <summary>Selects a tab and shows its page (scrolled to the top).</summary>
+        public void ShowTab(FlyoutTab tab)
+        {
+            var item = tab switch
+            {
+                FlyoutTab.General => GeneralTab,
+                FlyoutTab.Appearance => AppearanceTab,
+                _ => DevicesTab,
+            };
+            if (Tabs.SelectedItem != item) Tabs.SelectedItem = item; // raises SelectionChanged
+            else ShowPage(tab);
+        }
+
+        /// <summary>"Allgemein", scrolled to "Kompatibilität anfragen" once the page is laid out.</summary>
+        public void ShowCompatibility()
+        {
+            ShowTab(FlyoutTab.General);
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, GeneralPage.BringCompatibilityIntoView);
+        }
+
+        private void Tabs_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args) =>
+            ShowPage(sender.SelectedItem == GeneralTab ? FlyoutTab.General
+                : sender.SelectedItem == AppearanceTab ? FlyoutTab.Appearance
+                : FlyoutTab.Devices);
+
+        private void ShowPage(FlyoutTab tab)
+        {
+            DevicesPage.Visibility = tab == FlyoutTab.Devices ? Visibility.Visible : Visibility.Collapsed;
+            GeneralPage.Visibility = tab == FlyoutTab.General ? Visibility.Visible : Visibility.Collapsed;
+            AppearancePage.Visibility = tab == FlyoutTab.Appearance ? Visibility.Visible : Visibility.Collapsed;
+            if (tab == FlyoutTab.General) GeneralPage.Refresh(); // e.g. monitors connected meanwhile
+            PageScroller.ChangeView(null, 0, null, disableAnimation: true);
         }
 
         private void OnActivated(object sender, WindowActivatedEventArgs args)
@@ -109,18 +171,26 @@ namespace Wireless_Battery_Monitor_Widget.UI
             Hide();
         }
 
+        /// <summary>A new warning threshold changes the battery colors of the cards.</summary>
+        private void OnSettingChanged(object? sender, SettingChangedEventArgs e)
+        {
+            if (_isClosed || !_isOpen || e.Key != AppSettings.Keys.LowBatteryThreshold) return;
+            Render(_monitor.Devices);
+        }
+
+        private void CloseButton_Click(object sender, RoutedEventArgs e) => Hide();
+
         private void OnDevicesChanged(object? sender, IReadOnlyList<WirelessDevice> devices) =>
             DispatcherQueue.TryEnqueue(() =>
             {
                 if (_isClosed || !_isOpen) return; // rendered fresh on the next Show
                 Render(devices);
-                Place();
             });
 
         private async void RefreshButton_Click(object sender, RoutedEventArgs e)
         {
             RefreshButton.IsEnabled = false;
-            StatusText.Text = "Aktualisiere…";
+            DevicesPage.ShowRefreshing();
             try
             {
                 await _monitor.RefreshNowAsync();
@@ -136,29 +206,17 @@ namespace Wireless_Battery_Monitor_Widget.UI
             }
             if (_isClosed) return;
             Render(_monitor.Devices);
-            Place();
         }
 
         private void Render(IReadOnlyList<WirelessDevice> devices)
         {
-            DeviceList.Children.Clear();
-            var styles = new FlyoutRow.Styles(
-                (Style)Root.Resources["SecondaryTextStyle"], (Style)Root.Resources["ChargingIconStyle"]);
-            foreach (var device in devices) DeviceList.Children.Add(FlyoutRow.Create(device, styles));
-
-            if (devices.Count == 0)
+            SubtitleText.Text = devices.Count switch
             {
-                DeviceList.Children.Add(new TextBlock
-                {
-                    Text = "Kein kabelloses Gerät gefunden",
-                    Style = styles.Secondary,
-                    Margin = new Thickness(12, 8, 12, 8),
-                });
-            }
-
-            StatusText.Text = _monitor.LastUpdated is DateTime at
-                ? $"Aktualisiert um {at:HH:mm} Uhr"
-                : "Suche Geräte…";
+                0 => Strings.Get("HeaderDevicesNone"),
+                1 => Strings.Get("HeaderDevicesOne"),
+                int n => Strings.Format("HeaderDevicesMany", n),
+            };
+            DevicesPage.Render(devices, _monitor.LastUpdated, _settings.BatteryLevels);
         }
 
         /// <summary>
@@ -174,8 +232,10 @@ namespace Wireless_Battery_Monitor_Widget.UI
             var work = info.WorkArea;
             double scale = Native.GetDpiForMonitor(monitor) / 96.0;
 
+            // Rows of Root are Auto, Auto, *: measured without a height limit, * takes the whole page.
             Root.Measure(new Size(FlyoutWidth, double.PositiveInfinity));
-            double heightDips = Math.Min(Root.DesiredSize.Height, work.Height / scale * MaxHeightRatio);
+            double maxDips = Math.Min(MaxHeight, work.Height / scale - 2 * ScreenMargin);
+            double heightDips = Math.Min(Root.DesiredSize.Height, maxDips);
 
             int width = (int)Math.Ceiling(FlyoutWidth * scale);
             int height = (int)Math.Ceiling(heightDips * scale);
@@ -184,9 +244,18 @@ namespace Wireless_Battery_Monitor_Widget.UI
             int left = _anchor is { } pill
                 ? Math.Max(work.Left + margin, Math.Min(pill.X + (pill.Width - width) / 2, maxLeft))
                 : maxLeft;
-            // A taskbar at the top (pill above the work area) opens the flyout below it.
+            // A taskbar at the top (pill above the work area) opens the window below it.
             int top = _anchor is { } p && p.Y < work.Top ? work.Top + margin : work.Bottom - height - margin;
-            AppWindow.MoveAndResize(new RectInt32(left, top, width, height));
+            var bounds = new RectInt32(left, top, width, height);
+            if (bounds.Equals(_lastBounds) && _isOpen) return;
+            _lastBounds = bounds;
+            AppWindow.MoveAndResize(bounds);
+        }
+
+        private static void SetButtonText(Button button, string text)
+        {
+            ToolTipService.SetToolTip(button, text);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, text);
         }
     }
 }

@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 using Wireless_Battery_Monitor_Widget.Interop;
+using Wireless_Battery_Monitor_Widget.Services.Settings;
 
 namespace Wireless_Battery_Monitor_Widget.UI
 {
@@ -13,6 +14,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
     /// (opens the flyout); beyond it, the pill follows the mouse along the taskbar under the cursor, also
     /// onto another monitor's taskbar (resized for its DPI), but only into gaps between the shell's own
     /// buttons: over a button it stays at the nearest free spot. The new place is saved on release.
+    /// In fixed mode a press is always a click; when the pill is not interactive, presses are ignored.
     /// Positions are taken from the screen cursor in physical pixels, because the window moves under the
     /// pointer while dragging. Pointer moves alone are not enough: with the window moving under the
     /// pointer, some are dropped, so while the button is held the cursor is also checked once per frame.
@@ -39,7 +41,8 @@ namespace Wireless_Battery_Monitor_Widget.UI
 
         private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
         {
-            if (_isPressed || _pillTaskbar is null || !e.GetCurrentPoint(Root).Properties.IsLeftButtonPressed) return;
+            // Not interactive: clicks and drags are ignored (the window opens from the tray).
+            if (!_isInteractive || _isPressed || _pillTaskbar is null || !e.GetCurrentPoint(Root).Properties.IsLeftButtonPressed) return;
             if (!Native.GetCursorPos(out _pressCursor) || !Native.GetWindowRect(_hwnd, out var window)) return;
 
             _grabFraction = window.Width > 0 ? Math.Clamp((_pressCursor.X - window.Left) / (double)window.Width, 0, 1) : 0.5;
@@ -68,6 +71,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
 
             if (!_isDragging)
             {
+                if (_mode == PillMode.Fixed) return; // fixed next to the tray: a press is only a click
                 uint dpi = Native.GetDpiForWindow(_hwnd);
                 if (Math.Abs(cursor.X - _pressCursor.X) < Native.GetSystemMetricsForDpi(Native.SM_CXDRAG, dpi)
                     && Math.Abs(cursor.Y - _pressCursor.Y) < Native.GetSystemMetricsForDpi(Native.SM_CYDRAG, dpi))
@@ -131,9 +135,10 @@ namespace Wireless_Battery_Monitor_Widget.UI
         {
             if (_dragTaskbar is not { } taskbar) return;
             var b = taskbar.Bounds;
-            _position = TaskbarPillPosition.FromWindowLeft(
-                _lastBounds.X, _lastBounds.Width, b.Left, b.Right, taskbar.Scale, Taskbars.StableMonitorId(taskbar));
-            _positionSettings.Save(_position);
+            string monitorId = Taskbars.StableMonitorId(taskbar);
+            _position = TaskbarPillPosition.FromWindowLeft(_lastBounds.X, _lastBounds.Width, b.Left, b.Right, taskbar.Scale, monitorId);
+            _settings.PillPosition = _position;
+            _settings.PillMonitorId = monitorId; // the monitor dropdown follows the drag
         }
 
         /// <summary>Takes the segment tooltips off (closing an open one) or puts them back (text in Tag).</summary>

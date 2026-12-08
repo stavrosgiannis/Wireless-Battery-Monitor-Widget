@@ -5,71 +5,116 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    Title="Akkustand"
+    xmlns:views="using:Wireless_Battery_Monitor_Widget.UI.Views"
     mc:Ignorable="d">
     <Window.SystemBackdrop>
         <DesktopAcrylicBackdrop />
     </Window.SystemBackdrop>
 
-    <!-- Compact tray flyout: header, one row per device, footer. Height follows the content. -->
-    <Grid
-        x:Name="Root"
-        VerticalAlignment="Top"
-        KeyDown="Root_KeyDown"
-        RowSpacing="4">
+    <!--
+        The app window: header, tabs, and the selected tab's page. The window's height follows the
+        content up to a maximum (FlyoutWindow.Place); beyond that the page scrolls.
+    -->
+    <Grid x:Name="Root">
         <Grid.Resources>
-            <!-- Styles for the rows built in code; ThemeResource follows Root.RequestedTheme. -->
-            <Style x:Key="SecondaryTextStyle" BasedOn="{StaticResource CaptionTextBlockStyle}" TargetType="TextBlock">
-                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Style x:Key="HeaderButtonStyle" TargetType="Button">
+                <Setter Property="Width" Value="32" />
+                <Setter Property="Height" Value="32" />
+                <Setter Property="Padding" Value="0" />
                 <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
             </Style>
-            <Style x:Key="ChargingIconStyle" TargetType="FontIcon">
-                <Setter Property="Foreground" Value="{ThemeResource SystemFillColorSuccessBrush}" />
-                <Setter Property="FontSize" Value="11" />
-                <Setter Property="VerticalAlignment" Value="Center" />
+            <Style x:Key="PlaceholderPageStyle" TargetType="StackPanel">
+                <Setter Property="Padding" Value="24,28,24,32" />
+                <Setter Property="Spacing" Value="6" />
+                <Setter Property="Visibility" Value="Collapsed" />
             </Style>
         </Grid.Resources>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid Padding="16,12,8,4">
-            <TextBlock
-                VerticalAlignment="Center"
-                Style="{StaticResource BodyStrongTextBlockStyle}"
-                Text="Akkustand" />
+        <!-- Header: app tile, name, "N Geräte verbunden", refresh, close. -->
+        <Grid Padding="16,14,10,4" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Border
+                Width="36"
+                Height="36"
+                Background="{ThemeResource AccentFillColorDefaultBrush}"
+                CornerRadius="{StaticResource OverlayCornerRadius}">
+                <FontIcon
+                    FontSize="18"
+                    Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                    Glyph="&#xE83F;" />
+            </Border>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock
+                    x:Name="AppNameText"
+                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                    TextTrimming="CharacterEllipsis" />
+                <TextBlock
+                    x:Name="SubtitleText"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    TextTrimming="CharacterEllipsis" />
+            </StackPanel>
             <Button
                 x:Name="RefreshButton"
-                Width="32"
-                Height="32"
-                Padding="0"
-                HorizontalAlignment="Right"
-                Background="Transparent"
-                BorderThickness="0"
+                Grid.Column="2"
                 Click="RefreshButton_Click"
-                ToolTipService.ToolTip="Jetzt aktualisieren">
+                Style="{StaticResource HeaderButtonStyle}">
                 <FontIcon FontSize="14" Glyph="&#xE72C;" />
+            </Button>
+            <Button
+                x:Name="CloseButton"
+                Grid.Column="3"
+                Click="CloseButton_Click"
+                Style="{StaticResource HeaderButtonStyle}">
+                <FontIcon FontSize="12" Glyph="&#xE711;" />
             </Button>
         </Grid>
 
-        <StackPanel
-            x:Name="DeviceList"
+        <SelectorBar
+            x:Name="Tabs"
             Grid.Row="1"
-            Padding="4,0"
-            Spacing="2" />
+            Margin="8,0,8,0"
+            SelectionChanged="Tabs_SelectionChanged">
+            <SelectorBarItem x:Name="DevicesTab" x:Uid="TabDevices" IsSelected="True" />
+            <SelectorBarItem x:Name="GeneralTab" x:Uid="TabGeneral" />
+            <SelectorBarItem x:Name="AppearanceTab" x:Uid="TabAppearance" />
+        </SelectorBar>
 
         <Border
             Grid.Row="2"
-            Padding="16,8,16,12"
             BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
             BorderThickness="0,1,0,0">
-            <TextBlock
-                x:Name="StatusText"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{StaticResource CaptionTextBlockStyle}"
-                Text="Suche Geräte…" />
+            <ScrollViewer
+                x:Name="PageScroller"
+                HorizontalScrollMode="Disabled"
+                VerticalScrollBarVisibility="Auto">
+                <!-- Top: its height is the page height (not the viewport), so SizeChanged follows the page. -->
+                <Grid x:Name="PageHost" VerticalAlignment="Top">
+                    <views:DevicesView x:Name="DevicesPage" />
+
+                    <views:GeneralView x:Name="GeneralPage" Visibility="Collapsed" />
+
+                    <StackPanel x:Name="AppearancePage" Style="{StaticResource PlaceholderPageStyle}">
+                        <TextBlock x:Uid="AppearancePlaceholderTitle" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock
+                            x:Uid="AppearancePlaceholderBody"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
         </Border>
     </Grid>
 </Window>

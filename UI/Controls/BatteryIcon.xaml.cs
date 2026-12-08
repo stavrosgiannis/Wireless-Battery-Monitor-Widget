@@ -4,32 +4,31 @@ using Microsoft.UI.Xaml.Controls;
 namespace Wireless_Battery_Monitor_Widget.UI.Controls;
 
 /// <summary>
-/// Battery level icon shared by the taskbar pill and the flyout. The level follows the percentage;
-/// low / critical levels are orange / red. While charging the icon is the Windows success green with
+/// Battery level icon shared by the taskbar pill and the app window. The level follows the percentage;
+/// low / critical levels (<see cref="BatteryLevels"/>, from the user's warning threshold) are orange / red. While charging the icon is the Windows success green with
 /// a bolt. The shape is rebuilt on whole device pixels whenever the display scale changes.
 /// </summary>
 public sealed partial class BatteryIcon : UserControl
 {
-    private const int LowBattery = 30;
-    private const int CriticalBattery = 15;
-
     private readonly int _percent;
     private readonly bool _isCharging;
+    private readonly BatteryLevels _levels;
     private XamlRoot? _root;
     private double _scale;
 
-    private BatteryIcon(int percent, bool isCharging)
+    private BatteryIcon(int percent, bool isCharging, BatteryLevels levels)
     {
         InitializeComponent();
         _percent = Math.Clamp(percent, 0, 100);
         _isCharging = isCharging;
+        _levels = levels;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
 
     /// <param name="size">Edge of the square icon box in DIP.</param>
-    public static BatteryIcon Create(int percent, bool isCharging, double size) =>
-        new(percent, isCharging)
+    public static BatteryIcon Create(int percent, bool isCharging, double size, BatteryLevels levels) =>
+        new(percent, isCharging, levels)
         {
             Width = size,
             Height = size,
@@ -64,7 +63,7 @@ public sealed partial class BatteryIcon : UserControl
     }
 
     private string StateName() => _isCharging ? "Charging"
-        : _percent <= CriticalBattery ? "Critical"
-        : _percent <= LowBattery ? "Low"
+        : _levels.IsCritical(_percent) ? "Critical"
+        : _levels.IsLow(_percent) ? "Low"
         : "Normal";
 }

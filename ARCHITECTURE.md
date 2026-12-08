@@ -1,6 +1,7 @@
 # Architecture
 
-The app shows the battery levels of wireless devices in a taskbar pill and a tray flyout.
+The app shows the battery levels of wireless devices in a taskbar pill and in the app window (a tray-style
+flyout with the tabs "Geräte", "Allgemein" and "Aussehen").
 Battery data comes from independent **providers** (one per technology or vendor protocol);
 the UI only ever sees the merged device list.
 
@@ -8,6 +9,8 @@ the UI only ever sees the merged device list.
 Program.cs, App.xaml(.cs)        entry point, composition, tray menu, app lifetime
 Composition/
   ProviderRegistration.cs        DI registration of all providers + BatteryMonitor
+  DeviceCatalog.cs               supported device families for the compatibility search (from the
+                                 providers' product tables)
 Core/                            no WinUI, no vendor knowledge
   Devices/                       WirelessDevice, BatteryState, ExtraBattery, DeviceKind, ConnectionType
   Providers/                     IBatteryProvider, IBatteryReader, IWatchingBatteryReader + ReaderEvent,
@@ -27,25 +30,142 @@ UI/                              TaskbarWindow (.Placement.cs: which taskbar and
                                  vs. drag across taskbars), TaskbarPillPosition (+ Settings: monitor id,
                                  anchor edge + DIP offset), TaskbarOccupancy (cached UIA button scans),
                                  TaskbarFreeSpace (free gaps between the shell's buttons),
-                                 FlyoutWindow, FlyoutRow, Glyphs
-  Controls/                      BatteryIcon (+ BatteryGeometry: pixel-snapped icon path), CursorGrid
-Interop/                         Win32: Native (+ .Monitors.cs), Taskbars (all taskbars + monitor ids),
+                                 TaskbarWindow.Settings.cs (mode, monitor, topmost, hover, interactive,
+                                 blink, "no room" report), MonitorChoice (monitor list for the dropdown),
+                                 FlyoutWindow (the app window: header, tabs, placement), DeviceCard,
+                                 Glyphs, Strings (resource lookup for code)
+  Views/                         one page per tab: DevicesView ("Geräte"), GeneralView ("Allgemein";
+                                 .Position/.Notifications/.System/.Compatibility.cs); "Aussehen" is still a
+                                 placeholder inside FlyoutWindow.xaml
+  Controls/                      BatteryIcon (+ BatteryGeometry: pixel-snapped icon path), BatteryLevels
+                                 (low / critical from the threshold), CursorGrid
+Strings/                         de-DE/Resources.resw (default language) and en-US/Resources.resw
+Interop/                         Win32: Native (+ .Monitors.cs, .DisplayConfig.cs: monitor names), Taskbars (all taskbars + monitor ids),
                                  TaskbarButtonScanner (UI Automation via vtable calls), TrayIcon, SystemTheme
-Services/                        app services: AutostartService, SingleInstance
+Services/                        app services: AutostartService, SingleInstance, LanguageService
   Settings/                      ISettingsStore + LocalSettingsStore (ApplicationData LocalSettings,
-                                 in memory when unpackaged); registered in DI by App
+                                 in memory when unpackaged), AppSettings (+ .Values.cs: typed settings,
+                                 defaults, Changed event, reset), SettingTypes; registered in DI by App
+  Notifications/                 NotificationService (AppNotificationManager), BatteryAlerts (when to notify)
+  Diagnostics/                   HidInventory, BluetoothInventory, DeviceReport(+Builder), IssueLink
+.github/ISSUE_TEMPLATE/          device-request.yml (issue form the app's GitHub link fills)
 ```
 
 ## Layers and rules
 
 - **Core** defines the model and the provider contract. It references neither WinUI nor a vendor.
 - **Providers** depend on Core and Infrastructure, never on each other or on the UI.
-- **UI** depends on Core only (`BatteryMonitor`, `WirelessDevice`). It does not know which provider
-  produced a device. UI strings are German; code and comments are English.
+- **UI** depends on Core only (`BatteryMonitor`, `WirelessDevice`) and on `AppSettings`. It does not know
+  which provider produced a device. Code and comments are English; every UI string lives in
+  `Strings/<language>/Resources.resw` (German is the default and fallback, English the second language):
+  XAML uses `x:Uid` (`Key.Property` entries), code uses `Strings.Get` / `Strings.Format`. A new string
+  goes into both files.
 - **Composition** is the only place that names concrete providers.
 - Providers raise `DevicesChanged` on background threads; windows marshal to their dispatcher.
-- User settings go through `ISettingsStore` (keys `<Area>.<Name>`); typed wrappers such as
-  `TaskbarPillPositionSettings` validate what they read and treat anything invalid as "not set".
+- User settings go through `AppSettings`, never through `ISettingsStore` directly (see below).
+
+## App window
+
+`FlyoutWindow` is created once and only hidden. A click on the pill opens it above the pill (centered,
+inside that monitor's work area; below the taskbar when the taskbar is at the top), the tray icon or the
+tray menu ("Fenster öffnen") bottom-right above the notification area. It always opens on "Geräte" and
+closes on Esc, the close button, a second click on the pill / tray icon, or when it loses focus.
+
+```
+Header      accent tile, app name, "N Geräte verbunden", refresh, close
+SelectorBar Geräte | Allgemein | Aussehen
+ScrollViewer → PageHost (top-aligned) → DevicesView | GeneralView | placeholder
+```
+
+The window is 420 DIP wide; its height is the measured content, at most 620 DIP and never more than
+the work area. Pages are top-aligned inside the ScrollViewer, so `PageHost.SizeChanged` reports every
+change of the page height (tab switch, expander, devices) and the window follows; taller pages scroll.
+
+`DevicesView` renders one `DeviceCard` per device (icon tile, name, "Verbunden · connection",
+charging, extra batteries such as "Akku in der Basis", battery icon and level), an empty state, the
+time of the last update and the "Fehlt ein Gerät?" expander, whose button raises
+`CompatibilityRequested` (the window switches to "Allgemein" and scrolls to "Kompatibilität anfragen").
+Live updates keep the card of every
+unchanged device (records compare by value) and only move, insert or remove cards, so nothing flickers.
+
+`GeneralView` ("Allgemein") has five cards, each control writing its `AppSettings` property directly
+(live, no save button), and a footer "Version X · Funktioniert offline und sammelt keine Daten":
+
+- **Widget-Position**: mode (free = draggable, fixed = always the default place; dragging is off),
+  monitor (DisplayConfig friendly name, resolution; moves the pill), "kein Platz" warning, reset position.
+- **Verhalten**: always on top, hide on hover, interactive (see the pill section).
+- **Benachrichtigungen**: threshold (slider, NumberBox and 10/20/50/80, 5–95), master switch and the
+  kinds of notification, a test button, "blinken".
+- **System**: start with Windows (the startup task, same as the tray item), language (restart hint with
+  "Jetzt neu starten"), reset all settings (with confirmation; keeps autostart).
+- **Kompatibilität anfragen**: search over `DeviceCatalog`, the report preview (expander, "Kopieren")
+  and "Anfrage auf GitHub erstellen".
+
+### Notifications
+
+`NotificationService` wraps `AppNotificationManager` (registered at start; the COM activator is in the
+manifest; a click opens the app window). `BatteryAlerts` decides, per device, from `DevicesChanged`:
+
+- low battery once per discharge: at or below the threshold while not charging; armed again above
+  threshold + 5 (charging alone does not, so a short charge does not repeat it);
+- fully charged: charging at 100 %, armed again below 95 %;
+- connect / disconnect: not in the first 20 s after start nor 30 s after resume (devices reappear);
+- "kein Platz in der Taskleiste": once per run when the pill finds no gap (armed again when switched on).
+
+Texts come from the .resw (title with an emoji for the device kind and the device name).
+
+### Language
+
+`LanguageService.Apply` sets `PrimaryLanguageOverride` once at start, before any window loads strings:
+German "de-DE", English "en-US", "Automatisch" the first of the Windows languages the app has (else
+German). Always an explicit tag: clearing a stored override did not bring the Windows language back.
+A change needs a restart (`AppInstance.Restart`), which the view offers.
+
+### Device report and GitHub request
+
+`DeviceReportBuilder` collects, in English: app version, Windows version/build, the devices the app
+recognizes, USB HID collections of peripheral vendors or with vendor-defined usage pages
+(`HidInventory`: VID/PID, manufacturer/product strings, interface, usage page/usage, report lengths;
+opened with access 0, never read) and connected Bluetooth devices (`BluetoothInventory`: Classic/LE,
+device class or appearance, whether Windows has a battery level). Never serial numbers, paths, addresses,
+user or machine names; a person's name in a Bluetooth name becomes "‹Name›". A failing part is reported
+as "could not be read" instead of failing the report. `IssueLink` builds
+`issues/new?template=device-request.yml` with the form's field ids plus title/body (fallback), cut at a
+line end so the URL stays under 7000 characters. Nothing is sent by the app; the browser opens.
+
+## Settings
+
+`AppSettings` (singleton in DI) is the only way the app reads and writes user settings:
+
+- one typed property per setting with a default; what is read is validated and anything invalid reads
+  as the default. Stored keys follow `<Area>.<Name>`.
+- setters store and raise `Changed` (with one of `AppSettings.Keys`) only when the value really changes;
+  windows listen and update live (the pill re-places itself when `PillPosition` changes elsewhere).
+- `ResetToDefaults()` puts every stored setting back to its default, raising `Changed` for each.
+- Settings owned by Windows are mirrored, not stored: "Mit Windows starten" is the MSIX startup task
+  (`AutostartService`); `LoadAutostartAsync` / `SetStartWithWindowsAsync` read and change it, and the
+  reset leaves it alone.
+
+| Setting | Key(s) | Default |
+|---|---|---|
+| `PillPosition` | `TaskbarPill.Anchor`, `.OffsetDip`, `.Monitor` (reported as `TaskbarPill.Position`) | null: left of the tray |
+| `PillMode` | `TaskbarPill.Mode` | Free |
+| `PillMonitorId` | `TaskbarPill.DefaultMonitor` | null: primary |
+| `WarnWhenNoRoom` | `TaskbarPill.WarnWhenNoRoom` | on |
+| `AlwaysOnTop` | `Behavior.AlwaysOnTop` | on |
+| `HideOnHover` | `Behavior.HideOnHover` | off |
+| `PillInteractive` | `Behavior.Interactive` | on |
+| `LowBatteryThreshold` | `Notifications.LowBatteryThreshold` (5–95) | 20 |
+| `NotificationsEnabled` | `Notifications.Enabled` | on |
+| `NotifyLowBattery` | `Notifications.LowBattery` | on |
+| `NotifyConnection` | `Notifications.Connection` | off |
+| `NotifyFullyCharged` | `Notifications.FullyCharged` | off |
+| `BlinkWhenLow` | `Notifications.BlinkWhenLow` | off |
+| `Language` | `System.Language` | Automatic |
+| `StartWithWindows` | startup task, reported as `System.StartWithWindows` | off |
+
+A setting at its default is not stored (its key is removed), so changed defaults reach every user who
+never touched it.
 
 ## Taskbar pill placement
 
@@ -62,7 +182,16 @@ Services/                        app services: AutostartService, SingleInstance
   the tray on the primary taskbar). A missing monitor falls back to the primary taskbar.
 - Dragging follows the taskbar under the cursor (or the cursor's monitor), only into free gaps.
   Without UI Automation the pill is only kept inside the taskbar.
-- The pill hides while a full-screen app covers its own monitor; the flyout opens above the pill.
+- The pill hides while a full-screen app covers its own monitor; the app window opens above the pill.
+- Fixed mode ignores the saved position (kept for free mode) and always uses the default place, on the
+  monitor chosen in the settings (else the primary). A drag ends by saving that monitor as well.
+- Always on top: the pill re-asserts `HWND_TOPMOST` on every placement tick (750 ms), because the taskbar
+  comes forward when clicked. Off: it is no longer re-asserted, so the taskbar may cover the pill.
+- Hide on hover: a 100 ms timer hides the window while the cursor is over its spot (clicks then reach
+  the taskbar) and places it again when the cursor leaves.
+- Not interactive: presses on the pill are ignored (no window, no drag); the tray icon still works.
+- Colors: orange at or below the threshold, red at or below half of it (at least 5 %); with "blinken"
+  a low device that is not charging pulses (opacity 1 → 0.35, 0.9 s).
 
 ## Data flow
 
@@ -76,7 +205,7 @@ Services/                        app services: AutostartService, SingleInstance
      are only polled at their `SafetyPollInterval`; plain readers every 60 s.
    - `App` refreshes everything after resume from sleep (3 s later) and on session unlock.
 3. `BatteryMonitor` merges all snapshots (dedup by `Id`, sort by kind, then name) and raises its own
-   `DevicesChanged`, which the pill, the flyout and the tray tooltip render.
+   `DevicesChanged`, which the pill, the app window and the tray tooltip render.
    It skips the event when the merged list did not change, so the UI never rebuilds for nothing.
 
 ## Events per provider
@@ -108,8 +237,8 @@ disposed with its provider when the DI container is disposed on exit.
      timeout, return one `WirelessDevice` per connected device. Catch I/O errors per device; return
      the last known value for a sleeping device if the protocol allows it.
    - Use a stable, globally unique `Id` (the HID path works) and put extra batteries into
-     `ExtraBatteries` (add an `ExtraBatteryKind` + German text in `FlyoutRow` / `TaskbarWindow`
-     only if a new kind is needed).
+     `ExtraBatteries` (add an `ExtraBatteryKind` + its text in `DeviceCard` / `TaskbarWindow` and both
+     .resw files only if a new kind is needed).
 4. Optional: implement `IWatchingBatteryReader` with a `HidDeviceWatcher` for plug in / out and, if the
    device pushes reports, an `HidInputListener`; raise `ReaderEvent`s and choose a `SafetyPollInterval`.
 5. Register it in `Composition/ProviderRegistration.cs`: `.AddReader<VendorBatteryReader>()`.
