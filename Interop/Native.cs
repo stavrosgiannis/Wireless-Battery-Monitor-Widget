@@ -2,7 +2,7 @@
 
 namespace Wireless_Battery_Monitor_Widget.Interop;
 
-internal static class Native
+internal static partial class Native
 {
     public const int GWL_EXSTYLE = -20;
     public const long WS_EX_TOOLWINDOW = 0x00000080;
@@ -84,42 +84,6 @@ internal static class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool IsWindowVisible(nint hWnd);
 
-    private const uint MONITOR_DEFAULTTONEAREST = 2;
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MONITORINFO
-    {
-        public int cbSize;
-        public RECT rcMonitor;
-        public RECT rcWork;
-        public uint dwFlags;
-    }
-
-    [DllImport("user32.dll")]
-    private static extern nint MonitorFromWindow(nint hWnd, uint flags);
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetMonitorInfo(nint monitor, ref MONITORINFO info);
-
-    /// <summary>Bounds of the monitor the window is (mostly) on, in physical pixels.</summary>
-    public static bool TryGetMonitorRect(nint hWnd, out RECT rect)
-    {
-        var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
-        bool ok = GetMonitorInfo(MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST), ref info);
-        rect = info.rcMonitor;
-        return ok;
-    }
-
-    /// <summary>Work area (monitor minus taskbar) of the monitor the window is on, in physical pixels.</summary>
-    public static bool TryGetWorkArea(nint hWnd, out RECT rect)
-    {
-        var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
-        bool ok = GetMonitorInfo(MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST), ref info);
-        rect = info.rcWork;
-        return ok;
-    }
-
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetForegroundWindow(nint hWnd);
@@ -161,23 +125,26 @@ internal static class Native
 
     /// <summary>
     /// True while a full-screen app, game or presentation covers the taskbar's monitor.
-    /// QUNS_BUSY alone is not enough: it is also reported for transparent full-screen overlays
-    /// (e.g. game overlay tools) and for full-screen windows on another monitor, so for that state
-    /// the foreground window must really cover the taskbar's monitor.
+    /// The notification state is system-wide and only judged for the primary monitor: it is also
+    /// reported for transparent full-screen overlays (e.g. game overlay tools) and for full-screen
+    /// windows on another monitor, and not for full-screen windows on a secondary monitor. So the
+    /// foreground window must really cover the taskbar's monitor; on the primary monitor the shell must
+    /// agree as well. The presentation mode applies to every monitor.
     /// </summary>
     public static bool IsFullScreenAppActive(nint taskbar)
     {
         if (SHQueryUserNotificationState(out int state) != 0) return false;
-        if (state is QUNS_RUNNING_D3D_FULL_SCREEN or QUNS_PRESENTATION_MODE) return true;
-        if (state != QUNS_BUSY) return false;
+        if (state == QUNS_PRESENTATION_MODE) return true;
+
+        nint monitor = MonitorFromWindow(taskbar);
+        if (!TryGetMonitorInfo(monitor, out var info)) return false;
+        if (info.IsPrimary && state is not (QUNS_BUSY or QUNS_RUNNING_D3D_FULL_SCREEN)) return false;
 
         nint foreground = GetForegroundWindow();
-        if (foreground == 0 || IsDesktopWindow(foreground)) return false;
-        if (MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST) != MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST))
-            return false;
-        if (!GetWindowRect(foreground, out var window) || !TryGetMonitorRect(taskbar, out var monitor)) return false;
-        return window.Left <= monitor.Left && window.Top <= monitor.Top
-            && window.Right >= monitor.Right && window.Bottom >= monitor.Bottom;
+        if (foreground == 0 || IsDesktopWindow(foreground) || MonitorFromWindow(foreground) != monitor) return false;
+        if (!GetWindowRect(foreground, out var window)) return false;
+        return window.Left <= info.Bounds.Left && window.Top <= info.Bounds.Top
+            && window.Right >= info.Bounds.Right && window.Bottom >= info.Bounds.Bottom;
     }
 
     private static bool IsDesktopWindow(nint hWnd)

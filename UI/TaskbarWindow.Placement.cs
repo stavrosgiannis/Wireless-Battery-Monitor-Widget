@@ -1,0 +1,159 @@
+using Windows.Foundation;
+using Windows.Graphics;
+using Wireless_Battery_Monitor_Widget.Interop;
+
+namespace Wireless_Battery_Monitor_Widget.UI
+{
+    /// <summary>
+    /// Where the pill goes. Every taskbar counts (primary and secondary monitors). With a saved position the
+    /// pill sits on its monitor's taskbar (the primary one if that monitor is gone) at the saved distance
+    /// from the anchored edge; without one, left of the tray on the primary taskbar. In both cases it is
+    /// moved to the nearest gap between the shell's own buttons (<see cref="TaskbarOccupancy"/>), without
+    /// changing what is saved, so it returns once room is free again; if its taskbar has no gap wide
+    /// enough, it goes to the default place. Sized for the DPI of the taskbar's monitor.
+    /// </summary>
+    public sealed partial class TaskbarWindow
+    {
+        private const double GapToShellButtons = 4;   // DIPs kept free next to the taskbar's own buttons
+        private const double FallbackTrayWidth = 300; // DIPs, used if the tray area can't be found
+        private const int OccupancyRefreshTicks = 13; // placement ticks (~10 s) between button re-scans
+        private static readonly TimeSpan OccupancySettleDelay = TimeSpan.FromMilliseconds(600);
+        private const int OccupancySettleScans = 2;   // after a foreground change: at 0.6 s and 1.2 s
+
+        private List<Taskbar> _taskbars = [];
+        private string _taskbarsSignature = "";
+        private Taskbar? _pillTaskbar; // the taskbar the pill was last placed on
+        private Size _pillSizeDip;
+        private int _ticksSinceOccupancyRefresh;
+        private int _settleScansLeft;
+
+        private readonly record struct Placement(Taskbar Taskbar, RectInt32 Bounds);
+
+        private void UpdatePlacement()
+        {
+            // While the pill is held or dragged, the drag owns the window position.
+            if (_isClosed || _isPressed) return;
+
+            _taskbars = Taskbars.FindAll();
+            NoticeTaskbarChanges();
+
+            if (!_hasContent || !TryMeasurePill() || ResolvePlacement() is not { } placement
+                || Native.IsFullScreenAppActive(placement.Taskbar.Hwnd))
+            {
+                SetVisible(false);
+                return;
+            }
+
+            _pillTaskbar = placement.Taskbar;
+            Native.RestoreIfMinimized(_hwnd);
+            // Compared with the real window, which the system rescales when it lands on another DPI.
+            if (!IsWindowAt(placement.Bounds)) AppWindow.MoveAndResize(placement.Bounds);
+            _lastBounds = placement.Bounds;
+
+            SetVisible(true);
+            Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, 0, 0, 0, 0,
+                Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER);
+        }
+
+        private Placement? ResolvePlacement()
+        {
+            Taskbar? primary = _taskbars.FirstOrDefault(t => t.IsPrimary) ?? _taskbars.FirstOrDefault();
+            if (_position is { } position)
+            {
+                Taskbar? taskbar = SavedTaskbar(position) ?? primary;
+                if (taskbar is null || !taskbar.IsVisible) return null; // hidden (auto-hide): the pill too
+                var size = PixelSize(taskbar);
+                int desired = position.ToWindowLeft(taskbar.Bounds.Left, taskbar.Bounds.Right, size.Width, taskbar.Scale);
+                if (FitLeft(taskbar, desired, size.Width) is int left)
+                    return new Placement(taskbar, BoundsOn(taskbar, left, size));
+                // No gap wide enough on that taskbar: the default place.
+            }
+
+            if (primary is not { IsVisible: true }) return null;
+            var primarySize = PixelSize(primary);
+            int defaultLeft = DefaultLeft(primary, primarySize.Width);
+            return new Placement(primary, BoundsOn(primary, FitLeft(primary, defaultLeft, primarySize.Width) ?? defaultLeft, primarySize));
+        }
+
+        private Taskbar? SavedTaskbar(TaskbarPillPosition position) =>
+            position.MonitorId is { } id ? Taskbars.OnMonitor(_taskbars, id) : null;
+
+        /// <summary>The pill's natural size in DIPs (it changes with its content).</summary>
+        private bool TryMeasurePill()
+        {
+            Root.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            _pillSizeDip = new Size(Root.DesiredSize.Width, SegmentHeight + 4);
+            return _pillSizeDip.Width > 0;
+        }
+
+        private SizeInt32 PixelSize(Taskbar taskbar) => new(
+            (int)Math.Ceiling(_pillSizeDip.Width * taskbar.Scale),
+            (int)Math.Ceiling(_pillSizeDip.Height * taskbar.Scale));
+
+        private bool IsWindowAt(RectInt32 bounds) =>
+            Native.GetWindowRect(_hwnd, out var window) && window.Left == bounds.X && window.Top == bounds.Y
+            && window.Width == bounds.Width && window.Height == bounds.Height;
+
+        private static RectInt32 BoundsOn(Taskbar taskbar, int left, SizeInt32 size) => new(
+            left, taskbar.Bounds.Top + (taskbar.Bounds.Height - size.Height) / 2, size.Width, size.Height);
+
+        /// <summary>
+        /// The left edge nearest to <paramref name="desiredLeft"/> where the pill lies in a free gap of the
+        /// taskbar; null if no gap is wide enough. Until the buttons are known (or without UI Automation)
+        /// the pill is only kept inside the taskbar.
+        /// </summary>
+        private int? FitLeft(Taskbar taskbar, int desiredLeft, int width)
+        {
+            var b = taskbar.Bounds;
+            if (_occupancy.Get(taskbar.Hwnd) is not { } occupied)
+                return TaskbarPillPosition.ClampLeft(desiredLeft, b.Left, b.Right, width);
+            int margin = (int)Math.Round(GapToShellButtons * taskbar.Scale);
+            return TaskbarFreeSpace.NearestLeft(desiredLeft, width, TaskbarFreeSpace.Free(b.Left, b.Right, occupied, margin));
+        }
+
+        /// <summary>Just left of the notification area (tray icons, clock); on a secondary taskbar, of its clock.</summary>
+        private int DefaultLeft(Taskbar taskbar, int width)
+        {
+            int trayLeft;
+            nint tray = taskbar.IsPrimary ? Native.FindWindowEx(taskbar.Hwnd, 0, "TrayNotifyWnd", null) : 0;
+            if (tray != 0 && Native.GetWindowRect(tray, out var trayRect) && trayRect.Width > 0)
+                trayLeft = trayRect.Left;
+            else if (_occupancy.Get(taskbar.Hwnd) is { Count: > 0 } occupied)
+                trayLeft = occupied[^1].Left;
+            else
+                trayLeft = taskbar.Bounds.Right - (int)(FallbackTrayWidth * taskbar.Scale);
+            return trayLeft - width - (int)Math.Round(GapToShellButtons * taskbar.Scale);
+        }
+
+        /// <summary>Taskbars added, removed, moved or resized (displays, DPI, Explorer restart): re-scan all.</summary>
+        private void NoticeTaskbarChanges()
+        {
+            string signature = string.Join(";", _taskbars.Select(t =>
+                $"{t.Hwnd}:{t.Bounds.Left},{t.Bounds.Top},{t.Bounds.Right},{t.Bounds.Bottom}:{t.MonitorInfo.DeviceName}:{t.Dpi}:{t.IsVisible}"));
+            if (signature == _taskbarsSignature) return;
+            _taskbarsSignature = signature;
+            Taskbars.ForgetMonitorIds();
+            RefreshOccupancy(all: true);
+        }
+
+        /// <summary>
+        /// Re-scans the taskbar buttons in the background: all taskbars, or only the ones that matter now
+        /// (the pill's, the saved one and the primary one). Placement follows when something changed.
+        /// </summary>
+        private void RefreshOccupancy(bool all = false)
+        {
+            _ticksSinceOccupancyRefresh = 0;
+            if (_isClosed || !_hasContent) return;
+            if (_taskbars.Count == 0) _taskbars = Taskbars.FindAll();
+            if (all)
+            {
+                _occupancy.Refresh(_taskbars);
+                return;
+            }
+
+            var saved = _position is { } position ? SavedTaskbar(position) : null;
+            _occupancy.Refresh(_taskbars.Where(t =>
+                t.IsPrimary || t.Hwnd == _pillTaskbar?.Hwnd || t.Hwnd == saved?.Hwnd));
+        }
+    }
+}

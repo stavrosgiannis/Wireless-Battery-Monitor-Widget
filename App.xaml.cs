@@ -15,7 +15,7 @@ namespace Wireless_Battery_Monitor_Widget
 {
     /// <summary>
     /// Runs in the background: the taskbar pill and a tray icon. A click on either opens the compact
-    /// device flyout above the notification area.
+    /// device flyout (above the pill, or above the notification area for the tray icon).
     /// </summary>
     public partial class App : Application
     {
@@ -53,7 +53,7 @@ namespace Wireless_Battery_Monitor_Widget
             _taskbarWindow = new TaskbarWindow(
                 _monitor,
                 new TaskbarPillPositionSettings(_services.GetRequiredService<ISettingsStore>()),
-                ToggleFlyout);
+                pillBounds => GetFlyout().Toggle(pillBounds));
             try
             {
                 _trayIcon = new TrayIcon(
@@ -87,7 +87,7 @@ namespace Wireless_Battery_Monitor_Widget
             new("Beenden", Quit),
         ];
 
-        /// <summary>Tray icon / pill click: opens the flyout, or closes it when it is open.</summary>
+        /// <summary>Tray icon click: opens the flyout above the tray, or closes it when it is open.</summary>
         private void ToggleFlyout() => GetFlyout().Toggle();
 
         private void ShowFlyout()

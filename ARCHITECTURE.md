@@ -23,11 +23,14 @@ Providers/                       one self-contained folder per source
 Infrastructure/Hid/              shared HID transport: HidDevice (overlapped I/O), HidDeviceFilter
                                  (VID / usage / PIDs), HidPath (id parsing), HidDeviceWatcher (arrival /
                                  removal), HidInputListener (own handle, pushes input reports)
-UI/                              TaskbarWindow (.Drag.cs: click vs. drag along the taskbar),
-                                 TaskbarPillPosition (+ Settings: anchor edge + DIP offset),
+UI/                              TaskbarWindow (.Placement.cs: which taskbar and where, .Drag.cs: click
+                                 vs. drag across taskbars), TaskbarPillPosition (+ Settings: monitor id,
+                                 anchor edge + DIP offset), TaskbarOccupancy (cached UIA button scans),
+                                 TaskbarFreeSpace (free gaps between the shell's buttons),
                                  FlyoutWindow, FlyoutRow, Glyphs
   Controls/                      BatteryIcon (+ BatteryGeometry: pixel-snapped icon path), CursorGrid
-Interop/                         Win32: Native, TrayIcon, SystemTheme
+Interop/                         Win32: Native (+ .Monitors.cs), Taskbars (all taskbars + monitor ids),
+                                 TaskbarButtonScanner (UI Automation via vtable calls), TrayIcon, SystemTheme
 Services/                        app services: AutostartService, SingleInstance
   Settings/                      ISettingsStore + LocalSettingsStore (ApplicationData LocalSettings,
                                  in memory when unpackaged); registered in DI by App
@@ -43,6 +46,23 @@ Services/                        app services: AutostartService, SingleInstance
 - Providers raise `DevicesChanged` on background threads; windows marshal to their dispatcher.
 - User settings go through `ISettingsStore` (keys `<Area>.<Name>`); typed wrappers such as
   `TaskbarPillPositionSettings` validate what they read and treat anything invalid as "not set".
+
+## Taskbar pill placement
+
+- Every taskbar counts: `Shell_TrayWnd` (primary, with tray) and each `Shell_SecondaryTrayWnd`
+  (usually only the clock). The pill is sized for the DPI of the taskbar it is on.
+- `TaskbarButtonScanner` asks UI Automation for the bounding rectangles of all buttons on a taskbar
+  (Start, Search, Task View, Widgets/Copilot, app buttons, tray icons, chevron, clock, Show desktop).
+  `TaskbarOccupancy` runs these scans on a pool thread and caches them per taskbar: at start, when
+  taskbars change, on drag start (all taskbars), 0.6 s and 1.2 s after a foreground change (apps
+  opening/closing), and every ~10 s otherwise. `TaskbarFreeSpace` turns them into free gaps (4 DIP margin).
+- The saved position (stable monitor id from the display device interface path, anchor edge, DIP
+  offset) is never changed by the app: when its spot is taken, the pill moves to the nearest free gap
+  and returns when room is free again; with no gap wide enough it goes to the default place (left of
+  the tray on the primary taskbar). A missing monitor falls back to the primary taskbar.
+- Dragging follows the taskbar under the cursor (or the cursor's monitor), only into free gaps.
+  Without UI Automation the pill is only kept inside the taskbar.
+- The pill hides while a full-screen app covers its own monitor; the flyout opens above the pill.
 
 ## Data flow
 

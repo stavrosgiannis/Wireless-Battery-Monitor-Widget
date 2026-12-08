@@ -15,8 +15,9 @@ using Wireless_Battery_Monitor_Widget.Interop;
 namespace Wireless_Battery_Monitor_Widget.UI
 {
     /// <summary>
-    /// Compact device list in the style of the Windows 11 tray flyouts: borderless, acrylic, rounded,
-    /// opened bottom-right above the notification area. Closes on Esc or when it loses focus.
+    /// Compact device list in the style of the Windows 11 tray flyouts: borderless, acrylic, rounded.
+    /// Opened from the pill it sits above the pill, on the pill's monitor; from the tray icon, bottom-right
+    /// above the notification area. Closes on Esc or when it loses focus.
     /// The window is created once and only hidden, so reopening is instant.
     /// </summary>
     public sealed partial class FlyoutWindow : Window
@@ -31,6 +32,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
         private readonly nint _hwnd;
         private readonly BatteryMonitor _monitor;
         private DateTime _hiddenAt = DateTime.MinValue;
+        private RectInt32? _anchor; // the pill it was opened from; null: the tray
         private bool _isOpen;
         private bool _isClosed;
 
@@ -63,18 +65,21 @@ namespace Wireless_Battery_Monitor_Widget.UI
         public bool IsOpen => _isOpen;
 
         /// <summary>Opens the flyout, or closes it when it is open (tray icon / pill click).</summary>
-        public void Toggle()
+        /// <param name="anchor">Screen bounds of the clicked pill; null opens it above the tray.</param>
+        public void Toggle(RectInt32? anchor = null)
         {
             if (_isOpen) Hide();
-            else if (DateTime.Now - _hiddenAt > ReopenGuard) Show();
+            else if (DateTime.Now - _hiddenAt > ReopenGuard) Show(anchor);
         }
 
-        public void Show()
+        /// <param name="anchor">Screen bounds of the clicked pill; null opens it above the tray.</param>
+        public void Show(RectInt32? anchor = null)
         {
+            _anchor = anchor;
             Native.RestoreIfMinimized(_hwnd);
             SystemTheme.Apply(Root);
             Render(_monitor.Devices);
-            PlaceAboveTray();
+            Place();
 
             AppWindow.Show(true);
             Activate();
@@ -109,7 +114,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
             {
                 if (_isClosed || !_isOpen) return; // rendered fresh on the next Show
                 Render(devices);
-                PlaceAboveTray();
+                Place();
             });
 
         private async void RefreshButton_Click(object sender, RoutedEventArgs e)
@@ -131,7 +136,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
             }
             if (_isClosed) return;
             Render(_monitor.Devices);
-            PlaceAboveTray();
+            Place();
         }
 
         private void Render(IReadOnlyList<WirelessDevice> devices)
@@ -156,13 +161,18 @@ namespace Wireless_Battery_Monitor_Widget.UI
                 : "Suche Geräte…";
         }
 
-        /// <summary>Bottom-right of the taskbar's monitor, just above the taskbar, sized to the content.</summary>
-        private void PlaceAboveTray()
+        /// <summary>
+        /// Above the pill it was opened from (centered on it, kept inside its monitor's work area), or
+        /// bottom-right of the primary taskbar's monitor; just above the taskbar, sized to the content.
+        /// </summary>
+        private void Place()
         {
-            nint taskbar = Native.FindWindow("Shell_TrayWnd", null);
-            nint anchor = taskbar != 0 ? taskbar : _hwnd;
-            if (!Native.TryGetWorkArea(anchor, out var work)) return;
-            double scale = Native.GetDpiForWindow(anchor) / 96.0;
+            nint monitor = _anchor is { } a
+                ? Native.MonitorFromRect(new Native.RECT { Left = a.X, Top = a.Y, Right = a.X + a.Width, Bottom = a.Y + a.Height })
+                : Native.MonitorFromWindow(Native.FindWindow("Shell_TrayWnd", null) is var tray and not 0 ? tray : _hwnd);
+            if (!Native.TryGetMonitorInfo(monitor, out var info)) return;
+            var work = info.WorkArea;
+            double scale = Native.GetDpiForMonitor(monitor) / 96.0;
 
             Root.Measure(new Size(FlyoutWidth, double.PositiveInfinity));
             double heightDips = Math.Min(Root.DesiredSize.Height, work.Height / scale * MaxHeightRatio);
@@ -170,7 +180,13 @@ namespace Wireless_Battery_Monitor_Widget.UI
             int width = (int)Math.Ceiling(FlyoutWidth * scale);
             int height = (int)Math.Ceiling(heightDips * scale);
             int margin = (int)Math.Round(ScreenMargin * scale);
-            AppWindow.MoveAndResize(new RectInt32(work.Right - width - margin, work.Bottom - height - margin, width, height));
+            int maxLeft = work.Right - width - margin;
+            int left = _anchor is { } pill
+                ? Math.Max(work.Left + margin, Math.Min(pill.X + (pill.Width - width) / 2, maxLeft))
+                : maxLeft;
+            // A taskbar at the top (pill above the work area) opens the flyout below it.
+            int top = _anchor is { } p && p.Y < work.Top ? work.Top + margin : work.Bottom - height - margin;
+            AppWindow.MoveAndResize(new RectInt32(left, top, width, height));
         }
     }
 }

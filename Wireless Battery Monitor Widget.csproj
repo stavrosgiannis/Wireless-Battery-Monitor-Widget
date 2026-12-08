@@ -14,6 +14,8 @@
     <EnableMsixTooling>true</EnableMsixTooling>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- vtable calls into UI Automation (Interop/TaskbarButtonScanner.cs) -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Program.cs provides Main (single instance) -->
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
   </PropertyGroup>

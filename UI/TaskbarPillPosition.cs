@@ -9,11 +9,12 @@ public enum TaskbarEdge
 }
 
 /// <summary>
-/// Where the user dragged the taskbar pill: distance in DIPs from the nearer taskbar edge to the
-/// pill's edge on that side. Stored this way, the position survives resolution and DPI changes,
-/// and a wider pill (more devices) grows away from the anchored edge.
+/// Where the user dragged the taskbar pill: the monitor whose taskbar it is on (stable id, see
+/// <c>Taskbars.StableMonitorId</c>; null or unknown means the primary monitor) and the distance in
+/// DIPs from the nearer taskbar edge to the pill's edge on that side. Stored this way, the position
+/// survives resolution and DPI changes, and a wider pill (more devices) grows away from the anchored edge.
 /// </summary>
-public sealed record TaskbarPillPosition(TaskbarEdge Anchor, double OffsetDip)
+public sealed record TaskbarPillPosition(TaskbarEdge Anchor, double OffsetDip, string? MonitorId = null)
 {
     /// <summary>Window left edge in physical pixels, kept inside the taskbar.</summary>
     public int ToWindowLeft(int taskbarLeft, int taskbarRight, int width, double scale)
@@ -24,13 +25,14 @@ public sealed record TaskbarPillPosition(TaskbarEdge Anchor, double OffsetDip)
     }
 
     /// <summary>The position of a window at <paramref name="left"/>, anchored to the nearer edge.</summary>
-    public static TaskbarPillPosition FromWindowLeft(int left, int width, int taskbarLeft, int taskbarRight, double scale)
+    public static TaskbarPillPosition FromWindowLeft(
+        int left, int width, int taskbarLeft, int taskbarRight, double scale, string? monitorId)
     {
         int toLeft = Math.Max(0, left - taskbarLeft);
         int toRight = Math.Max(0, taskbarRight - (left + width));
         return toLeft <= toRight
-            ? new(TaskbarEdge.Left, toLeft / scale)
-            : new(TaskbarEdge.Right, toRight / scale);
+            ? new(TaskbarEdge.Left, toLeft / scale, monitorId)
+            : new(TaskbarEdge.Right, toRight / scale, monitorId);
     }
 
     /// <summary>Keeps a window of <paramref name="width"/> completely inside the taskbar (left edge wins if too wide).</summary>
@@ -43,6 +45,7 @@ public sealed class TaskbarPillPositionSettings(ISettingsStore store)
 {
     private const string AnchorKey = "TaskbarPill.Anchor";
     private const string OffsetKey = "TaskbarPill.OffsetDip";
+    private const string MonitorKey = "TaskbarPill.Monitor";
 
     public TaskbarPillPosition? Load()
     {
@@ -52,18 +55,22 @@ public sealed class TaskbarPillPositionSettings(ISettingsStore store)
             || !store.TryGet<double>(OffsetKey, out var offset)
             || !double.IsFinite(offset) || offset < 0)
             return null;
-        return new TaskbarPillPosition(anchor, offset);
+        string? monitor = store.TryGet<string>(MonitorKey, out var id) && !string.IsNullOrWhiteSpace(id) ? id : null;
+        return new TaskbarPillPosition(anchor, offset, monitor);
     }
 
     public void Save(TaskbarPillPosition position)
     {
         store.Set(AnchorKey, position.Anchor.ToString());
         store.Set(OffsetKey, position.OffsetDip);
+        if (position.MonitorId is { } monitor) store.Set(MonitorKey, monitor);
+        else store.Remove(MonitorKey);
     }
 
     public void Clear()
     {
         store.Remove(AnchorKey);
         store.Remove(OffsetKey);
+        store.Remove(MonitorKey);
     }
 }
