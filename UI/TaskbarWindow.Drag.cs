@@ -35,6 +35,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
             Root.PointerPressed += OnPointerPressed;
             Root.PointerMoved += OnPointerMoved;
             Root.PointerReleased += OnPointerReleased;
+            Root.PointerExited += (_, _) => EndAllHover();
             Root.PointerCaptureLost += (_, _) => EndPress(save: _isDragging);
             Root.PointerCanceled += (_, _) => EndPress(save: _isDragging);
         }
@@ -144,8 +145,8 @@ namespace Wireless_Battery_Monitor_Widget.UI
         /// <summary>Takes the segment tooltips off (closing an open one) or puts them back (text in Tag).</summary>
         private void ShowToolTips(bool show)
         {
-            foreach (var segment in DevicePanel.Children.OfType<FrameworkElement>().Where(s => s.Tag is string))
-                ToolTipService.SetToolTip(segment, show ? segment.Tag : null);
+            foreach (var cell in _segments.Select(s => s.Cell).Where(c => c.Tag is string))
+                ToolTipService.SetToolTip(cell, show ? cell.Tag : null);
         }
     }
 }

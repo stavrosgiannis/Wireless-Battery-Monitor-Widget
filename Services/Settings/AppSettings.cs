@@ -38,6 +38,30 @@ public sealed partial class AppSettings(ISettingsStore store)
         public const string BlinkWhenLow = "Notifications.BlinkWhenLow";
         public const string Language = "System.Language";
         public const string StartWithWindows = "System.StartWithWindows";
+        public const string Theme = "Appearance.Theme";
+        public const string PillStyle = "Appearance.WidgetStyle";
+        public const string PillContent = "Appearance.VisibleElements";
+        public const string PillLayout = "Appearance.Layout";
+        public const string BatteryOrientation = "Appearance.BatteryOrientation";
+        public const string BackgroundOpacity = "Appearance.BackgroundOpacity";
+        public const string IconSizeAuto = "Appearance.IconSizeAuto";
+        public const string IconScale = "Appearance.IconScale";
+        public const string ConnectionEffect = "Appearance.ConnectionEffect";
+        public const string ConnectionSound = "Appearance.ConnectionSound";
+        public const string BatteryColorHigh = "Appearance.BatteryColorHigh";
+        public const string BatteryColorMedium = "Appearance.BatteryColorMedium";
+        public const string BatteryColorLow = "Appearance.BatteryColorLow";
+
+        /// <summary>Settings that change how the pill looks (it is rebuilt and measured again).</summary>
+        internal static readonly string[] PillLook =
+        [
+            LowBatteryThreshold, BlinkWhenLow, Theme, PillStyle, PillContent, PillLayout, BatteryOrientation,
+            BackgroundOpacity, IconSizeAuto, IconScale, BatteryColorHigh, BatteryColorMedium, BatteryColorLow,
+        ];
+
+        /// <summary>Settings that change the battery icons of the app window's device cards.</summary>
+        internal static readonly string[] BatteryLook =
+            [LowBatteryThreshold, BatteryOrientation, BatteryColorHigh, BatteryColorMedium, BatteryColorLow];
 
         /// <summary>Settings stored under their own key (everything but the pill position and autostart).</summary>
         internal static readonly string[] Simple =
@@ -45,6 +69,8 @@ public sealed partial class AppSettings(ISettingsStore store)
             PillMode, PillMonitor, WarnWhenNoRoom, AlwaysOnTop, HideOnHover, PillInteractive,
             LowBatteryThreshold, NotificationsEnabled, NotifyLowBattery, NotifyConnection,
             NotifyFullyCharged, BlinkWhenLow, Language,
+            Theme, PillStyle, PillContent, PillLayout, BatteryOrientation, BackgroundOpacity, IconSizeAuto,
+            IconScale, ConnectionEffect, ConnectionSound, BatteryColorHigh, BatteryColorMedium, BatteryColorLow,
         ];
     }
 

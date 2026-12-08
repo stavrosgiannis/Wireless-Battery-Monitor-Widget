@@ -48,12 +48,6 @@
     <value>Aussehen</value>
     <comment>Tab</comment>
   </data>
-  <data name="AppearancePlaceholderTitle.Text" xml:space="preserve">
-    <value>Kommt bald</value>
-  </data>
-  <data name="AppearancePlaceholderBody.Text" xml:space="preserve">
-    <value>Hier findest du bald die Einstellungen für Erscheinungsbild, Symbole und Animationen.</value>
-  </data>
   <data name="DevicesSectionHeader.Text" xml:space="preserve">
     <value>Verbunden</value>
     <comment>Section header above the device cards</comment>
@@ -368,5 +362,143 @@
   </data>
   <data name="ToastTestText" xml:space="preserve">
     <value>So sehen Hinweise des Akku-Monitors aus.</value>
+  </data>
+  <data name="SectionLook.Text" xml:space="preserve">
+    <value>Erscheinungsbild</value>
+  </data>
+  <data name="ThemeLabel.Text" xml:space="preserve">
+    <value>Farbschema</value>
+  </data>
+  <data name="ThemeDescription.Text" xml:space="preserve">
+    <value>Für das Widget und dieses Fenster.</value>
+  </data>
+  <data name="ThemeSystem.Content" xml:space="preserve">
+    <value>Wie Windows</value>
+  </data>
+  <data name="ThemeLight.Content" xml:space="preserve">
+    <value>Hell</value>
+  </data>
+  <data name="ThemeDark.Content" xml:space="preserve">
+    <value>Dunkel</value>
+  </data>
+  <data name="PillStyleLabel.Text" xml:space="preserve">
+    <value>Widget-Stil</value>
+  </data>
+  <data name="PillStyleFramed.Content" xml:space="preserve">
+    <value>Mit Rahmen</value>
+  </data>
+  <data name="PillStyleFrameless.Content" xml:space="preserve">
+    <value>Rahmenlos</value>
+  </data>
+  <data name="PillStyleCapsules.Content" xml:space="preserve">
+    <value>Kapseln</value>
+  </data>
+  <data name="PillContentLabel.Text" xml:space="preserve">
+    <value>Sichtbare Elemente</value>
+  </data>
+  <data name="PillContentAuto.Content" xml:space="preserve">
+    <value>Automatisch nach Platz</value>
+  </data>
+  <data name="PillContentFull.Content" xml:space="preserve">
+    <value>Symbol + Akku + Prozent</value>
+  </data>
+  <data name="PillContentBatteryPercent.Content" xml:space="preserve">
+    <value>Akku + Prozent</value>
+  </data>
+  <data name="PillContentPercent.Content" xml:space="preserve">
+    <value>Nur Prozent</value>
+  </data>
+  <data name="PillContentIconBattery.Content" xml:space="preserve">
+    <value>Nur Gerätesymbol + Akku</value>
+  </data>
+  <data name="PillLayoutLabel.Text" xml:space="preserve">
+    <value>Anordnung</value>
+  </data>
+  <data name="PillLayoutDescription.Text" xml:space="preserve">
+    <value>Zwei Zeilen erst ab drei Geräten.</value>
+  </data>
+  <data name="PillLayoutRow.Content" xml:space="preserve">
+    <value>Eine Zeile</value>
+  </data>
+  <data name="PillLayoutGrid.Content" xml:space="preserve">
+    <value>Raster 2×2</value>
+  </data>
+  <data name="PillLayoutAuto.Content" xml:space="preserve">
+    <value>Automatisch</value>
+  </data>
+  <data name="OrientationLabel.Text" xml:space="preserve">
+    <value>Akku-Ausrichtung</value>
+  </data>
+  <data name="OrientationHorizontal.Content" xml:space="preserve">
+    <value>Horizontal</value>
+  </data>
+  <data name="OrientationVertical.Content" xml:space="preserve">
+    <value>Vertikal</value>
+  </data>
+  <data name="OpacityLabel.Text" xml:space="preserve">
+    <value>Hintergrund-Deckkraft</value>
+  </data>
+  <data name="OpacityDescription.Text" xml:space="preserve">
+    <value>Eine deckende Fläche hebt das Widget von bunten oder durchsichtigen Taskleisten ab.</value>
+  </data>
+  <data name="OpacitySlider.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Hintergrund-Deckkraft</value>
+  </data>
+  <data name="SectionIcons.Text" xml:space="preserve">
+    <value>Symbole und Animationen</value>
+  </data>
+  <data name="IconSizeLabel.Text" xml:space="preserve">
+    <value>Symbolgröße automatisch</value>
+  </data>
+  <data name="IconSizeDescription.Text" xml:space="preserve">
+    <value>Aus: Größe mit dem Regler wählen. Die Symbole bleiben immer innerhalb der Taskleistenhöhe.</value>
+  </data>
+  <data name="IconSizeAutoToggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Symbolgröße automatisch</value>
+  </data>
+  <data name="IconScaleSlider.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Symbolgröße</value>
+  </data>
+  <data name="EffectLabel.Text" xml:space="preserve">
+    <value>Effekt beim Verbinden/Trennen</value>
+  </data>
+  <data name="EffectNone.Content" xml:space="preserve">
+    <value>Keiner</value>
+  </data>
+  <data name="EffectFlash.Content" xml:space="preserve">
+    <value>Aufblitzen</value>
+  </data>
+  <data name="EffectFade.Content" xml:space="preserve">
+    <value>Einblenden</value>
+  </data>
+  <data name="PreviewEffectButton.Content" xml:space="preserve">
+    <value>Vorschau</value>
+  </data>
+  <data name="SoundLabel.Text" xml:space="preserve">
+    <value>Ton beim Verbinden/Trennen</value>
+  </data>
+  <data name="SoundDescription.Text" xml:space="preserve">
+    <value>Die Windows-Sounds „Gerät verbunden“ und „Gerät getrennt“.</value>
+  </data>
+  <data name="ColorsLabel.Text" xml:space="preserve">
+    <value>Akkustand-Farben</value>
+  </data>
+  <data name="ColorsDescription.Text" xml:space="preserve">
+    <value>Hoch: über der Warnschwelle · Mittel: darunter · Niedrig: kritisch. Beim Laden bleibt es grün.</value>
+  </data>
+  <data name="ColorHigh.Text" xml:space="preserve">
+    <value>Hoch</value>
+  </data>
+  <data name="ColorMedium.Text" xml:space="preserve">
+    <value>Mittel</value>
+  </data>
+  <data name="ColorLow.Text" xml:space="preserve">
+    <value>Niedrig</value>
+  </data>
+  <data name="ColorPickTooltip" xml:space="preserve">
+    <value>Farbe wählen</value>
+  </data>
+  <data name="ResetColorsButton.Content" xml:space="preserve">
+    <value>Standard</value>
   </data>
 </root>

@@ -31,21 +31,26 @@ UI/                              TaskbarWindow (.Placement.cs: which taskbar and
                                  anchor edge + DIP offset), TaskbarOccupancy (cached UIA button scans),
                                  TaskbarFreeSpace (free gaps between the shell's buttons),
                                  TaskbarWindow.Settings.cs (mode, monitor, topmost, hover, interactive,
-                                 blink, "no room" report), MonitorChoice (monitor list for the dropdown),
+                                 blink, look, "no room" report), TaskbarWindow.Look.cs (style, plate,
+                                 content, one row / two, candidate arrangements), TaskbarWindow.Effects.cs
+                                 (connect / disconnect effects, ghosts, pulse), MonitorChoice (monitor list for the dropdown),
                                  FlyoutWindow (the app window: header, tabs, placement), DeviceCard,
                                  Glyphs, Strings (resource lookup for code)
   Views/                         one page per tab: DevicesView ("Geräte"), GeneralView ("Allgemein";
-                                 .Position/.Notifications/.System/.Compatibility.cs); "Aussehen" is still a
-                                 placeholder inside FlyoutWindow.xaml
-  Controls/                      BatteryIcon (+ BatteryGeometry: pixel-snapped icon path), BatteryLevels
-                                 (low / critical from the threshold), CursorGrid
+                                 .Position/.Notifications/.System/.Compatibility.cs), AppearanceView
+                                 ("Aussehen"); SettingsStyles.xaml (cards, rows, labels, switches, footer;
+                                 merged by both settings views)
+  Controls/                      BatteryIcon (+ BatteryGeometry: pixel-snapped icon path, horizontal or
+                                 vertical), BatteryLevels (low / critical from the threshold), BatteryLook
+                                 (levels + BatteryPalette + orientation), CursorGrid
 Strings/                         de-DE/Resources.resw (default language) and en-US/Resources.resw
 Interop/                         Win32: Native (+ .Monitors.cs, .DisplayConfig.cs: monitor names), Taskbars (all taskbars + monitor ids),
                                  TaskbarButtonScanner (UI Automation via vtable calls), TrayIcon, SystemTheme
+                                 (system / light / dark), SystemSounds (Windows connect / disconnect sounds)
 Services/                        app services: AutostartService, SingleInstance, LanguageService
   Settings/                      ISettingsStore + LocalSettingsStore (ApplicationData LocalSettings,
-                                 in memory when unpackaged), AppSettings (+ .Values.cs: typed settings,
-                                 defaults, Changed event, reset), SettingTypes; registered in DI by App
+                                 in memory when unpackaged), AppSettings (+ .Values.cs, .Appearance.cs: typed
+                                 settings, defaults, Changed event, reset), SettingTypes; registered in DI by App
   Notifications/                 NotificationService (AppNotificationManager), BatteryAlerts (when to notify)
   Diagnostics/                   HidInventory, BluetoothInventory, DeviceReport(+Builder), IssueLink
 .github/ISSUE_TEMPLATE/          device-request.yml (issue form the app's GitHub link fills)
@@ -74,7 +79,7 @@ closes on Esc, the close button, a second click on the pill / tray icon, or when
 ```
 Header      accent tile, app name, "N Geräte verbunden", refresh, close
 SelectorBar Geräte | Allgemein | Aussehen
-ScrollViewer → PageHost (top-aligned) → DevicesView | GeneralView | placeholder
+ScrollViewer → PageHost (top-aligned) → DevicesView | GeneralView | AppearanceView
 ```
 
 The window is 420 DIP wide; its height is the measured content, at most 620 DIP and never more than
@@ -100,6 +105,22 @@ unchanged device (records compare by value) and only move, insert or remove card
   "Jetzt neu starten"), reset all settings (with confirmation; keeps autostart).
 - **Kompatibilität anfragen**: search over `DeviceCatalog`, the report preview (expander, "Kopieren")
   and "Anfrage auf GitHub erstellen".
+
+Both settings views merge `Views/SettingsStyles.xaml`. Its `SwitchStyle` gives the ToggleSwitch the
+width of its template (40 DIP switch + 12 DIP gap to the empty content) and moves the gap into the row's
+padding with a −12 margin, so switches end where buttons and NumberBoxes end and are never clipped.
+
+`AppearanceView` ("Aussehen") has two cards and the same footer; every control writes its setting live:
+
+- **Erscheinungsbild**: color scheme (system / light / dark: pill and app window), widget style (framed,
+  frameless, one capsule per device), visible elements (automatic by room, icon + battery + percent,
+  battery + percent, percent only, icon + battery), layout (one row, two rows from three devices on,
+  automatic), battery orientation (horizontal / vertical), background opacity 0–100 % (a solid plate in
+  the theme's base color behind the pill, for colorful or transparent taskbars).
+- **Symbole und Animationen**: icon size (automatic, or 50–150 %; the pill keeps its height, larger icons
+  only take the room up to the segment's edge), connect / disconnect effect (none, flash, fade in/out)
+  with "Vorschau", Windows sounds on connect / disconnect, battery colors (high / medium / low, each a
+  `ColorPicker` in a flyout, "Standard" back to the theme colors; charging stays green).
 
 ### Notifications
 
@@ -163,6 +184,16 @@ line end so the URL stays under 7000 characters. Nothing is sent by the app; the
 | `BlinkWhenLow` | `Notifications.BlinkWhenLow` | off |
 | `Language` | `System.Language` | Automatic |
 | `StartWithWindows` | startup task, reported as `System.StartWithWindows` | off |
+| `Theme` | `Appearance.Theme` | System |
+| `PillStyle` | `Appearance.WidgetStyle` | Framed |
+| `PillContent` | `Appearance.VisibleElements` | Auto |
+| `PillLayout` | `Appearance.Layout` | Auto |
+| `BatteryOrientation` | `Appearance.BatteryOrientation` | Horizontal |
+| `BackgroundOpacity` | `Appearance.BackgroundOpacity` (0–100) | 0: no plate |
+| `IconSizeAuto` / `IconScale` | `Appearance.IconSizeAuto`, `Appearance.IconScale` (50–150) | on / 100 |
+| `ConnectionEffect` | `Appearance.ConnectionEffect` | None |
+| `ConnectionSound` | `Appearance.ConnectionSound` | off |
+| `BatteryColorHigh/Medium/Low` | `Appearance.BatteryColorHigh`, `.BatteryColorMedium`, `.BatteryColorLow` (`#AARRGGBB`) | null: theme text color / orange / red |
 
 A setting at its default is not stored (its key is removed), so changed defaults reach every user who
 never touched it.
@@ -190,8 +221,24 @@ never touched it.
 - Hide on hover: a 100 ms timer hides the window while the cursor is over its spot (clicks then reach
   the taskbar) and places it again when the cursor leaves.
 - Not interactive: presses on the pill are ignored (no window, no drag); the tray icon still works.
-- Colors: orange at or below the threshold, red at or below half of it (at least 5 %); with "blinken"
-  a low device that is not charging pulses (opacity 1 → 0.35, 0.9 s).
+- Colors: orange at or below the threshold, red at or below half of it (at least 5 %), or the colors
+  chosen in "Aussehen"; charging is always green. With "blinken" a low device that is not charging
+  pulses (opacity 1 → 0.35, 0.9 s).
+
+### Look and arrangement
+
+- The pill is a plate (background at the chosen opacity) around a border whose style comes from
+  "Widget-Stil": framed (outline, dividers between devices), frameless, or capsules (one rounded fill per
+  device). The theme follows "Farbschema"; with "System" the 750 ms tick re-renders when Windows switches.
+- With "Automatisch" content and/or layout, `Arrangements` lists candidates from the widest to the most
+  compact (for each content level: one row, then two rows when there are at least three devices). Each
+  is measured once per render in the hidden `MeasureHost`. `ResolveArrangedPlacement` tries them in
+  that order and shows the first for which a free gap is wide enough, else the most compact one. Every
+  placement re-measures, so a taskbar that fills up or frees space switches the arrangement.
+- Effects only animate opacity (compositor): "Aufblitzen" two accent highlights, "Einblenden" a fade.
+  A device that goes stays as a ghost at its place until its exit animation ends. Nothing plays on the
+  first render or while devices come and go after start / resume (`BatteryAlerts.IsQuiet`), which also
+  gates the connect / disconnect sounds (one per change).
 
 ## Data flow
 

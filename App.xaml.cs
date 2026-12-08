@@ -67,7 +67,8 @@ namespace Wireless_Battery_Monitor_Widget
             _taskbarWindow = new TaskbarWindow(
                 _monitor,
                 _settings,
-                pillBounds => GetFlyout().Toggle(pillBounds));
+                pillBounds => GetFlyout().Toggle(pillBounds),
+                () => _alerts.IsQuiet);
             _taskbarWindow.NoRoomChanged += (_, hasNoRoom) => { if (hasNoRoom) _alerts.WarnNoRoom(); };
             try
             {
@@ -111,8 +112,10 @@ namespace Wireless_Battery_Monitor_Widget
             if (!flyout.IsOpen) flyout.Show();
         }
 
-        private FlyoutWindow GetFlyout() => _flyout ??= new FlyoutWindow(_monitor, new GeneralViewServices(
-            _settings, _alerts!, _notifications, _services.GetRequiredService<DeviceReportBuilder>(), Restart));
+        private FlyoutWindow GetFlyout() => _flyout ??= new FlyoutWindow(
+            _monitor,
+            new GeneralViewServices(_settings, _alerts!, _notifications, _services.GetRequiredService<DeviceReportBuilder>(), Restart),
+            new AppearanceViewServices(_settings, () => _taskbarWindow?.PreviewConnectionEffect()));
 
         private async void ToggleAutostart()
         {

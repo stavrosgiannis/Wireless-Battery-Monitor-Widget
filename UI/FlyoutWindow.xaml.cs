@@ -48,12 +48,13 @@ namespace Wireless_Battery_Monitor_Widget.UI
         private bool _isOpen;
         private bool _isClosed;
 
-        public FlyoutWindow(BatteryMonitor monitor, GeneralViewServices general)
+        public FlyoutWindow(BatteryMonitor monitor, GeneralViewServices general, AppearanceViewServices appearance)
         {
             InitializeComponent();
             _monitor = monitor;
             _settings = general.Settings;
             GeneralPage.Initialize(general);
+            AppearancePage.Initialize(appearance);
             _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
 
             var presenter = OverlappedPresenter.Create();
@@ -104,7 +105,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
         {
             _anchor = anchor;
             Native.RestoreIfMinimized(_hwnd);
-            SystemTheme.Apply(Root);
+            SystemTheme.Apply(Root, _settings.Theme);
             ShowTab(FlyoutTab.Devices);
             Render(_monitor.Devices);
             Place();
@@ -156,6 +157,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
             GeneralPage.Visibility = tab == FlyoutTab.General ? Visibility.Visible : Visibility.Collapsed;
             AppearancePage.Visibility = tab == FlyoutTab.Appearance ? Visibility.Visible : Visibility.Collapsed;
             if (tab == FlyoutTab.General) GeneralPage.Refresh(); // e.g. monitors connected meanwhile
+            if (tab == FlyoutTab.Appearance) AppearancePage.Refresh();
             PageScroller.ChangeView(null, 0, null, disableAnimation: true);
         }
 
@@ -171,11 +173,14 @@ namespace Wireless_Battery_Monitor_Widget.UI
             Hide();
         }
 
-        /// <summary>A new warning threshold changes the battery colors of the cards.</summary>
+        /// <summary>
+        /// The theme applies at once; threshold, battery colors and orientation change the cards' icons.
+        /// </summary>
         private void OnSettingChanged(object? sender, SettingChangedEventArgs e)
         {
-            if (_isClosed || !_isOpen || e.Key != AppSettings.Keys.LowBatteryThreshold) return;
-            Render(_monitor.Devices);
+            if (_isClosed || !_isOpen) return;
+            if (e.Key == AppSettings.Keys.Theme) SystemTheme.Apply(Root, _settings.Theme);
+            else if (AppSettings.Keys.BatteryLook.Contains(e.Key)) Render(_monitor.Devices);
         }
 
         private void CloseButton_Click(object sender, RoutedEventArgs e) => Hide();
@@ -216,7 +221,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
                 1 => Strings.Get("HeaderDevicesOne"),
                 int n => Strings.Format("HeaderDevicesMany", n),
             };
-            DevicesPage.Render(devices, _monitor.LastUpdated, _settings.BatteryLevels);
+            DevicesPage.Render(devices, _monitor.LastUpdated, _settings.BatteryLook);
         }
 
         /// <summary>

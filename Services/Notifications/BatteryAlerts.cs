@@ -1,6 +1,7 @@
 using Microsoft.UI.Dispatching;
 using Wireless_Battery_Monitor_Widget.Core;
 using Wireless_Battery_Monitor_Widget.Core.Devices;
+using Wireless_Battery_Monitor_Widget.Interop;
 using Wireless_Battery_Monitor_Widget.Services.Settings;
 using Wireless_Battery_Monitor_Widget.UI;
 
@@ -13,7 +14,7 @@ namespace Wireless_Battery_Monitor_Widget.Services.Notifications;
 /// while not charging; armed again once the level is back at threshold + 5.</item>
 /// <item>Fully charged: once when a charging device reports 100 %; armed again below 95 %.</item>
 /// <item>Connected / disconnected: except while devices come and go anyway (the first seconds after
-/// start and after a resume from sleep).</item>
+/// start and after a resume from sleep); also the Windows connect / disconnect sound, if chosen.</item>
 /// <item>No room on the taskbar: once per run.</item>
 /// </list>
 /// The states are tracked even while a notification type is off, so turning it on never fires for an
@@ -55,6 +56,9 @@ public sealed class BatteryAlerts : IDisposable
     /// <summary>Devices reconnect after a resume: no connect / disconnect notifications for a while.</summary>
     public void QuietFor(TimeSpan duration) => _quietUntil = DateTime.Now + duration;
 
+    /// <summary>Devices are expected to come and go now (after start or resume): no alerts, sounds or effects.</summary>
+    public bool IsQuiet => DateTime.Now < _quietUntil;
+
     /// <summary>The pill found no free room on the taskbar (shown once per run, if enabled).</summary>
     public void WarnNoRoom()
     {
@@ -77,19 +81,36 @@ public sealed class BatteryAlerts : IDisposable
     private void Evaluate(IReadOnlyList<WirelessDevice> devices)
     {
         var current = devices.DistinctBy(d => d.Id).ToDictionary(d => d.Id);
-        bool isQuiet = DateTime.Now < _quietUntil;
+        bool isQuiet = IsQuiet;
+        bool anyConnected = false, anyGone = false;
         foreach (var device in current.Values)
         {
             if (!_connected.ContainsKey(device.Id) && !isQuiet)
+            {
+                anyConnected = true;
                 Notify(_settings.NotifyConnection, device, "ToastConnectedTitle", "ToastConnectedText");
+            }
             CheckBattery(device);
         }
         foreach (var gone in _connected.Values.Where(d => !current.ContainsKey(d.Id)))
         {
-            if (!isQuiet) Notify(_settings.NotifyConnection, gone, "ToastDisconnectedTitle", "ToastDisconnectedText");
+            if (!isQuiet)
+            {
+                anyGone = true;
+                Notify(_settings.NotifyConnection, gone, "ToastDisconnectedTitle", "ToastDisconnectedText");
+            }
             _states.Remove(gone.Id);
         }
         _connected = current;
+        PlayConnectionSound(anyConnected, anyGone);
+    }
+
+    /// <summary>One sound per change, however many devices it concerns (connecting wins).</summary>
+    private void PlayConnectionSound(bool anyConnected, bool anyGone)
+    {
+        if (!_settings.ConnectionSound) return;
+        if (anyConnected) SystemSounds.DeviceConnected();
+        else if (anyGone) SystemSounds.DeviceDisconnected();
     }
 
     private void CheckBattery(WirelessDevice device)

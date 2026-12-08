@@ -23,12 +23,12 @@ public sealed partial class DevicesView : UserControl
     /// <summary>"Kompatibilität anfragen" was clicked.</summary>
     public event EventHandler? CompatibilityRequested;
 
-    /// <param name="levels">Battery color thresholds; when they change, every card is rebuilt.</param>
-    public void Render(IReadOnlyList<WirelessDevice> devices, DateTime? lastUpdated, BatteryLevels levels)
+    /// <param name="look">Battery thresholds, colors and orientation; when they change, every card is rebuilt.</param>
+    public void Render(IReadOnlyList<WirelessDevice> devices, DateTime? lastUpdated, BatteryLook look)
     {
-        if (_styles is null || _styles.Levels != levels)
+        if (_styles is null || _styles.Look != look)
         {
-            _styles = LoadStyles(levels);
+            _styles = LoadStyles(look);
             _cards.Clear();
         }
         var styles = _styles;
@@ -71,7 +71,7 @@ public sealed partial class DevicesView : UserControl
         while (children.Count > wanted.Count) children.RemoveAt(children.Count - 1);
     }
 
-    private DeviceCard.Styles LoadStyles(BatteryLevels levels) => new(
+    private DeviceCard.Styles LoadStyles(BatteryLook look) => new(
         Card: GetStyle("DeviceCardStyle"),
         IconTile: GetStyle("DeviceIconTileStyle"),
         Name: GetStyle("DeviceNameStyle"),
@@ -79,7 +79,7 @@ public sealed partial class DevicesView : UserControl
         Charging: GetStyle("DeviceChargingStyle"),
         ChargingIcon: GetStyle("DeviceChargingIconStyle"),
         Percent: GetStyle("DevicePercentStyle"),
-        Levels: levels);
+        Look: look);
 
     private Style GetStyle(string key) => (Style)Resources[key];
 

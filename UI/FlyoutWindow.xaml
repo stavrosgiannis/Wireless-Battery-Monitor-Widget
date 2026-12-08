@@ -25,11 +25,6 @@
                 <Setter Property="Background" Value="Transparent" />
                 <Setter Property="BorderThickness" Value="0" />
             </Style>
-            <Style x:Key="PlaceholderPageStyle" TargetType="StackPanel">
-                <Setter Property="Padding" Value="24,28,24,32" />
-                <Setter Property="Spacing" Value="6" />
-                <Setter Property="Visibility" Value="Collapsed" />
-            </Style>
         </Grid.Resources>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -106,13 +101,7 @@
 
                     <views:GeneralView x:Name="GeneralPage" Visibility="Collapsed" />
 
-                    <StackPanel x:Name="AppearancePage" Style="{StaticResource PlaceholderPageStyle}">
-                        <TextBlock x:Uid="AppearancePlaceholderTitle" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <TextBlock
-                            x:Uid="AppearancePlaceholderBody"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            TextWrapping="Wrap" />
-                    </StackPanel>
+                    <views:AppearanceView x:Name="AppearancePage" Visibility="Collapsed" />
                 </Grid>
             </ScrollViewer>
         </Border>

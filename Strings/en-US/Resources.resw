@@ -48,12 +48,6 @@
     <value>Appearance</value>
     <comment>Tab</comment>
   </data>
-  <data name="AppearancePlaceholderTitle.Text" xml:space="preserve">
-    <value>Coming soon</value>
-  </data>
-  <data name="AppearancePlaceholderBody.Text" xml:space="preserve">
-    <value>Settings for appearance, icons and animations will be here soon.</value>
-  </data>
   <data name="DevicesSectionHeader.Text" xml:space="preserve">
     <value>Connected</value>
     <comment>Section header above the device cards</comment>
@@ -368,5 +362,143 @@
   </data>
   <data name="ToastTestText" xml:space="preserve">
     <value>This is how Battery Monitor alerts look.</value>
+  </data>
+  <data name="SectionLook.Text" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="ThemeLabel.Text" xml:space="preserve">
+    <value>Color scheme</value>
+  </data>
+  <data name="ThemeDescription.Text" xml:space="preserve">
+    <value>For the widget and this window.</value>
+  </data>
+  <data name="ThemeSystem.Content" xml:space="preserve">
+    <value>Like Windows</value>
+  </data>
+  <data name="ThemeLight.Content" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="ThemeDark.Content" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="PillStyleLabel.Text" xml:space="preserve">
+    <value>Widget style</value>
+  </data>
+  <data name="PillStyleFramed.Content" xml:space="preserve">
+    <value>Framed</value>
+  </data>
+  <data name="PillStyleFrameless.Content" xml:space="preserve">
+    <value>Frameless</value>
+  </data>
+  <data name="PillStyleCapsules.Content" xml:space="preserve">
+    <value>Capsules</value>
+  </data>
+  <data name="PillContentLabel.Text" xml:space="preserve">
+    <value>Visible elements</value>
+  </data>
+  <data name="PillContentAuto.Content" xml:space="preserve">
+    <value>Automatic, by available room</value>
+  </data>
+  <data name="PillContentFull.Content" xml:space="preserve">
+    <value>Icon + battery + percent</value>
+  </data>
+  <data name="PillContentBatteryPercent.Content" xml:space="preserve">
+    <value>Battery + percent</value>
+  </data>
+  <data name="PillContentPercent.Content" xml:space="preserve">
+    <value>Percent only</value>
+  </data>
+  <data name="PillContentIconBattery.Content" xml:space="preserve">
+    <value>Device icon + battery only</value>
+  </data>
+  <data name="PillLayoutLabel.Text" xml:space="preserve">
+    <value>Layout</value>
+  </data>
+  <data name="PillLayoutDescription.Text" xml:space="preserve">
+    <value>Two rows only from three devices on.</value>
+  </data>
+  <data name="PillLayoutRow.Content" xml:space="preserve">
+    <value>One row</value>
+  </data>
+  <data name="PillLayoutGrid.Content" xml:space="preserve">
+    <value>Grid 2×2</value>
+  </data>
+  <data name="PillLayoutAuto.Content" xml:space="preserve">
+    <value>Automatic</value>
+  </data>
+  <data name="OrientationLabel.Text" xml:space="preserve">
+    <value>Battery orientation</value>
+  </data>
+  <data name="OrientationHorizontal.Content" xml:space="preserve">
+    <value>Horizontal</value>
+  </data>
+  <data name="OrientationVertical.Content" xml:space="preserve">
+    <value>Vertical</value>
+  </data>
+  <data name="OpacityLabel.Text" xml:space="preserve">
+    <value>Background opacity</value>
+  </data>
+  <data name="OpacityDescription.Text" xml:space="preserve">
+    <value>A solid plate sets the widget apart from colorful or transparent taskbars.</value>
+  </data>
+  <data name="OpacitySlider.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Background opacity</value>
+  </data>
+  <data name="SectionIcons.Text" xml:space="preserve">
+    <value>Icons and animations</value>
+  </data>
+  <data name="IconSizeLabel.Text" xml:space="preserve">
+    <value>Automatic icon size</value>
+  </data>
+  <data name="IconSizeDescription.Text" xml:space="preserve">
+    <value>Off: choose the size with the slider. Icons always stay within the taskbar's height.</value>
+  </data>
+  <data name="IconSizeAutoToggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Automatic icon size</value>
+  </data>
+  <data name="IconScaleSlider.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Icon size</value>
+  </data>
+  <data name="EffectLabel.Text" xml:space="preserve">
+    <value>Effect on connect/disconnect</value>
+  </data>
+  <data name="EffectNone.Content" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="EffectFlash.Content" xml:space="preserve">
+    <value>Flash</value>
+  </data>
+  <data name="EffectFade.Content" xml:space="preserve">
+    <value>Fade</value>
+  </data>
+  <data name="PreviewEffectButton.Content" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="SoundLabel.Text" xml:space="preserve">
+    <value>Sound on connect/disconnect</value>
+  </data>
+  <data name="SoundDescription.Text" xml:space="preserve">
+    <value>The Windows sounds “Device connect” and “Device disconnect”.</value>
+  </data>
+  <data name="ColorsLabel.Text" xml:space="preserve">
+    <value>Battery level colors</value>
+  </data>
+  <data name="ColorsDescription.Text" xml:space="preserve">
+    <value>High: above the warning level · Medium: below it · Low: critical. Charging stays green.</value>
+  </data>
+  <data name="ColorHigh.Text" xml:space="preserve">
+    <value>High</value>
+  </data>
+  <data name="ColorMedium.Text" xml:space="preserve">
+    <value>Medium</value>
+  </data>
+  <data name="ColorLow.Text" xml:space="preserve">
+    <value>Low</value>
+  </data>
+  <data name="ColorPickTooltip" xml:space="preserve">
+    <value>Pick a color</value>
+  </data>
+  <data name="ResetColorsButton.Content" xml:space="preserve">
+    <value>Default</value>
   </data>
 </root>

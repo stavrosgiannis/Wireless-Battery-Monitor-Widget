@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="Wireless_Battery_Monitor_Widget.UI.Views.AppearanceView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsTabStop="False">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="ms-appx:///UI/Views/SettingsStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="ChoiceStyle" TargetType="ComboBox">
+                <Setter Property="Grid.Column" Value="1" />
+                <Setter Property="MinWidth" Value="170" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="ValueTextStyle" BasedOn="{StaticResource BodyTextBlockStyle}" TargetType="TextBlock">
+                <Setter Property="Grid.Column" Value="1" />
+                <Setter Property="MinWidth" Value="44" />
+                <Setter Property="TextAlignment" Value="Right" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <!-- A color square for "Akkustand-Farben": the swatch shows the color, its flyout picks it. -->
+            <Style x:Key="SwatchButtonStyle" TargetType="Button">
+                <Setter Property="Padding" Value="8,5" />
+            </Style>
+            <Style x:Key="SwatchStyle" TargetType="Border">
+                <Setter Property="Width" Value="16" />
+                <Setter Property="Height" Value="16" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel Padding="16,0,16,16">
+
+        <!-- 1. Erscheinungsbild -->
+        <TextBlock x:Uid="SectionLook" Style="{StaticResource SectionHeaderStyle}" />
+        <StackPanel Style="{StaticResource SettingsCardStyle}">
+            <Grid Style="{StaticResource RowStyle}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Uid="ThemeLabel" Style="{StaticResource LabelStyle}" />
+                    <TextBlock x:Uid="ThemeDescription" Style="{StaticResource DescriptionStyle}" />
+                </StackPanel>
+                <ComboBox x:Name="ThemeCombo" SelectionChanged="Choice_SelectionChanged" Style="{StaticResource ChoiceStyle}">
+                    <ComboBoxItem x:Uid="ThemeSystem" />
+                    <ComboBoxItem x:Uid="ThemeLight" />
+                    <ComboBoxItem x:Uid="ThemeDark" />
+                </ComboBox>
+            </Grid>
+            <Grid Style="{StaticResource DividedRowStyle}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Uid="PillStyleLabel" VerticalAlignment="Center" Style="{StaticResource LabelStyle}" />
+                <ComboBox x:Name="PillStyleCombo" SelectionChanged="Choice_SelectionChanged" Style="{StaticResource ChoiceStyle}">
+                    <ComboBoxItem x:Uid="PillStyleFramed" />
+                    <ComboBoxItem x:Uid="PillStyleFrameless" />
+                    <ComboBoxItem x:Uid="PillStyleCapsules" />
+                </ComboBox>
+            </Grid>
+            <Grid Style="{StaticResource DividedRowStyle}" RowSpacing="6">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock x:Uid="PillContentLabel" Style="{StaticResource LabelStyle}" />
+                <ComboBox x:Name="PillContentCombo" Grid.Row="1" HorizontalAlignment="Stretch" SelectionChanged="Choice_SelectionChanged">
+                    <ComboBoxItem x:Uid="PillContentAuto" />
+                    <ComboBoxItem x:Uid="PillContentFull" />
+                    <ComboBoxItem x:Uid="PillContentBatteryPercent" />
+                    <ComboBoxItem x:Uid="PillContentPercent" />
+                    <ComboBoxItem x:Uid="PillContentIconBattery" />
+                </ComboBox>
+            </Grid>
+            <Grid Style="{StaticResource DividedRowStyle}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Uid="PillLayoutLabel" Style="{StaticResource LabelStyle}" />
+                    <TextBlock x:Uid="PillLayoutDescription" Style="{StaticResource DescriptionStyle}" />
+                </StackPanel>
+                <ComboBox x:Name="PillLayoutCombo" SelectionChanged="Choice_SelectionChanged" Style="{StaticResource ChoiceStyle}">
+                    <ComboBoxItem x:Uid="PillLayoutRow" />
+                    <ComboBoxItem x:Uid="PillLayoutGrid" />
+                    <ComboBoxItem x:Uid="PillLayoutAuto" />
+                </ComboBox>
+            </Grid>
+            <Grid Style="{StaticResource DividedRowStyle}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Uid="OrientationLabel" VerticalAlignment="Center" Style="{StaticResource LabelStyle}" />
+                <ComboBox x:Name="OrientationCombo" SelectionChanged="Choice_SelectionChanged" Style="{StaticResource ChoiceStyle}">
+                    <ComboBoxItem x:Uid="OrientationHorizontal" />
+                    <ComboBoxItem x:Uid="OrientationVertical" />
+                </ComboBox>
+            </Grid>
+            <Grid Style="{StaticResource DividedRowStyle}" RowSpacing="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.ColumnSpan="2">
+                    <TextBlock x:Uid="OpacityLabel" Style="{StaticResource LabelStyle}" />
+                    <TextBlock x:Uid="OpacityDescription" Style="{StaticResource DescriptionStyle}" />
+                </StackPanel>
+                <Slider
+                    x:Name="OpacitySlider"
+                    x:Uid="OpacitySlider"
+                    Grid.Row="1"
+                    VerticalAlignment="Center"
+                    Maximum="100"
+                    Minimum="0"
+                    SmallChange="5"
+                    StepFrequency="5"
+                    ValueChanged="OpacitySlider_ValueChanged" />
+                <TextBlock x:Name="OpacityText" Grid.Row="1" Style="{StaticResource ValueTextStyle}" />
+            </Grid>
+        </StackPanel>
+
+        <!-- 2. Symbole und Animationen -->
+        <TextBlock x:Uid="SectionIcons" Style="{StaticResource SectionHeaderStyle}" />
+        <StackPanel Style="{StaticResource SettingsCardStyle}">
+            <Grid Style="{StaticResource RowStyle}" RowSpacing="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Uid="IconSizeLabel" Style="{StaticResource LabelStyle}" />
+                    <TextBlock x:Uid="IconSizeDescription" Style="{StaticResource DescriptionStyle}" />
+                </StackPanel>
+                <ToggleSwitch x:Name="IconSizeAutoToggle" x:Uid="IconSizeAutoToggle" Style="{StaticResource SwitchStyle}" Toggled="IconSizeAutoToggle_Toggled" />
+                <Slider
+                    x:Name="IconScaleSlider"
+                    x:Uid="IconScaleSlider"
+                    Grid.Row="1"
+                    VerticalAlignment="Center"
+                    Maximum="150"
+                    Minimum="50"
+                    SmallChange="10"
+                    StepFrequency="10"
+                    ValueChanged="IconScaleSlider_ValueChanged" />
+                <TextBlock x:Name="IconScaleText" Grid.Row="1" Style="{StaticResource ValueTextStyle}" />
+            </Grid>
+            <Grid Style="{StaticResource DividedRowStyle}" RowSpacing="6">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Uid="EffectLabel" Grid.ColumnSpan="2" Style="{StaticResource LabelStyle}" />
+                <ComboBox x:Name="EffectCombo" Grid.Row="1" HorizontalAlignment="Stretch" SelectionChanged="Choice_SelectionChanged">
+                    <ComboBoxItem x:Uid="EffectNone" />
+                    <ComboBoxItem x:Uid="EffectFlash" />
+                    <ComboBoxItem x:Uid="EffectFade" />
+                </ComboBox>
+                <Button x:Name="PreviewEffectButton" x:Uid="PreviewEffectButton" Grid.Row="1" Grid.Column="1" Click="PreviewEffectButton_Click" />
+            </Grid>
+            <Grid Style="{StaticResource DividedRowStyle}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Uid="SoundLabel" Style="{StaticResource LabelStyle}" />
+                    <TextBlock x:Uid="SoundDescription" Style="{StaticResource DescriptionStyle}" />
+                </StackPanel>
+                <ToggleSwitch x:Name="SoundToggle" Style="{StaticResource SwitchStyle}" Toggled="SoundToggle_Toggled" />
+            </Grid>
+            <Grid Style="{StaticResource DividedRowStyle}" RowSpacing="8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.ColumnSpan="2">
+                    <TextBlock x:Uid="ColorsLabel" Style="{StaticResource LabelStyle}" />
+                    <TextBlock x:Uid="ColorsDescription" Style="{StaticResource DescriptionStyle}" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6">
+                    <Button x:Name="ColorHighButton" Style="{StaticResource SwatchButtonStyle}" Tag="High">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Border x:Name="ColorHighSwatch" Style="{StaticResource SwatchStyle}" />
+                            <TextBlock x:Uid="ColorHigh" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ColorMediumButton" Style="{StaticResource SwatchButtonStyle}" Tag="Medium">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Border x:Name="ColorMediumSwatch" Style="{StaticResource SwatchStyle}" />
+                            <TextBlock x:Uid="ColorMedium" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ColorLowButton" Style="{StaticResource SwatchButtonStyle}" Tag="Low">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Border x:Name="ColorLowSwatch" Style="{StaticResource SwatchStyle}" />
+                            <TextBlock x:Uid="ColorLow" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <Button x:Name="ResetColorsButton" x:Uid="ResetColorsButton" Grid.Row="1" Grid.Column="1" Click="ResetColorsButton_Click" />
+            </Grid>
+        </StackPanel>
+
+        <TextBlock x:Name="FooterText" Style="{StaticResource FooterStyle}" />
+    </StackPanel>
+</UserControl>

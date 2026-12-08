@@ -40,7 +40,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
             _taskbars = Taskbars.FindAll();
             NoticeTaskbarChanges();
 
-            if (!_hasContent || !TryMeasurePill() || ResolvePlacement() is not { } placement
+            if (!_hasContent || !TryMeasurePill() || ResolveArrangedPlacement() is not { } placement
                 || Native.IsFullScreenAppActive(placement.Taskbar.Hwnd))
             {
                 SetVisible(false);
@@ -58,6 +58,26 @@ namespace Wireless_Battery_Monitor_Widget.UI
             if (_alwaysOnTop)
                 Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, 0, 0, 0, 0,
                     Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER);
+        }
+
+        /// <summary>
+        /// With several candidate arrangements (automatic content or layout), the first, widest one for
+        /// which a free gap is wide enough; else the most compact. Switches the pill to it if needed.
+        /// </summary>
+        private Placement? ResolveArrangedPlacement()
+        {
+            if (_candidates.Count <= 1) return ResolvePlacement();
+            var pick = _candidates[^1];
+            foreach (var candidate in _candidates)
+            {
+                _pillSizeDip = new Size(CandidateWidth(candidate), _pillSizeDip.Height);
+                if (ResolvePlacement() is not { } placement) return null; // no taskbar to be on
+                if (placement.HasNoRoom) continue;
+                pick = candidate;
+                break;
+            }
+            if (pick != _applied) ShowArrangement(pick, animate: false);
+            return TryMeasurePill() ? ResolvePlacement() : null;
         }
 
         private Placement? ResolvePlacement()

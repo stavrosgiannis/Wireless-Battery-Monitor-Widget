@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.Win32;
+using Wireless_Battery_Monitor_Widget.Services.Settings;
 
 namespace Wireless_Battery_Monitor_Widget.Interop;
 
@@ -13,10 +14,18 @@ internal static class SystemTheme
         return light ? ElementTheme.Light : ElementTheme.Dark;
     }
 
-    /// <summary>Sets <paramref name="root"/> to the Windows mode if it differs.</summary>
-    public static void Apply(FrameworkElement root)
+    /// <summary>The theme for the user's choice: light, dark, or the Windows mode.</summary>
+    public static ElementTheme Resolve(AppTheme choice) => choice switch
     {
-        var theme = Current();
+        AppTheme.Light => ElementTheme.Light,
+        AppTheme.Dark => ElementTheme.Dark,
+        _ => Current(),
+    };
+
+    /// <summary>Sets <paramref name="root"/> to the chosen theme (default: the Windows mode) if it differs.</summary>
+    public static void Apply(FrameworkElement root, AppTheme choice = AppTheme.System)
+    {
+        var theme = Resolve(choice);
         if (root.RequestedTheme != theme) root.RequestedTheme = theme;
     }
 }

@@ -16,7 +16,9 @@ namespace Wireless_Battery_Monitor_Widget.UI
     /// <item>Hide on hover: while the cursor is over the pill it is hidden, so clicks reach the taskbar; it
     /// returns when the cursor leaves the spot (cursor polled every 100 ms, only while the option is on).</item>
     /// <item>Interactive: off ignores clicks and drags (see TaskbarWindow.Drag.cs).</item>
-    /// <item>Battery thresholds and pulsing of low segments: the segments are rebuilt.</item>
+    /// <item>Battery thresholds, pulsing of low segments and the "Aussehen" settings (theme, style,
+    /// content, layout, background, icon size, battery colors and orientation): the pill is rebuilt and
+    /// measured again, so it keeps fitting into a free gap.</item>
     /// </list>
     /// </summary>
     public sealed partial class TaskbarWindow
@@ -31,7 +33,14 @@ namespace Wireless_Battery_Monitor_Widget.UI
         private bool _hideOnHover;
         private bool _isInteractive = true;
         private bool _blinkWhenLow;
-        private BatteryLevels _levels = BatteryLevels.Default;
+        private BatteryLook _look = BatteryLook.Default;
+        private AppTheme _theme;
+        private PillStyle _style;
+        private PillContent _content;
+        private PillLayout _layout;
+        private int _backgroundOpacity;
+        private double _iconScale = 1;
+        private ConnectionEffect _effect;
         private bool _isHoverHidden;
         private bool? _hasNoRoom;
 
@@ -55,7 +64,14 @@ namespace Wireless_Battery_Monitor_Widget.UI
             _alwaysOnTop = _settings.AlwaysOnTop;
             _isInteractive = _settings.PillInteractive;
             _blinkWhenLow = _settings.BlinkWhenLow;
-            _levels = _settings.BatteryLevels;
+            _look = _settings.BatteryLook;
+            _theme = _settings.Theme;
+            _style = _settings.PillStyle;
+            _content = _settings.PillContent;
+            _layout = _settings.PillLayout;
+            _backgroundOpacity = _settings.BackgroundOpacity;
+            _iconScale = _settings.EffectiveIconScale;
+            _effect = _settings.ConnectionEffect;
             SetHideOnHover(_settings.HideOnHover);
         }
 
@@ -69,9 +85,13 @@ namespace Wireless_Battery_Monitor_Widget.UI
                     LoadSettings();
                     UpdatePlacement();
                     break;
-                case AppSettings.Keys.LowBatteryThreshold or AppSettings.Keys.BlinkWhenLow:
+                case var key when AppSettings.Keys.PillLook.Contains(key):
                     LoadSettings();
+                    ApplyTheme();
                     Render(_monitor.Devices);
+                    break;
+                case AppSettings.Keys.ConnectionEffect:
+                    LoadSettings();
                     break;
             }
         }
@@ -91,9 +111,8 @@ namespace Wireless_Battery_Monitor_Widget.UI
         /// <summary>Hides the pill while the cursor is over its spot and shows it again when the cursor leaves.</summary>
         private void CheckHover()
         {
-            if (_isClosed || _isPressed || !Native.GetCursorPos(out var cursor)) return;
-            var b = _lastBounds;
-            bool isOver = cursor.X >= b.X && cursor.X < b.X + b.Width && cursor.Y >= b.Y && cursor.Y < b.Y + b.Height;
+            if (_isClosed || _isPressed || !Native.GetCursorPos(out _)) return;
+            bool isOver = IsCursorOverPill();
             if (isOver == _isHoverHidden) return;
             if (isOver && !_isVisible) return; // nothing to step aside for
             _isHoverHidden = isOver;

@@ -5,45 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     IsTabStop="False">
     <UserControl.Resources>
-        <Style x:Key="SectionHeaderStyle" BasedOn="{StaticResource BodyStrongTextBlockStyle}" TargetType="TextBlock">
-            <Setter Property="Margin" Value="2,14,0,6" />
-        </Style>
-        <Style x:Key="SettingsCardStyle" TargetType="StackPanel">
-            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
-            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="{StaticResource OverlayCornerRadius}" />
-        </Style>
-        <!-- One setting: label (+ description) on the left, control on the right. -->
-        <Style x:Key="RowStyle" TargetType="Grid">
-            <Setter Property="Padding" Value="14,10,12,10" />
-            <Setter Property="ColumnSpacing" Value="12" />
-            <Setter Property="MinHeight" Value="48" />
-        </Style>
-        <Style x:Key="DividedRowStyle" BasedOn="{StaticResource RowStyle}" TargetType="Grid">
-            <Setter Property="BorderBrush" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
-            <Setter Property="BorderThickness" Value="0,1,0,0" />
-        </Style>
-        <Style x:Key="LabelStyle" BasedOn="{StaticResource BodyTextBlockStyle}" TargetType="TextBlock">
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
-        <Style x:Key="DescriptionStyle" BasedOn="{StaticResource CaptionTextBlockStyle}" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
-        <Style x:Key="SwitchStyle" TargetType="ToggleSwitch">
-            <Setter Property="OnContent" Value="" />
-            <Setter Property="OffContent" Value="" />
-            <!-- The template keeps 154 px of room for the on/off text, whatever MinWidth says; the
-                 fixed width is the switch alone, so it lines up with the buttons on the right. -->
-            <Setter Property="Width" Value="40" />
-            <Setter Property="Grid.Column" Value="1" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style x:Key="QuickPickStyle" TargetType="Button">
-            <Setter Property="MinWidth" Value="52" />
-            <Setter Property="Padding" Value="8,3" />
-        </Style>
+        <ResourceDictionary Source="ms-appx:///UI/Views/SettingsStyles.xaml" />
     </UserControl.Resources>
 
     <StackPanel Padding="16,0,16,16">
@@ -332,11 +294,6 @@
             </Expander>
         </StackPanel>
 
-        <TextBlock
-            x:Name="FooterText"
-            Margin="2,16,0,0"
-            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-            Style="{StaticResource CaptionTextBlockStyle}"
-            TextWrapping="Wrap" />
+        <TextBlock x:Name="FooterText" Style="{StaticResource FooterStyle}" />
     </StackPanel>
 </UserControl>

@@ -18,8 +18,8 @@ internal static class DeviceCard
     private const double ExtraIconSize = 12;
     private const double PercentMinWidth = 40;
 
-    /// <summary>Styles from DevicesView.xaml (so colors follow the window's theme) and the battery thresholds.</summary>
-    public sealed record Styles(Style Card, Style IconTile, Style Name, Style Secondary, Style Charging, Style ChargingIcon, Style Percent, BatteryLevels Levels);
+    /// <summary>Styles from DevicesView.xaml (so colors follow the window's theme) and how batteries look.</summary>
+    public sealed record Styles(Style Card, Style IconTile, Style Name, Style Secondary, Style Charging, Style ChargingIcon, Style Percent, BatteryLook Look);
 
     public static FrameworkElement Create(WirelessDevice device, Styles styles)
     {
@@ -74,7 +74,7 @@ internal static class DeviceCard
         int percent = extra.State.Percent;
         bool isCharging = extra.State.IsCharging == true;
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 2, 0, 0) };
-        line.Children.Add(BatteryIcon.Create(percent, isCharging, ExtraIconSize, styles.Levels));
+        line.Children.Add(BatteryIcon.Create(percent, isCharging, ExtraIconSize, styles.Look));
         line.Children.Add(Secondary(ExtraBatteryText(extra), styles));
         return line;
     }
@@ -94,7 +94,7 @@ internal static class DeviceCard
             return panel;
         }
 
-        panel.Children.Add(BatteryIcon.Create(battery.Percent, battery.IsCharging == true, LevelIconSize, styles.Levels));
+        panel.Children.Add(BatteryIcon.Create(battery.Percent, battery.IsCharging == true, LevelIconSize, styles.Look));
         panel.Children.Add(new TextBlock { Text = $"{battery.Percent}%", Style = styles.Percent, MinWidth = PercentMinWidth });
         return panel;
     }
