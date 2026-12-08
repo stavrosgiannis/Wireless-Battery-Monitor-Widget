@@ -24,8 +24,8 @@ internal static class ProviderRegistration
         where TProvider : class, IBatteryProvider =>
         services.AddSingleton<IBatteryProvider, TProvider>();
 
-    /// <summary>Registers a reader that is polled by a <see cref="PollingBatteryProvider"/>.</summary>
+    /// <summary>Registers a reader; a <see cref="ReaderBatteryProvider"/> schedules its reads (events, safety poll).</summary>
     private static IServiceCollection AddReader<TReader>(this IServiceCollection services)
         where TReader : class, IBatteryReader, new() =>
-        services.AddSingleton<IBatteryProvider>(_ => new PollingBatteryProvider(new TReader()));
+        services.AddSingleton<IBatteryProvider>(_ => new ReaderBatteryProvider(new TReader()));
 }

@@ -17,7 +17,7 @@ namespace Wireless_Battery_Monitor_Widget.Providers.SteelSeries;
 /// It reports no charging flag for the slot; the slot charges whatever it holds, so a level below
 /// full is shown as charging.
 /// </summary>
-internal sealed class SteelSeriesBatteryReader : IBatteryReader
+internal sealed partial class SteelSeriesBatteryReader : IWatchingBatteryReader
 {
     private const byte StatusRequestId = 0x06;
     private const byte StatusCommand = 0xB0;
@@ -36,7 +36,8 @@ internal sealed class SteelSeriesBatteryReader : IBatteryReader
     public async Task<IReadOnlyList<WirelessDevice>> ReadAllAsync(CancellationToken token)
     {
         var result = new List<WirelessDevice>();
-        foreach (string path in await HidDevice.FindAsync(SteelSeriesDevices.NovaProStatus).ConfigureAwait(false))
+        var paths = await HidDevice.FindAsync(SteelSeriesDevices.NovaProStatus).ConfigureAwait(false);
+        foreach (string path in paths)
         {
             try
             {
@@ -44,7 +45,9 @@ internal sealed class SteelSeriesBatteryReader : IBatteryReader
                 if (station is null) continue;
 
                 var status = await QueryStatusAsync(station, token).ConfigureAwait(false);
-                if (status is null || status[StateOffset] == StateOffline) continue;
+                if (status is null) continue;
+                RememberStatus(path, status);
+                if (status[StateOffset] == StateOffline) continue;
                 result.Add(ToDevice(path, status));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -52,6 +55,7 @@ internal sealed class SteelSeriesBatteryReader : IBatteryReader
                 Debug.WriteLine($"[SteelSeries] {path}: {ex.Message}");
             }
         }
+        SyncListeners(paths);
         return result;
     }
 

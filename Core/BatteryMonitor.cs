@@ -47,8 +47,11 @@ public sealed class BatteryMonitor : IDisposable
         // Subscribers only enqueue work on their dispatcher, so this cannot deadlock.
         lock (_gate)
         {
-            _devices = Merge(_providers.SelectMany(p => p.Devices));
+            var merged = Merge(_providers.SelectMany(p => p.Devices));
             LastUpdated = DateTime.Now;
+            // A change hidden by the merge (e.g. a duplicate) would only make the UI rebuild for nothing.
+            if (merged.SequenceEqual(_devices)) return;
+            _devices = merged;
             DevicesChanged?.Invoke(this, _devices);
         }
     }

@@ -19,6 +19,7 @@ namespace Wireless_Battery_Monitor_Widget
     public partial class App : Application
     {
         private const string AppName = "Wireless Battery Monitor";
+        private static readonly TimeSpan ResumeSettleDelay = TimeSpan.FromSeconds(3);
 
         private readonly ServiceProvider _services;
         private readonly BatteryMonitor _monitor;
@@ -26,6 +27,7 @@ namespace Wireless_Battery_Monitor_Widget
         private TaskbarWindow? _taskbarWindow;
         private FlyoutWindow? _flyout;
         private TrayIcon? _trayIcon;
+        private SystemResumeWatcher? _resumeWatcher;
         private StartupTaskState? _autostartState;
 
         public App()
@@ -58,6 +60,9 @@ namespace Wireless_Battery_Monitor_Widget
                 // Without a tray icon the flyout is still reachable from the pill and a second start.
                 Debug.WriteLine($"[App] Tray icon unavailable: {ex.Message}");
             }
+
+            // Device states can change unseen while the PC sleeps or the session is locked.
+            _resumeWatcher = new SystemResumeWatcher(OnSystemResumed);
 
             // A second start of the app is redirected here (see Program.Main).
             SingleInstance.OnRedirected(() => _dispatcher.TryEnqueue(ShowFlyout));
@@ -102,6 +107,24 @@ namespace Wireless_Battery_Monitor_Widget
             }
         }
 
+        /// <summary>
+        /// After a resume, USB devices re-enumerate and Bluetooth reconnects over a few seconds (their own
+        /// events follow); the extra refresh catches whatever changed while asleep. Unlock refreshes at once.
+        /// </summary>
+        private async void OnSystemResumed(string reason)
+        {
+            Debug.WriteLine($"{DateTime.Now:HH:mm:ss.fff} [App] {reason}: refreshing");
+            try
+            {
+                if (reason == "resume") await Task.Delay(ResumeSettleDelay);
+                await _monitor.RefreshNowAsync();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[App] Refresh after {reason} failed: {ex}");
+            }
+        }
+
         private void OnDevicesChanged(object? sender, IReadOnlyList<WirelessDevice> devices) =>
             _dispatcher?.TryEnqueue(() => _trayIcon?.SetToolTip(BuildToolTip(devices)));
 
@@ -119,6 +142,7 @@ namespace Wireless_Battery_Monitor_Widget
         private void Quit()
         {
             _monitor.DevicesChanged -= OnDevicesChanged;
+            _resumeWatcher?.Dispose();
             _trayIcon?.Dispose();
             _flyout?.Close();
             _taskbarWindow?.Close();

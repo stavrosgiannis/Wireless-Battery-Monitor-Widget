@@ -10,16 +10,19 @@ Composition/
   ProviderRegistration.cs        DI registration of all providers + BatteryMonitor
 Core/                            no WinUI, no vendor knowledge
   Devices/                       WirelessDevice, BatteryState, ExtraBattery, DeviceKind, ConnectionType
-  Providers/                     IBatteryProvider, IBatteryReader, ProviderInfo/Capabilities,
-                                 PollingBatteryProvider (timer + change detection for readers)
+  Providers/                     IBatteryProvider, IBatteryReader, IWatchingBatteryReader + ReaderEvent,
+                                 ProviderInfo/Capabilities, ReaderBatteryProvider (events, debounce,
+                                 safety poll, change detection for readers)
   BatteryMonitor.cs              merges all providers: dedup by id, sort by kind and name
   ValueList.cs                   immutable list with value equality (keeps records comparable)
 Providers/                       one self-contained folder per source
-  Bluetooth/                     DeviceWatcher + PnP battery property / GATT fallback
-  Logitech/                      HID++ 2.0 channel, battery reader, decoder, receiver table
-  SteelSeries/                   Arctis Nova Pro base station reader, product table
-Infrastructure/Hid/              shared HID transport: HidDevice (overlapped I/O),
-                                 HidDeviceFilter (VID / usage / PIDs), HidPath (id parsing)
+  Bluetooth/                     endpoint watcher, PnP battery property watch / GATT notifications
+  Logitech/                      HID++ 2.0 channel, notification parser + listeners, battery reader
+                                 (.Events.cs: watchers), decoder, receiver table
+  SteelSeries/                   Arctis Nova Pro base station reader (.Events.cs: watchers), product table
+Infrastructure/Hid/              shared HID transport: HidDevice (overlapped I/O), HidDeviceFilter
+                                 (VID / usage / PIDs), HidPath (id parsing), HidDeviceWatcher (arrival /
+                                 removal), HidInputListener (own handle, pushes input reports)
 UI/                              TaskbarWindow, FlyoutWindow, FlyoutRow, Glyphs
   Controls/                      BatteryIcon (+ BatteryGeometry: pixel-snapped icon path)
 Interop/                         Win32: Native, TrayIcon, SystemTheme
@@ -39,11 +42,32 @@ Services/                        app services: AutostartService, SingleInstance
 
 1. `App` builds the DI container (`AddBatteryProviders`) and resolves `BatteryMonitor`.
 2. `BatteryMonitor.Start()` starts every `IBatteryProvider`.
-   - Event-driven providers (Bluetooth) watch for connects and poll battery values themselves.
-   - Polled sources implement `IBatteryReader`; `PollingBatteryProvider` calls them at start and every
-     60 s, one read at a time, and only raises `DevicesChanged` when the result differs.
+   - Event-driven providers (Bluetooth) run their own watchers.
+   - HID sources implement `IBatteryReader`; `ReaderBatteryProvider` reads them at start, one read at a
+     time, and only raises `DevicesChanged` when the result differs. A reader that also implements
+     `IWatchingBatteryReader` raises `ReaderEvent`s: `RefreshRequested` (debounced: a burst becomes one
+     read) or `DeviceUpdated` (new values pushed by the hardware, applied without any I/O). Such readers
+     are only polled at their `SafetyPollInterval`; plain readers every 60 s.
+   - `App` refreshes everything after resume from sleep (3 s later) and on session unlock.
 3. `BatteryMonitor` merges all snapshots (dedup by `Id`, sort by kind, then name) and raises its own
    `DevicesChanged`, which the pill, the flyout and the tray tooltip render.
+   It skips the event when the merged list did not change, so the UI never rebuilds for nothing.
+
+## Events per provider
+
+| Provider | Events | Safety poll |
+|---|---|---|
+| Bluetooth | AEP watcher: connect / disconnect. Per connected device a `PnpBatteryWatch` (Device-kind watcher on its container, Updated on DEVPKEY_Bluetooth_Battery). BLE without that property: GATT Battery Level notifications. | 5 min |
+| Logitech | `HidDeviceWatcher`: receiver / cable device plugged in or out (also LIGHTSPEED ↔ cable switch). `HidppListeners`: receiver link notifications (0x41, after enabling register 0x00 wireless notifications) and battery broadcasts (event 0 of 0x1004 / 0x1000 / 0x1001), applied directly. | 5 min |
+| SteelSeries | `HidDeviceWatcher`: base station plugged in or out. A listener on the status collection re-reads on any unsolicited report; the base was not seen to push battery or charging changes, hence the short poll. | 30 s |
+
+Listeners open their own HID handles. Windows gives every handle a copy of each input report, so the
+request/response channels (`HidppChannel`, the SteelSeries query) keep their own handles and never race
+with a listener; listeners skip answers (HID++: software id ≠ 0). Pending reads are overlapped I/O and
+watchers are PnP notifications: nothing runs while nothing happens. A removed device ends its listener;
+the next read (triggered by the removal, or by the ended listener itself, which notices an unplug
+about 2 s before PnP does) closes or reopens listeners. Every watcher and listener is
+disposed with its provider when the DI container is disposed on exit.
 
 ## How to add a new provider
 
@@ -60,7 +84,9 @@ Services/                        app services: AutostartService, SingleInstance
    - Use a stable, globally unique `Id` (the HID path works) and put extra batteries into
      `ExtraBatteries` (add an `ExtraBatteryKind` + German text in `FlyoutRow` / `TaskbarWindow`
      only if a new kind is needed).
-4. Register it in `Composition/ProviderRegistration.cs`: `.AddReader<VendorBatteryReader>()`.
+4. Optional: implement `IWatchingBatteryReader` with a `HidDeviceWatcher` for plug in / out and, if the
+   device pushes reports, an `HidInputListener`; raise `ReaderEvent`s and choose a `SafetyPollInterval`.
+5. Register it in `Composition/ProviderRegistration.cs`: `.AddReader<VendorBatteryReader>()`.
 
 Nothing in `Core` or `UI` changes.
 

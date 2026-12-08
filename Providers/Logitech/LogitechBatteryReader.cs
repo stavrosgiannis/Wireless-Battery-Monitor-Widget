@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
 using Wireless_Battery_Monitor_Widget.Core.Devices;
@@ -11,9 +12,10 @@ namespace Wireless_Battery_Monitor_Widget.Providers.Logitech;
 /// <summary>
 /// Reads battery levels of Logitech devices over HID++ 2.0: devices behind LIGHTSPEED / Unifying / Bolt
 /// receivers as well as directly connected ones. Supports the Unified Battery (0x1004), Battery Status
-/// (0x1000) and Battery Voltage (0x1001) features.
+/// (0x1000) and Battery Voltage (0x1001) features. Changes arrive as events (LogitechBatteryReader.Events.cs);
+/// the provider's poll is only a safety net.
 /// </summary>
-internal sealed partial class LogitechBatteryReader : IBatteryReader
+internal sealed partial class LogitechBatteryReader : IWatchingBatteryReader
 {
     private const byte MaxReceiverSlots = 6;
     private const ushort FeatureRoot = 0x0000;
@@ -22,26 +24,35 @@ internal sealed partial class LogitechBatteryReader : IBatteryReader
     private const string FallbackName = "Logitech-Gerät";
 
     /// <summary>Per device: what we learned once (name, kind, feature index) and the last reading.</summary>
-    private readonly Dictionary<string, KnownDevice> _known = [];
+    private readonly ConcurrentDictionary<string, KnownDevice> _known = new();
+
+    /// <summary>Receiver-slot ids hidden behind their cable entry; replaced (never mutated) by each read.</summary>
+    private volatile HashSet<string> _hiddenDuplicates = [];
 
     public ProviderInfo Info { get; } = new("logitech", "Logitech HID++",
-        ProviderCapabilities.ChargingState);
+        ProviderCapabilities.ChargingState | ProviderCapabilities.ConnectionEvents);
 
     public async Task<IReadOnlyList<WirelessDevice>> ReadAllAsync(CancellationToken token)
     {
         var result = new List<WirelessDevice>();
         var longPaths = await HidDevice.FindAsync(LogitechDevices.LongReports).ConfigureAwait(false);
         var shortPaths = await HidDevice.FindAsync(LogitechDevices.ShortReports).ConfigureAwait(false);
+        var endpoints = longPaths.ToDictionary(p => p, p => shortPaths.FirstOrDefault(s => IsSameInterface(s, p)),
+            StringComparer.OrdinalIgnoreCase);
 
-        foreach (string longPath in longPaths)
+        foreach (var (longPath, shortPath) in endpoints)
         {
             try
             {
-                using var channel = HidppChannel.TryOpen(longPath, shortPaths.FirstOrDefault(p => IsSameInterface(p, longPath)));
+                using var channel = HidppChannel.TryOpen(longPath, shortPath);
                 if (channel is null) continue;
 
                 var connection = ConnectionOf(longPath);
-                foreach (byte index in await GetDeviceIndexesAsync(channel, token).ConfigureAwait(false))
+                var indexes = await GetDeviceIndexesAsync(channel, token).ConfigureAwait(false);
+                if (indexes[0] != HidppChannel.DirectDeviceIndex)
+                    await EnableReceiverNotificationsAsync(channel, token).ConfigureAwait(false);
+
+                foreach (byte index in indexes)
                 {
                     var link = index == HidppChannel.DirectDeviceIndex ? connection.Direct : connection.Receiver;
                     var device = await ReadDeviceAsync(channel, index, link, token).ConfigureAwait(false);
@@ -56,9 +67,24 @@ internal sealed partial class LogitechBatteryReader : IBatteryReader
 
         // Forget devices whose receiver is gone.
         foreach (string key in _known.Keys.Where(k => !longPaths.Any(p => k.StartsWith(p, StringComparison.Ordinal))).ToList())
-            _known.Remove(key);
+            _known.TryRemove(key, out _);
 
-        return result;
+        SyncListeners(endpoints);
+        return WithoutCableDuplicates(result);
+    }
+
+    /// <summary>
+    /// A LIGHTSPEED device plugged in by cable shows up twice: as the cable device and, with its last known
+    /// value, in its receiver slot. Keep the cable entry, which has the live charging state. Matched by name,
+    /// so two identical devices (one wired, one wireless) would show as one.
+    /// </summary>
+    private List<WirelessDevice> WithoutCableDuplicates(List<WirelessDevice> devices)
+    {
+        var wired = devices.Where(d => d.Connection == ConnectionType.UsbCable).Select(d => d.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool IsDuplicate(WirelessDevice d) => d.Connection == ConnectionType.UsbReceiver && wired.Contains(d.Name);
+        _hiddenDuplicates = devices.Where(IsDuplicate).Select(d => d.Id).ToHashSet();
+        return devices.Where(d => !IsDuplicate(d)).ToList();
     }
 
     /// <summary>A directly connected device answers at 0xFF; a receiver has numbered slots.</summary>
@@ -73,7 +99,7 @@ internal sealed partial class LogitechBatteryReader : IBatteryReader
 
     private async Task<WirelessDevice?> ReadDeviceAsync(HidppChannel channel, byte index, Link link, CancellationToken token)
     {
-        string key = $"{channel.Path}#{index}";
+        string key = DeviceKey(channel.Path, index);
         _known.TryGetValue(key, out var known);
 
         if (known is null)
@@ -89,7 +115,7 @@ internal sealed partial class LogitechBatteryReader : IBatteryReader
             .ConfigureAwait(false);
         if (reply is { IsError: true, ErrorCode: ErrorUnknownDevice })
         {
-            _known.Remove(key); // unpaired
+            _known.TryRemove(key, out _); // unpaired
             return null;
         }
 
@@ -168,10 +194,19 @@ internal sealed partial class LogitechBatteryReader : IBatteryReader
     [GeneratedRegex(@"&Col[0-9A-F]+#([^#]*)&[0-9A-F]{4}#", RegexOptions.IgnoreCase)]
     private static partial Regex CollectionPattern();
 
+    private static string DeviceKey(string longPath, byte index) => $"{longPath}#{index}";
+
     private readonly record struct Link(ConnectionType Connection, string? ReceiverName);
 
+    /// <summary>Read and written by reads and by battery events on another thread; a reference swap is atomic.</summary>
     private sealed record KnownDevice(string Key, string Name, DeviceKind Kind, byte FeatureIndex, ushort FeatureId)
     {
-        public BatteryState? LastReading { get; set; }
+        private volatile BatteryState? _lastReading;
+
+        public BatteryState? LastReading
+        {
+            get => _lastReading;
+            set => _lastReading = value;
+        }
     }
 }

@@ -4,7 +4,7 @@ namespace Wireless_Battery_Monitor_Widget.Core.Providers;
 
 /// <summary>
 /// A source of wireless devices and their battery levels (one technology or one vendor protocol).
-/// Most HID vendors only need an <see cref="IBatteryReader"/>; <see cref="PollingBatteryProvider"/> turns
+/// Most HID vendors only need an <see cref="IBatteryReader"/>; <see cref="ReaderBatteryProvider"/> turns
 /// that into a provider.
 /// </summary>
 public interface IBatteryProvider : IDisposable
