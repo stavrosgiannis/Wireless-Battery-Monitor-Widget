@@ -5,12 +5,14 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:controls="using:Wireless_Battery_Monitor_Widget.UI.Controls"
     Title="Battery Taskbar"
     mc:Ignorable="d">
 
-    <!-- The window itself is fully transparent; only the segments are drawn. -->
-    <Grid x:Name="Root" Background="Transparent">
-        <Grid.Resources>
+    <!-- The window itself is fully transparent; only the segments are drawn.
+         Root handles click (opens the flyout) and drag (moves the pill along the taskbar). -->
+    <controls:CursorGrid x:Name="Root" Background="Transparent">
+        <controls:CursorGrid.Resources>
             <!-- Thin line between two device segments; follows Root.RequestedTheme. -->
             <Style x:Key="SegmentDividerStyle" TargetType="Rectangle">
                 <Setter Property="Width" Value="1" />
@@ -18,7 +20,7 @@
                 <Setter Property="VerticalAlignment" Value="Center" />
                 <Setter Property="Fill" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
             </Style>
-        </Grid.Resources>
+        </controls:CursorGrid.Resources>
         <Border
             x:Name="Pill"
             Margin="2"
@@ -31,5 +33,5 @@
             CornerRadius="6">
             <StackPanel x:Name="DevicePanel" Orientation="Horizontal" Spacing="2" />
         </Border>
-    </Grid>
+    </controls:CursorGrid>
 </Window>

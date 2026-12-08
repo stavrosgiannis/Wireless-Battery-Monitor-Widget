@@ -8,6 +8,7 @@ using Wireless_Battery_Monitor_Widget.Core;
 using Wireless_Battery_Monitor_Widget.Core.Devices;
 using Wireless_Battery_Monitor_Widget.Interop;
 using Wireless_Battery_Monitor_Widget.Services;
+using Wireless_Battery_Monitor_Widget.Services.Settings;
 using Wireless_Battery_Monitor_Widget.UI;
 
 namespace Wireless_Battery_Monitor_Widget
@@ -33,7 +34,10 @@ namespace Wireless_Battery_Monitor_Widget
         public App()
         {
             InitializeComponent();
-            _services = new ServiceCollection().AddBatteryProviders().BuildServiceProvider();
+            _services = new ServiceCollection()
+                .AddBatteryProviders()
+                .AddSingleton<ISettingsStore, LocalSettingsStore>()
+                .BuildServiceProvider();
             _monitor = _services.GetRequiredService<BatteryMonitor>();
             // Keep running without any open window; "Beenden" in the tray menu ends the app.
             DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
@@ -46,7 +50,10 @@ namespace Wireless_Battery_Monitor_Widget
             _monitor.DevicesChanged += OnDevicesChanged;
             _monitor.Start();
 
-            _taskbarWindow = new TaskbarWindow(_monitor, ToggleFlyout);
+            _taskbarWindow = new TaskbarWindow(
+                _monitor,
+                new TaskbarPillPositionSettings(_services.GetRequiredService<ISettingsStore>()),
+                ToggleFlyout);
             try
             {
                 _trayIcon = new TrayIcon(
@@ -75,6 +82,7 @@ namespace Wireless_Battery_Monitor_Widget
             new("Akkustand anzeigen", ShowFlyout, IsDefault: true),
             new("Jetzt aktualisieren", () => _ = _monitor.RefreshNowAsync()),
             new("Mit Windows starten", ToggleAutostart, IsChecked: AutostartService.IsOn(_autostartState)),
+            new("Position zurücksetzen", () => _taskbarWindow?.ResetPosition()),
             TrayMenuItem.Separator,
             new("Beenden", Quit),
         ];

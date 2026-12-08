@@ -38,6 +38,23 @@ internal static class Native
     [DllImport("user32.dll")]
     public static extern uint GetDpiForWindow(nint hWnd);
 
+    public const int SM_CXDRAG = 68;
+    public const int SM_CYDRAG = 69;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct POINT
+    {
+        public int X, Y;
+    }
+
+    [DllImport("user32.dll")]
+    public static extern int GetSystemMetricsForDpi(int index, uint dpi);
+
+    /// <summary>Cursor position in physical screen pixels (the process is per-monitor DPI aware).</summary>
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool GetCursorPos(out POINT point);
+
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetWindowPos(nint hWnd, nint hWndInsertAfter, int x, int y, int cx, int cy, uint flags);

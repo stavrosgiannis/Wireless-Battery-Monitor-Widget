@@ -17,10 +17,11 @@ using Wireless_Battery_Monitor_Widget.UI.Controls;
 namespace Wireless_Battery_Monitor_Widget.UI
 {
     /// <summary>
-    /// Borderless, transparent, always-on-top window that sits on the taskbar just left of the
-    /// notification area and shows one segment per device with a known battery level.
+    /// Borderless, transparent, always-on-top window that sits on the taskbar (by default just left of
+    /// the notification area) and shows one segment per device with a known battery level.
     /// Windows 11 has no API for third-party taskbar content, so we overlay it.
     /// Only the taskbar of the primary monitor (Shell_TrayWnd) is used.
+    /// A click opens the flyout; dragging moves the pill along the taskbar (TaskbarWindow.Drag.cs).
     /// </summary>
     public sealed partial class TaskbarWindow : Window
     {
@@ -32,6 +33,8 @@ namespace Wireless_Battery_Monitor_Widget.UI
         private readonly nint _hwnd;
         private readonly BatteryMonitor _monitor;
         private readonly Action _onSegmentClick;
+        private readonly TaskbarPillPositionSettings _positionSettings;
+        private TaskbarPillPosition? _position; // null: default place left of the tray
         private readonly DispatcherQueueTimer _placementTimer;
         private readonly WinEventWatcher _shellWatcher;
         private RectInt32 _lastBounds;
@@ -39,12 +42,14 @@ namespace Wireless_Battery_Monitor_Widget.UI
         private bool _isVisible;
         private bool _isClosed;
 
-        /// <param name="onSegmentClick">Called when a device segment is clicked (opens the flyout).</param>
-        public TaskbarWindow(BatteryMonitor monitor, Action onSegmentClick)
+        /// <param name="onSegmentClick">Called when the pill is clicked (opens the flyout).</param>
+        public TaskbarWindow(BatteryMonitor monitor, TaskbarPillPositionSettings positionSettings, Action onSegmentClick)
         {
             InitializeComponent();
             _monitor = monitor;
             _onSegmentClick = onSegmentClick;
+            _positionSettings = positionSettings;
+            _position = positionSettings.Load();
 
             _hwnd = Win32Interop.GetWindowFromWindowId(AppWindow.Id);
 
@@ -61,6 +66,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
             Native.MakeOverlayWindow(_hwnd);
 
             ApplyTaskbarTheme();
+            InitializeDrag();
 
             // The pill's natural width changes with its content; resize the window to match.
             Pill.SizeChanged += (_, _) => UpdatePlacement();
@@ -147,7 +153,6 @@ namespace Wireless_Battery_Monitor_Widget.UI
 
             ToolTipService.SetToolTip(segment, $"{device.Name} · {percent}%" + (charging ? " · lädt" : "")
                 + string.Concat(device.ExtraBatteries.Select(extra => $" · {ExtraBatteryShortText(extra.Kind)} {extra.State.Percent}%")));
-            segment.Tapped += (_, _) => _onSegmentClick();
             segment.PointerEntered += (s, _) =>
             {
                 var b = (Border)s;
@@ -168,8 +173,19 @@ namespace Wireless_Battery_Monitor_Widget.UI
             _ => "Zusatzakku",
         };
 
+        /// <summary>Forgets the dragged position and returns the pill to its default place left of the tray.</summary>
+        public void ResetPosition()
+        {
+            _positionSettings.Clear();
+            _position = null;
+            UpdatePlacement();
+        }
+
         private void UpdatePlacement()
         {
+            // While the pill is held or dragged, the drag owns the window position.
+            if (_isClosed || _isPressed) return;
+
             // Re-found every time, so an Explorer restart is picked up on the next tick.
             nint taskbar = Native.FindWindow("Shell_TrayWnd", null);
             if (!_hasContent || !TryGetVisibleTaskbar(taskbar, out var tb) || Native.IsFullScreenAppActive(taskbar))
@@ -199,8 +215,10 @@ namespace Wireless_Battery_Monitor_Widget.UI
             else
                 right = tb.Right - (int)(FallbackTrayWidth * scale);
 
+            int left = _position?.ToWindowLeft(tb.Left, tb.Right, width, scale)
+                ?? right - width - (int)(GapToTray * scale);
             var bounds = new RectInt32(
-                right - width - (int)(GapToTray * scale),
+                left,
                 tb.Top + (tb.Height - height) / 2,
                 width,
                 height);

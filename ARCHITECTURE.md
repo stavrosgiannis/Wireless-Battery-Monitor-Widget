@@ -23,10 +23,14 @@ Providers/                       one self-contained folder per source
 Infrastructure/Hid/              shared HID transport: HidDevice (overlapped I/O), HidDeviceFilter
                                  (VID / usage / PIDs), HidPath (id parsing), HidDeviceWatcher (arrival /
                                  removal), HidInputListener (own handle, pushes input reports)
-UI/                              TaskbarWindow, FlyoutWindow, FlyoutRow, Glyphs
-  Controls/                      BatteryIcon (+ BatteryGeometry: pixel-snapped icon path)
+UI/                              TaskbarWindow (.Drag.cs: click vs. drag along the taskbar),
+                                 TaskbarPillPosition (+ Settings: anchor edge + DIP offset),
+                                 FlyoutWindow, FlyoutRow, Glyphs
+  Controls/                      BatteryIcon (+ BatteryGeometry: pixel-snapped icon path), CursorGrid
 Interop/                         Win32: Native, TrayIcon, SystemTheme
 Services/                        app services: AutostartService, SingleInstance
+  Settings/                      ISettingsStore + LocalSettingsStore (ApplicationData LocalSettings,
+                                 in memory when unpackaged); registered in DI by App
 ```
 
 ## Layers and rules
@@ -37,6 +41,8 @@ Services/                        app services: AutostartService, SingleInstance
   produced a device. UI strings are German; code and comments are English.
 - **Composition** is the only place that names concrete providers.
 - Providers raise `DevicesChanged` on background threads; windows marshal to their dispatcher.
+- User settings go through `ISettingsStore` (keys `<Area>.<Name>`); typed wrappers such as
+  `TaskbarPillPositionSettings` validate what they read and treat anything invalid as "not set".
 
 ## Data flow
 
