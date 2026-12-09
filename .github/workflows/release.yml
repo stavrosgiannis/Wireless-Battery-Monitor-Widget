@@ -166,10 +166,16 @@ jobs:
           try { $bytes = [Convert]::FromBase64String($b64) }
           catch { throw "MSIX_CERT_PFX_BASE64 is not valid Base64 (length $($b64.Length)): $($_.Exception.Message)" }
 
+          # Diagnostics (not secret): compare with the local PFX to tell a wrong secret from a pipeline fault.
+          $sha = [BitConverter]::ToString([Security.Cryptography.SHA256]::HashData($bytes)) -replace '-', ''
+          Write-Host "PFX bytes=$($bytes.Length) SHA256=$sha; password length=$($pw.Length)"
+
           $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
           [IO.File]::WriteAllBytes($pfx, $bytes)
 
-          try { $cert = [Security.Cryptography.X509Certificates.X509Certificate2]::new($pfx, $pw) }
+          # EphemeralKeySet: keep the private key in memory, the runner has no loaded user key store to persist it to.
+          $flags = [Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet
+          try { $cert = [Security.Cryptography.X509Certificates.X509Certificate2]::new($bytes, $pw, $flags) }
           catch { throw "PFX could not be opened: wrong MSIX_CERT_PASSWORD or damaged MSIX_CERT_PFX_BASE64 ($($_.Exception.Message))" }
           Write-Host "Signing certificate: Subject=$($cert.Subject) Thumbprint=$($cert.Thumbprint) NotAfter=$($cert.NotAfter.ToString('u'))"
 
