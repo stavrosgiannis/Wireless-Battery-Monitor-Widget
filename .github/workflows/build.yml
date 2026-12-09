@@ -1,4 +1,4 @@
-# Compile check for pushes and pull requests to master (packaged Debug build, x64).
+# Compile check (packaged Debug build, x64) and unit tests for pushes and pull requests to master.
 name: Build
 
 on:
@@ -27,3 +27,7 @@ jobs:
       - name: Build
         shell: pwsh
         run: dotnet build "Wireless Battery Monitor Widget.csproj" -c Debug -p:Platform=x64
+
+      - name: Test
+        shell: pwsh
+        run: dotnet test --project Tests/WirelessBatteryMonitor.Tests.csproj -c Debug

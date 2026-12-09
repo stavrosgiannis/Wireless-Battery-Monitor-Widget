@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Unit tests for the app's core logic. The app is a WinUI exe, which a test project can't reference
+    cleanly, so this project compiles the logic files it tests directly (linked below). Those files must
+    not depend on WinUI; anything that does stays out of here.
+      dotnet test Tests/WirelessBatteryMonitor.Tests.csproj
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <!-- Builds (and runs: no WinRT call is made) on Linux and macOS too -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Wireless_Battery_Monitor_Widget.Tests</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!-- The code under test, compiled into this assembly (so internal types are visible too). -->
+  <ItemGroup>
+    <Compile Include="..\Core\**\*.cs" LinkBase="App\Core" />
+    <Compile Include="..\Infrastructure\Hid\HidDeviceFilter.cs" LinkBase="App\Infrastructure" />
+    <Compile Include="..\Providers\Bluetooth\BluetoothKindClassifier.cs" LinkBase="App\Providers" />
+    <Compile Include="..\Providers\Logitech\LogitechBatteryDecoder.cs" LinkBase="App\Providers" />
+    <Compile Include="..\Providers\Logitech\HidppNotification.cs" LinkBase="App\Providers" />
+    <Compile Include="..\Providers\SteelSeries\SteelSeriesDevices.cs" LinkBase="App\Providers" />
+    <Compile Include="..\Providers\SteelSeries\SteelSeriesStatus.cs" LinkBase="App\Providers" />
+    <Compile Include="..\Services\Autostart\IAutostartService.cs" LinkBase="App\Services" />
+    <Compile Include="..\Services\Diagnostics\BluetoothInventory.cs" LinkBase="App\Services" />
+    <Compile Include="..\Services\Diagnostics\DeviceReport.cs" LinkBase="App\Services" />
+    <Compile Include="..\Services\Diagnostics\IssueLink.cs" LinkBase="App\Services" />
+    <Compile Include="..\Services\Notifications\BatteryAlertPolicy.cs" LinkBase="App\Services" />
+    <Compile Include="..\Services\Settings\AppSettings*.cs" LinkBase="App\Services" />
+    <Compile Include="..\Services\Settings\ISettingsStore.cs" LinkBase="App\Services" />
+    <Compile Include="..\Services\Settings\JsonFileSettingsStore.cs" LinkBase="App\Services" />
+    <Compile Include="..\Services\Settings\SettingTypes.cs" LinkBase="App\Services" />
+    <Compile Include="..\UI\Controls\BatteryLevels.cs" LinkBase="App\UI" />
+    <Compile Include="..\UI\Controls\BatteryLook.cs" LinkBase="App\UI" />
+    <Compile Include="..\UI\TaskbarFreeSpace.cs" LinkBase="App\UI" />
+    <Compile Include="..\UI\TaskbarPillPosition.cs" LinkBase="App\UI" />
+  </ItemGroup>
+</Project>

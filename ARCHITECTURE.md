@@ -24,7 +24,8 @@ Providers/                       one self-contained folder per source
   Bluetooth/                     endpoint watcher, PnP battery property watch / GATT notifications
   Logitech/                      HID++ 2.0 channel, notification parser + listeners, battery reader
                                  (.Events.cs: watchers), decoder, receiver table
-  SteelSeries/                   Arctis Nova Pro base station reader (.Events.cs: watchers), product table
+  SteelSeries/                   Arctis Nova Pro base station reader (.Events.cs: watchers), status reply
+                                 decoder (SteelSeriesStatus), product table
 Infrastructure/Hid/              shared HID transport: HidDevice (overlapped I/O), HidDeviceFilter
                                  (VID / usage / PIDs), HidPath (id parsing), HidDeviceWatcher (arrival /
                                  removal), HidInputListener (own handle, pushes input reports)
@@ -54,10 +55,12 @@ Services/                        app services: AppIdentity (packaged?), SingleIn
   Settings/                      ISettingsStore: LocalSettingsStore (ApplicationData LocalSettings, packaged),
                                  JsonFileSettingsStore (JSON file, unpackaged), AppSettings (+ .Values.cs, .Appearance.cs: typed
                                  settings, defaults, Changed event, reset), SettingTypes; registered in DI by App
-  Notifications/                 NotificationService (AppNotificationManager), BatteryAlerts (when to notify)
-  Diagnostics/                   HidInventory, BluetoothInventory, DeviceReport(+Builder), IssueLink
+  Notifications/                 NotificationService (AppNotificationManager), BatteryAlertPolicy (when to
+                                 notify, no UI), BatteryAlerts (applies the switches, shows them, sounds)
+  Diagnostics/                   HidInventory, BluetoothInventory, DeviceReport, DeviceReportBuilder, IssueLink
+Tests/                           unit tests of the logic above (see "Tests")
 .github/ISSUE_TEMPLATE/          device-request.yml (issue form the app's GitHub link fills)
-.github/workflows/               build.yml (compile check), release.yml (ZIPs + MSIX on a v* tag)
+.github/workflows/               build.yml (compile check + unit tests), release.yml (ZIPs + MSIX on a v* tag)
 .github/release-files/           README.txt (into the ZIP), notes.md (top of the GitHub release text)
 ```
 
@@ -73,6 +76,18 @@ Services/                        app services: AppIdentity (packaged?), SingleIn
 - **Composition** is the only place that names concrete providers.
 - Providers raise `DevicesChanged` on background threads; windows marshal to their dispatcher.
 - User settings go through `AppSettings`, never through `ISettingsStore` directly (see below).
+
+## Tests
+
+`Tests/WirelessBatteryMonitor.Tests.csproj` (xUnit v3 on Microsoft.Testing.Platform, opted in by
+`global.json`) tests the logic that needs no WinUI: Core (merge, change detection, read scheduling and
+debounce), the protocol decoders (HID++, SteelSeries status, Bluetooth kind), `BatteryAlertPolicy`,
+`AppSettings` and `JsonFileSettingsStore`, pill placement math and the issue link. The app is a WinUI exe,
+which a test project can't reference cleanly, so the test project compiles those source files itself
+(linked in its .csproj): a file it links must not use WinUI. Timers and clocks are injected as
+`TimeProvider` (`ReaderBatteryProvider`, `BatteryAlertPolicy`), so tests drive time with
+`FakeTimeProvider`. It builds and runs on any OS: `dotnet test --project Tests/WirelessBatteryMonitor.Tests.csproj`.
+CI runs it after the build.
 
 ## App window
 
@@ -130,7 +145,8 @@ padding with a −12 margin, so switches end where buttons and NumberBoxes end a
 ### Notifications
 
 `NotificationService` wraps `AppNotificationManager` (registered at start; the COM activator is in the
-manifest; a click opens the app window). `BatteryAlerts` decides, per device, from `DevicesChanged`:
+manifest; a click opens the app window). `BatteryAlertPolicy` decides, per device, from `DevicesChanged`
+(`BatteryAlerts` then applies the user's switches and shows the notification):
 
 - low battery once per discharge: at or below the threshold while not charging; armed again above
   threshold + 5 (charging alone does not, so a short charge does not repeat it);

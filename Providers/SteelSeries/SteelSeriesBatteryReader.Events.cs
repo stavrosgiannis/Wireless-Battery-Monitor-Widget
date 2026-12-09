@@ -50,9 +50,7 @@ internal sealed partial class SteelSeriesBatteryReader
         }
     }
 
-    /// <summary>The fields that matter: headset level, slot level, headset state.</summary>
-    private void RememberStatus(string path, byte[] status) =>
-        _lastStatus[path] = [status[LevelOffset], status[SpareLevelOffset], status[StateOffset]];
+    private void RememberStatus(string path, byte[] status) => _lastStatus[path] = SteelSeriesStatus.Fingerprint(status);
 
     private void SyncListeners(IReadOnlyList<string> paths)
     {
@@ -76,18 +74,16 @@ internal sealed partial class SteelSeriesBatteryReader
 
     private void OnReport(string path, byte[] report)
     {
-        bool isStatus = report.Length > StateOffset && report[0] == StatusRequestId && report[1] == StatusCommand;
-        if (isStatus)
+        if (SteelSeriesStatus.IsStatusReply(report))
         {
             // Usually the answer to our own query, already known; GG's queries may bring news.
-            if (_lastStatus.TryGetValue(path, out var last)
-                && last.SequenceEqual(new[] { report[LevelOffset], report[SpareLevelOffset], report[StateOffset] }))
+            if (_lastStatus.TryGetValue(path, out var last) && last.SequenceEqual(SteelSeriesStatus.Fingerprint(report)))
                 return;
             Raise(new ReaderEvent.RefreshRequested("status reply with new values", ReportDelay));
             return;
         }
 
-        if (report.Length > 1 && report[0] == StatusRequestId) return; // answer to another query (GG)
+        if (report.Length > 1 && report[0] == SteelSeriesStatus.RequestId) return; // answer to another query (GG)
         Raise(new ReaderEvent.RefreshRequested(
             $"unsolicited report {Convert.ToHexString(report, 0, Math.Min(report.Length, 16))}", ReportDelay));
     }
