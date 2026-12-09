@@ -10,7 +10,7 @@ namespace Wireless_Battery_Monitor_Widget.Providers.Logitech;
 /// <item>HID arrival / removal of a receiver or a cable-connected device → debounced full read
 /// (that read also opens or closes the listeners below);</item>
 /// <item>receiver link notifications (HID++ 1.0 0x41: device switched on / off, or switched to cable mode)
-/// → debounced full read;</item>
+/// → debounced full read; a device whose link went down is hidden until it answers again;</item>
 /// <item>battery broadcasts (event 0 of 0x1004 / 0x1000 / 0x1001, same payload as the status reply)
 /// → the device is updated directly, without any request.</item>
 /// </list>
@@ -65,6 +65,7 @@ internal sealed partial class LogitechBatteryReader
         switch (notification)
         {
             case HidppNotification.LinkChanged link:
+                if (!link.IsConnected) _endpoints.MarkLinkDown(longPath, link.DeviceIndex);
                 Raise(new ReaderEvent.RefreshRequested(
                     $"HID++ link {(link.IsConnected ? "up" : "down")}, slot {link.DeviceIndex}",
                     link.IsConnected ? LinkUpDelay : LinkDownDelay));

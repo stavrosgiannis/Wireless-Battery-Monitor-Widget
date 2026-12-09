@@ -150,11 +150,16 @@ internal sealed class HidppEndpointReader
             return (null, SlotState.Error);
         }
 
-        if (reply is { IsError: false } ok && Decode(known.FeatureId, ok.Parameters) is { } reading)
-            known.LastReading = reading;
-        // Otherwise the device is asleep or out of range: keep showing the last known value.
+        if (reply is { IsError: false } ok)
+        {
+            known.LinkDown = false;
+            if (Decode(known.FeatureId, ok.Parameters) is { } reading) known.LastReading = reading;
+        }
+        // Otherwise the device is asleep or out of range: keep showing the last known value, unless the
+        // receiver said that its link is down (switched off, or asleep deeply enough to drop the link).
 
         var state = reply is null ? SlotState.Silent : reply.Value.IsError ? SlotState.Error : SlotState.Answered;
+        if (known.LinkDown && state != SlotState.Answered) return (null, state);
         if (known.LastReading is not { } last) return (null, state);
         return (new WirelessDevice(key, known.Name, known.Kind, link.Connection, last, link.ReceiverName), state);
     }
@@ -228,10 +233,24 @@ internal sealed class HidppEndpointReader
 
     private readonly record struct Link(ConnectionType Connection, string? ReceiverName);
 
+    /// <summary>The receiver reported that the device in <paramref name="index"/> lost its link: hide it until it answers again.</summary>
+    public void MarkLinkDown(string longPath, byte index)
+    {
+        if (_known.TryGetValue(DeviceKey(longPath, index), out var known)) known.LinkDown = true;
+    }
+
     /// <summary>Read and written by reads and by battery events on another thread; a reference swap is atomic.</summary>
     internal sealed record KnownDevice(string Key, string Name, DeviceKind Kind, byte FeatureIndex, ushort FeatureId)
     {
         private volatile BatteryState? _lastReading;
+        private volatile bool _linkDown;
+
+        /// <summary>Set by a link-down notification, cleared by the next answer: the device isn't listed meanwhile.</summary>
+        public bool LinkDown
+        {
+            get => _linkDown;
+            set => _linkDown = value;
+        }
 
         public BatteryState? LastReading
         {

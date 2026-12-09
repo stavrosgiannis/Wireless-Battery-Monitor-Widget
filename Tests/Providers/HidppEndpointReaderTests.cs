@@ -120,4 +120,34 @@ public class HidppEndpointReaderTests
         Assert.Empty(await Read(channel));
         Assert.Empty(_found);
     }
+
+    [Fact]
+    public async Task A_device_whose_link_went_down_is_hidden_until_it_answers_again()
+    {
+        var channel = Receiver();
+        Assert.Single(await Read(channel));
+
+        channel.Devices[1].Awake = false;
+        _reader.MarkLinkDown(Lightspeed, 1);
+        Assert.Empty(await Read(channel));
+
+        channel.Devices[1].Awake = true;
+        Assert.Equal(80, Assert.Single(await Read(channel)).Battery?.Percent);
+    }
+
+    [Fact]
+    public async Task Without_a_link_down_report_a_silent_device_keeps_its_last_value()
+    {
+        var channel = Receiver();
+        await Read(channel);
+        channel.Devices[1].Awake = false;
+        Assert.Equal(80, Assert.Single(await Read(channel)).Battery?.Percent);
+    }
+
+    [Fact]
+    public async Task A_link_down_report_for_an_unknown_slot_changes_nothing()
+    {
+        _reader.MarkLinkDown(Lightspeed, 4);
+        Assert.Single(await Read(Receiver()));
+    }
 }
