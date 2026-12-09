@@ -15,8 +15,10 @@ internal static class LogitechBatteryDecoder
     /// <summary>Function that returns the battery status: Unified Battery getStatus is 1, the others 0.</summary>
     public static byte StatusFunction(ushort feature) => feature == FeatureUnifiedBattery ? (byte)1 : (byte)0;
 
+    /// <summary>The battery state in a status reply or battery event; null for an unknown feature or a too short reply.</summary>
     public static BatteryState? Decode(ushort feature, byte[] p)
     {
+        if (p.Length < 3) return null;
         (int percent, bool? charging) = feature switch
         {
             // stateOfCharge, levelFlags, chargingStatus, externalPower.

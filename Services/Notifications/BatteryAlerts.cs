@@ -8,39 +8,19 @@ using Wireless_Battery_Monitor_Widget.UI;
 namespace Wireless_Battery_Monitor_Widget.Services.Notifications;
 
 /// <summary>
-/// Decides which notifications the device list deserves, following the user's settings:
-/// <list type="bullet">
-/// <item>Low battery: once per device and discharge cycle when the level drops to the threshold or below
-/// while not charging; armed again once the level is back at threshold + 5.</item>
-/// <item>Fully charged: once when a charging device reports 100 %; armed again below 95 %.</item>
-/// <item>Connected / disconnected: except while devices come and go anyway (the first seconds after
-/// start and after a resume from sleep); also the Windows connect / disconnect sound, if chosen.</item>
-/// <item>No room on the taskbar: once per run.</item>
-/// </list>
-/// The states are tracked even while a notification type is off, so turning it on never fires for an
-/// old event. Runs on the UI thread.
+/// Turns device list changes into Windows notifications and sounds, following the user's settings.
+/// The rules (low battery, fully charged, connect / disconnect, quiet times) are in
+/// <see cref="BatteryAlertPolicy"/>; this class applies the switches, shows the notifications and plays
+/// the connect / disconnect sound. Also: "no room on the taskbar", once per run. Runs on the UI thread.
 /// </summary>
 public sealed class BatteryAlerts : IDisposable
 {
-    private const int RearmMargin = 5;
-    private const int FullLevel = 100;
-    private const int FullRearmLevel = 95;
-    private static readonly TimeSpan QuietAfterStart = TimeSpan.FromSeconds(20);
-
     private readonly BatteryMonitor _monitor;
     private readonly AppSettings _settings;
     private readonly NotificationService _notifications;
     private readonly DispatcherQueue _dispatcher;
-    private readonly Dictionary<string, DeviceAlertState> _states = [];
-    private Dictionary<string, WirelessDevice> _connected = [];
-    private DateTime _quietUntil;
+    private readonly BatteryAlertPolicy _policy = new();
     private bool _hasWarnedNoRoom;
-
-    private sealed class DeviceAlertState
-    {
-        public bool IsLowArmed { get; set; } = true;
-        public bool IsFullArmed { get; set; } = true;
-    }
 
     public BatteryAlerts(BatteryMonitor monitor, AppSettings settings, NotificationService notifications, DispatcherQueue dispatcher)
     {
@@ -48,16 +28,15 @@ public sealed class BatteryAlerts : IDisposable
         _settings = settings;
         _notifications = notifications;
         _dispatcher = dispatcher;
-        _quietUntil = DateTime.Now + QuietAfterStart;
         _monitor.DevicesChanged += OnDevicesChanged;
         _settings.Changed += OnSettingChanged;
     }
 
     /// <summary>Devices reconnect after a resume: no connect / disconnect notifications for a while.</summary>
-    public void QuietFor(TimeSpan duration) => _quietUntil = DateTime.Now + duration;
+    public void QuietFor(TimeSpan duration) => _policy.QuietFor(duration);
 
     /// <summary>Devices are expected to come and go now (after start or resume): no alerts, sounds or effects.</summary>
-    public bool IsQuiet => DateTime.Now < _quietUntil;
+    public bool IsQuiet => _policy.IsQuiet;
 
     /// <summary>The pill found no free room on the taskbar (shown once per run, if enabled).</summary>
     public void WarnNoRoom()
@@ -80,29 +59,11 @@ public sealed class BatteryAlerts : IDisposable
 
     private void Evaluate(IReadOnlyList<WirelessDevice> devices)
     {
-        var current = devices.DistinctBy(d => d.Id).ToDictionary(d => d.Id);
-        bool isQuiet = IsQuiet;
-        bool anyConnected = false, anyGone = false;
-        foreach (var device in current.Values)
-        {
-            if (!_connected.ContainsKey(device.Id) && !isQuiet)
-            {
-                anyConnected = true;
-                Notify(_settings.NotifyConnection, device, "ToastConnectedTitle", "ToastConnectedText");
-            }
-            CheckBattery(device);
-        }
-        foreach (var gone in _connected.Values.Where(d => !current.ContainsKey(d.Id)))
-        {
-            if (!isQuiet)
-            {
-                anyGone = true;
-                Notify(_settings.NotifyConnection, gone, "ToastDisconnectedTitle", "ToastDisconnectedText");
-            }
-            _states.Remove(gone.Id);
-        }
-        _connected = current;
-        PlayConnectionSound(anyConnected, anyGone);
+        var result = _policy.Evaluate(devices, _settings.LowBatteryThreshold);
+        var switches = new AlertSwitches(_settings.NotificationsEnabled, _settings.NotifyLowBattery,
+            _settings.NotifyFullyCharged, _settings.NotifyConnection);
+        foreach (var alert in result.Alerts.Where(a => switches.Allows(a.Kind))) Notify(alert);
+        PlayConnectionSound(result.AnyConnected, result.AnyDisconnected);
     }
 
     /// <summary>One sound per change, however many devices it concerns (connecting wins).</summary>
@@ -113,38 +74,17 @@ public sealed class BatteryAlerts : IDisposable
         else if (anyGone) SystemSounds.DeviceDisconnected();
     }
 
-    private void CheckBattery(WirelessDevice device)
-    {
-        if (device.Battery is not { } battery) return;
-        if (!_states.TryGetValue(device.Id, out var state)) _states[device.Id] = state = new DeviceAlertState();
-
-        int threshold = _settings.LowBatteryThreshold;
-        bool isCharging = battery.IsCharging == true;
-        if (state.IsLowArmed && !isCharging && battery.Percent <= threshold)
-        {
-            state.IsLowArmed = false;
-            Notify(_settings.NotifyLowBattery, device, "ToastLowTitle", "ToastLowText");
-        }
-        else if (battery.Percent >= threshold + RearmMargin)
-        {
-            state.IsLowArmed = true;
-        }
-
-        if (state.IsFullArmed && isCharging && battery.Percent >= FullLevel)
-        {
-            state.IsFullArmed = false;
-            Notify(_settings.NotifyFullyCharged, device, "ToastFullTitle", "ToastFullText");
-        }
-        else if (battery.Percent < FullRearmLevel)
-        {
-            state.IsFullArmed = true;
-        }
-    }
-
     /// <summary>Title "🖱️ G502 X PLUS: Akku schwach", text "Noch 15 %. …".</summary>
-    private void Notify(bool isEnabled, WirelessDevice device, string titleKey, string textKey)
+    private void Notify(Alert alert)
     {
-        if (!isEnabled || !_settings.NotificationsEnabled) return;
+        (string titleKey, string textKey) = alert.Kind switch
+        {
+            AlertKind.Connected => ("ToastConnectedTitle", "ToastConnectedText"),
+            AlertKind.Disconnected => ("ToastDisconnectedTitle", "ToastDisconnectedText"),
+            AlertKind.LowBattery => ("ToastLowTitle", "ToastLowText"),
+            _ => ("ToastFullTitle", "ToastFullText"),
+        };
+        var device = alert.Device;
         int percent = device.Battery?.Percent ?? 0;
         string title = $"{Emoji(device.Kind)} {Strings.Format(titleKey, device.Name)}";
         _notifications.Show(title, Strings.Format(textKey, percent, _settings.LowBatteryThreshold));

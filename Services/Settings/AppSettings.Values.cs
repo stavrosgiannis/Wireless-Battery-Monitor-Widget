@@ -74,7 +74,8 @@ public sealed partial class AppSettings
         {
             int clamped = Math.Clamp(value, MinLowBatteryThreshold, MaxLowBatteryThreshold);
             if (clamped == LowBatteryThreshold) return;
-            store.Set(Keys.LowBatteryThreshold, clamped);
+            if (clamped == DefaultLowBatteryThreshold) store.Remove(Keys.LowBatteryThreshold);
+            else store.Set(Keys.LowBatteryThreshold, clamped);
             Raise(Keys.LowBatteryThreshold);
         }
     }

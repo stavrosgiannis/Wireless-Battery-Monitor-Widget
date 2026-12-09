@@ -16,16 +16,19 @@ public sealed class ReaderBatteryProvider : IBatteryProvider
     private readonly IBatteryReader _reader;
     private readonly IWatchingBatteryReader? _watching;
     private readonly TimeSpan _interval;
+    private readonly TimeProvider _time;
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
     private readonly CancellationTokenSource _shutdown = new();
     private readonly Lock _debounceGate = new();
-    private Timer? _pollTimer;
-    private Timer? _debounceTimer;
+    private ITimer? _pollTimer;
+    private ITimer? _debounceTimer;
     private IReadOnlyList<WirelessDevice> _devices = [];
 
-    public ReaderBatteryProvider(IBatteryReader reader, TimeSpan? interval = null)
+    /// <param name="time">Clock for the poll and debounce timers; the system clock by default (tests pass a fake).</param>
+    public ReaderBatteryProvider(IBatteryReader reader, TimeSpan? interval = null, TimeProvider? time = null)
     {
         _reader = reader;
+        _time = time ?? TimeProvider.System;
         _watching = reader as IWatchingBatteryReader;
         _interval = interval ?? _watching?.SafetyPollInterval ?? DefaultInterval;
     }
@@ -39,7 +42,8 @@ public sealed class ReaderBatteryProvider : IBatteryProvider
     public void Start()
     {
         if (_pollTimer is not null) return;
-        _debounceTimer = new Timer(_ => _ = RefreshNowAsync("event"));
+        _debounceTimer = _time.CreateTimer(_ => _ = RefreshNowAsync("event"), null,
+            Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         if (_watching is not null)
         {
             _watching.Changed += OnReaderEvent;
@@ -53,7 +57,7 @@ public sealed class ReaderBatteryProvider : IBatteryProvider
                 Debug.WriteLine($"[{Info.Id}] Could not start watching: {ex}");
             }
         }
-        _pollTimer = new Timer(_ => _ = RefreshNowAsync("poll"), null, TimeSpan.Zero, _interval);
+        _pollTimer = _time.CreateTimer(_ => _ = RefreshNowAsync("poll"), null, TimeSpan.Zero, _interval);
     }
 
     public Task RefreshNowAsync() => RefreshNowAsync("manual");

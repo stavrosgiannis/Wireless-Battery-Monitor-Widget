@@ -87,6 +87,12 @@ The app is a packaged (MSIX) WinUI 3 app. `dotnet run` registers it with a devel
 
 **Visual Studio:** open `Wireless Battery Monitor Widget.slnx`, choose `x64` and press <kbd>F5</kbd>.
 
+**Tests**
+
+```powershell
+dotnet test --project Tests/WirelessBatteryMonitor.Tests.csproj
+```
+
 <a id="usage"></a>
 
 ## 🧭 Usage

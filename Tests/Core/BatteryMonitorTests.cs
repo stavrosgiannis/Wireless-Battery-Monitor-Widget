@@ -1,0 +1,126 @@
+using Wireless_Battery_Monitor_Widget.Core;
+using Wireless_Battery_Monitor_Widget.Core.Devices;
+using Wireless_Battery_Monitor_Widget.Tests.Fakes;
+using static Wireless_Battery_Monitor_Widget.Tests.Fakes.Devices;
+
+namespace Wireless_Battery_Monitor_Widget.Tests.Core;
+
+public class BatteryMonitorTests
+{
+    private static (BatteryMonitor Monitor, List<IReadOnlyList<WirelessDevice>> Events) Create(params FakeProvider[] providers)
+    {
+        var monitor = new BatteryMonitor(providers);
+        var events = new List<IReadOnlyList<WirelessDevice>>();
+        monitor.DevicesChanged += (_, devices) => events.Add(devices);
+        return (monitor, events);
+    }
+
+    [Fact]
+    public void Sorts_by_kind_then_name_with_unknown_last()
+    {
+        var provider = new FakeProvider();
+        var (monitor, _) = Create(provider);
+        provider.Set(
+            Device("1", kind: DeviceKind.Headphones, name: "B"),
+            Device("2", kind: DeviceKind.Unknown, name: "A"),
+            Device("3", kind: DeviceKind.Mouse, name: "z"),
+            Device("4", kind: DeviceKind.Keyboard, name: "K"),
+            Device("5", kind: DeviceKind.Mouse, name: "a"),
+            Device("6", kind: DeviceKind.Phone, name: "P"),
+            Device("7", kind: DeviceKind.Gamepad, name: "G"));
+
+        Assert.Equal(["5", "3", "4", "1", "7", "6", "2"], monitor.Devices.Select(d => d.Id));
+    }
+
+    [Fact]
+    public void Same_id_from_two_providers_shows_once_first_provider_wins()
+    {
+        var first = new FakeProvider("first");
+        var second = new FakeProvider("second");
+        var (monitor, _) = Create(first, second);
+        first.Set(Device("ID", name: "from first"));
+        second.Set(Device("id", name: "from second"));
+
+        Assert.Equal("from first", Assert.Single(monitor.Devices).Name);
+    }
+
+    [Fact]
+    public void Merges_devices_of_all_providers()
+    {
+        var a = new FakeProvider("a");
+        var b = new FakeProvider("b");
+        var (monitor, events) = Create(a, b);
+        a.Set(Device("1"));
+        b.Set(Device("2"));
+
+        Assert.Equal(2, monitor.Devices.Count);
+        Assert.Equal(2, events.Count);
+        Assert.Equal(2, events[^1].Count);
+    }
+
+    [Fact]
+    public void Raises_only_when_the_merged_list_changes()
+    {
+        var a = new FakeProvider("a");
+        var b = new FakeProvider("b");
+        var (_, events) = Create(a, b);
+
+        a.Set(Device("1", 50));
+        a.Set(Device("1", 50));     // same values again
+        b.Set(Device("1", 10));     // duplicate hidden by the merge
+        Assert.Single(events);
+
+        a.Set(Device("1", 49));
+        Assert.Equal(2, events.Count);
+    }
+
+    [Fact]
+    public void Device_going_away_is_a_change()
+    {
+        var provider = new FakeProvider();
+        var (monitor, events) = Create(provider);
+        provider.Set(Device("1"), Device("2"));
+        provider.Set(Device("1"));
+        Assert.Equal(2, events.Count);
+        Assert.Single(monitor.Devices);
+    }
+
+    [Fact]
+    public async Task RefreshNow_refreshes_every_provider_and_sets_LastUpdated()
+    {
+        var a = new FakeProvider("a");
+        var b = new FakeProvider("b");
+        var (monitor, _) = Create(a, b);
+        Assert.Null(monitor.LastUpdated);
+
+        await monitor.RefreshNowAsync();
+
+        Assert.Equal(1, a.RefreshCount);
+        Assert.Equal(1, b.RefreshCount);
+        Assert.NotNull(monitor.LastUpdated);
+    }
+
+    [Fact]
+    public void Start_starts_every_provider_and_Providers_lists_them()
+    {
+        var a = new FakeProvider("a");
+        var b = new FakeProvider("b");
+        var (monitor, _) = Create(a, b);
+        monitor.Start();
+
+        Assert.Equal(1, a.StartCount);
+        Assert.Equal(1, b.StartCount);
+        Assert.Equal(["a", "b"], monitor.Providers.Select(p => p.Id));
+    }
+
+    [Fact]
+    public void Dispose_stops_listening()
+    {
+        var provider = new FakeProvider();
+        var (monitor, events) = Create(provider);
+        monitor.Dispose();
+        provider.Set(Device("1"));
+        Assert.Empty(events);
+        Assert.Empty(monitor.Devices);
+    }
+}
