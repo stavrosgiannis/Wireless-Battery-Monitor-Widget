@@ -30,6 +30,15 @@ public interface IBatteryReader
 
     /// <summary>Reads every present device. Must not throw for one unreachable device.</summary>
     Task<IReadOnlyList<WirelessDevice>> ReadAllAsync(CancellationToken token);
+
+    /// <summary>
+    /// Like <see cref="ReadAllAsync(CancellationToken)"/>, but also hands each device to
+    /// <paramref name="found"/> as soon as it is read, so the first devices can be shown before slow ones
+    /// (or ones that never answer) are done. <paramref name="found"/> may be called from several threads at
+    /// once. The returned list stays the complete result; readers that can't report early just return it.
+    /// </summary>
+    Task<IReadOnlyList<WirelessDevice>> ReadAllAsync(Action<WirelessDevice> found, CancellationToken token) =>
+        ReadAllAsync(token);
 }
 
 /// <summary>Identifies a provider, e.g. for logging and a later per-provider on/off setting.</summary>

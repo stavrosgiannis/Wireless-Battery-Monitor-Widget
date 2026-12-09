@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Wireless_Battery_Monitor_Widget.Core.Providers;
 using Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
 using static Wireless_Battery_Monitor_Widget.Providers.Logitech.LogitechBatteryDecoder;
@@ -18,8 +17,6 @@ namespace Wireless_Battery_Monitor_Widget.Providers.Logitech;
 /// </summary>
 internal sealed partial class LogitechBatteryReader
 {
-    private const byte RegisterNotifications = 0x00;
-    private const byte WirelessNotificationsFlag = 0x01; // bit 8 of the 24-bit register, i.e. bit 0 of byte 1
     private static readonly TimeSpan HidChangeDelay = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan LinkUpDelay = TimeSpan.FromMilliseconds(1000); // device needs a moment to answer
     private static readonly TimeSpan LinkDownDelay = TimeSpan.FromMilliseconds(300);
@@ -63,22 +60,6 @@ internal sealed partial class LogitechBatteryReader
         lock (_watchGate) _listeners?.Sync(endpoints);
     }
 
-    /// <summary>
-    /// Receivers only report link changes when "wireless notifications" are on (register 0x00). The flag
-    /// is volatile (cleared when the receiver is replugged or the PC sleeps), so it is checked on every read;
-    /// only that bit is set, all others are kept. Logitech's own software sets it too.
-    /// </summary>
-    private async Task EnableReceiverNotificationsAsync(HidppChannel channel, CancellationToken token)
-    {
-        if (_listeners is null) return; // not watching: nobody would receive them
-        var flags = await channel.RegisterAsync(HidppChannel.GetRegister, RegisterNotifications, token).ConfigureAwait(false);
-        if (flags is null || (flags[1] & WirelessNotificationsFlag) != 0) return;
-
-        var set = await channel.RegisterAsync(HidppChannel.SetRegister, RegisterNotifications, token,
-            flags[0], (byte)(flags[1] | WirelessNotificationsFlag), flags[2]).ConfigureAwait(false);
-        Debug.WriteLine($"[Logitech] Wireless notifications {(set is null ? "could not be enabled" : "enabled")} on {channel.Path}");
-    }
-
     private void OnNotification(string longPath, HidppNotification notification)
     {
         switch (notification)
@@ -90,7 +71,7 @@ internal sealed partial class LogitechBatteryReader
                 break;
 
             case HidppNotification.FeatureEvent { EventId: 0 } e
-                when _known.TryGetValue(DeviceKey(longPath, e.DeviceIndex), out var known)
+                when _endpoints.TryGetKnown(HidppEndpointReader.DeviceKey(longPath, e.DeviceIndex), out var known)
                      && known.FeatureIndex == e.FeatureIndex:
                 if (Decode(known.FeatureId, e.Parameters) is not { } reading) return;
                 known.LastReading = reading;

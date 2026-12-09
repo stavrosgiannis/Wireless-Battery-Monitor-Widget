@@ -113,6 +113,35 @@ public class HidProtocolReaderTests
     }
 
     [Fact]
+    public async Task A_silent_station_does_not_hold_back_the_others()
+    {
+        _transport.Add(Base1, UsagePage, Usage); // never answers
+        Station(Base2, Status(level: 8));
+        var found = new System.Collections.Concurrent.ConcurrentQueue<WirelessDevice>();
+        var read = CreateReader().ReadAllAsync(found.Enqueue, CancellationToken.None);
+
+        for (int i = 0; i < 500 && found.IsEmpty; i++) await Task.Delay(10, TestContext.Current.CancellationToken);
+        Assert.Equal(Base2, Assert.Single(found).Id); // reported while Base1 is still waiting for its reply
+        Assert.False(read.IsCompleted);
+
+        _time.Advance(HidProtocolReader.DefaultReplyTimeout);
+        Assert.Equal(Base2, Assert.Single(await read.WaitAsync(TimeSpan.FromSeconds(5))).Id);
+    }
+
+    [Fact]
+    public async Task Silent_stations_wait_for_one_reply_timeout_together_not_one_each()
+    {
+        var first = _transport.Add(Base1, UsagePage, Usage);
+        var second = _transport.Add(Base2, UsagePage, Usage);
+        var read = Read(CreateReader());
+        for (int i = 0; i < 500 && (first.Requests.Count == 0 || second.Requests.Count == 0); i++)
+            await Task.Delay(10, TestContext.Current.CancellationToken); // both requests are out
+
+        _time.Advance(HidProtocolReader.DefaultReplyTimeout);
+        Assert.Empty(await read.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
     public async Task A_failing_station_does_not_stop_the_others()
     {
         Station(Base1, Status()).WriteFailure = new IOException("gone");

@@ -41,6 +41,8 @@
     <Compile Include="..\Providers\Bluetooth\BluetoothKindClassifier.cs" LinkBase="App\Providers" />
     <Compile Include="..\Providers\Logitech\LogitechBatteryDecoder.cs" LinkBase="App\Providers" />
     <Compile Include="..\Providers\Logitech\HidppNotification.cs" LinkBase="App\Providers" />
+    <Compile Include="..\Providers\Logitech\IHidppChannel.cs" LinkBase="App\Providers" />
+    <Compile Include="..\Providers\Logitech\HidppEndpointReader.cs" LinkBase="App\Providers" />
     <Compile Include="..\Providers\Logitech\LogitechDevices.cs" LinkBase="App\Providers" />
     <Compile Include="..\Providers\SteelSeries\SteelSeriesDevices.cs" LinkBase="App\Providers" />
     <Compile Include="..\Providers\SteelSeries\SteelSeriesNovaProProtocol.cs" LinkBase="App\Providers" />

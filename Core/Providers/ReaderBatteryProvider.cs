@@ -7,7 +7,9 @@ namespace Wireless_Battery_Monitor_Widget.Core.Providers;
 /// Turns an <see cref="IBatteryReader"/> into a provider. Reads right after start; after that a plain reader
 /// is polled every <see cref="DefaultInterval"/>, while an <see cref="IWatchingBatteryReader"/> is re-read
 /// (debounced) when it reports a change and only polled at its safety interval. One read or update runs
-/// at a time; a failing reader yields an unchanged device list instead of an exception.
+/// at a time; a failing reader yields an unchanged device list instead of an exception. A device the reader
+/// finds that is not shown yet is shown at once, before the rest of the read is done (devices already shown
+/// are updated, and devices gone are removed, when the read is complete).
 /// </summary>
 public sealed class ReaderBatteryProvider : IBatteryProvider
 {
@@ -20,6 +22,7 @@ public sealed class ReaderBatteryProvider : IBatteryProvider
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
     private readonly CancellationTokenSource _shutdown = new();
     private readonly Lock _debounceGate = new();
+    private readonly Lock _publishGate = new();
     private ITimer? _pollTimer;
     private ITimer? _debounceTimer;
     private IReadOnlyList<WirelessDevice> _devices = [];
@@ -69,7 +72,7 @@ public sealed class ReaderBatteryProvider : IBatteryProvider
         try
         {
             var started = Stopwatch.GetTimestamp();
-            var result = await _reader.ReadAllAsync(_shutdown.Token).ConfigureAwait(false);
+            var result = await _reader.ReadAllAsync(PublishFound, _shutdown.Token).ConfigureAwait(false);
             Debug.WriteLine($"{DateTime.Now:HH:mm:ss.fff} [{Info.Id}] read ({reason}): {result.Count} device(s) " +
                 $"in {Stopwatch.GetElapsedTime(started).TotalMilliseconds:0} ms");
             Publish(result);
@@ -136,12 +139,42 @@ public sealed class ReaderBatteryProvider : IBatteryProvider
         if (!found) ScheduleRefresh(TimeSpan.FromMilliseconds(300));
     }
 
-    /// <summary>Raises <see cref="DevicesChanged"/> only when something actually changed. Call under the lock.</summary>
+    /// <summary>Raises <see cref="DevicesChanged"/> only when something actually changed. Call under the refresh lock.</summary>
     private void Publish(IReadOnlyList<WirelessDevice> devices)
     {
-        if (devices.SequenceEqual(_devices)) return;
-        _devices = devices;
-        DevicesChanged?.Invoke(this, devices);
+        lock (_publishGate)
+        {
+            if (devices.SequenceEqual(_devices)) return;
+            _devices = devices;
+            DevicesChanged?.Invoke(this, devices);
+        }
+    }
+
+    /// <summary>
+    /// A device found while a read is still running: shown at once if it is new. A device that is already
+    /// shown waits for the complete result, and so does one with the name and kind of a shown device (most
+    /// likely the same device seen twice, e.g. through its receiver and its cable, which the complete result
+    /// sorts out). Called from the reader during a read, i.e. under the refresh lock, maybe from several threads.
+    /// </summary>
+    private void PublishFound(WirelessDevice device)
+    {
+        if (_shutdown.IsCancellationRequested) return;
+        try
+        {
+            lock (_publishGate)
+            {
+                if (_devices.Any(d => string.Equals(d.Id, device.Id, StringComparison.OrdinalIgnoreCase)
+                    || (d.Kind == device.Kind && string.Equals(d.Name, device.Name, StringComparison.OrdinalIgnoreCase))))
+                    return;
+                Debug.WriteLine($"{DateTime.Now:HH:mm:ss.fff} [{Info.Id}] found early: {device.Name}");
+                _devices = [.. _devices, device];
+                DevicesChanged?.Invoke(this, _devices);
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[{Info.Id}] Early publish failed: {ex}");
+        }
     }
 
     public void Dispose()

@@ -75,12 +75,23 @@ internal static class BatteryQueryTest
         }
     }
 
-    /// <summary>Passes everything to the real transport and writes down what goes out and comes back, per path.</summary>
+    /// <summary>
+    /// Passes everything to the real transport and writes down what goes out and comes back, per path. The
+    /// reader finds and opens collections in parallel, hence the locks.
+    /// </summary>
     private sealed class RecordingTransport(IHidTransport inner) : IHidTransport
     {
-        private readonly Dictionary<string, (ushort, ushort)> _collections = new(StringComparer.OrdinalIgnoreCase);
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (ushort, ushort)> _collections = new(StringComparer.OrdinalIgnoreCase);
+        private readonly List<(string Path, DeviceLog Log)> _logs = [];
 
-        public List<(string Path, DeviceLog Log)> Logs { get; } = [];
+        /// <summary>Sorted by path: a stable order, unlike the order in which the parallel reads opened them.</summary>
+        public List<(string Path, DeviceLog Log)> Logs
+        {
+            get
+            {
+                lock (_logs) return [.. _logs.OrderBy(l => l.Path, StringComparer.OrdinalIgnoreCase)];
+            }
+        }
 
         public async Task<IReadOnlyList<string>> FindAsync(HidDeviceFilter filter)
         {
@@ -92,7 +103,7 @@ internal static class BatteryQueryTest
         public IHidConnection? TryOpen(string path, HidOpenMode mode = HidOpenMode.ReadWrite)
         {
             var log = new DeviceLog(_collections.GetValueOrDefault(path));
-            Logs.Add((path, log));
+            lock (_logs) _logs.Add((path, log));
             var connection = inner.TryOpen(path, mode);
             log.Opened = connection is not null;
             return connection is null ? null : new RecordingConnection(connection, log);

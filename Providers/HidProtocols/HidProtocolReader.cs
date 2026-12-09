@@ -56,23 +56,40 @@ internal partial class HidProtocolReader : IWatchingBatteryReader
     /// <summary>Last reading per path, for protocols that <see cref="IHidBatteryProtocol.KeepLastWhenSilent"/>.</summary>
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, WirelessDevice> _lastDevices = new(StringComparer.OrdinalIgnoreCase);
 
-    public async Task<IReadOnlyList<WirelessDevice>> ReadAllAsync(CancellationToken token)
+    public Task<IReadOnlyList<WirelessDevice>> ReadAllAsync(CancellationToken token) => ReadAllAsync(_ => { }, token);
+
+    /// <summary>
+    /// Finds the collections of every table group at once and then reads all present devices at once (each
+    /// collection is its own handle), so one device that is slow to answer or never does (up to the reply
+    /// timeout) doesn't hold back the others. <paramref name="found"/> gets each device as soon as it is read.
+    /// </summary>
+    public async Task<IReadOnlyList<WirelessDevice>> ReadAllAsync(Action<WirelessDevice> found, CancellationToken token)
     {
-        var result = new List<WirelessDevice>();
+        var groups = await Task.WhenAll(_collections.Select(async c =>
+            (c.Devices, Paths: await _transport.FindAsync(c.Filter).ConfigureAwait(false)))).ConfigureAwait(false);
         var present = new List<(string Path, DeviceDescriptor Device)>();
-        foreach (var (filter, devices) in _collections)
-        {
-            foreach (string path in await _transport.FindAsync(filter).ConfigureAwait(false))
-            {
-                if (Describe(devices, path) is not { } device) continue;
-                present.Add((path, device));
-                if (await ReadOneAsync(path, device, token).ConfigureAwait(false) is { } read) result.Add(read);
-            }
-        }
+        foreach (var (devices, paths) in groups)
+            foreach (string path in paths)
+                if (Describe(devices, path) is { } device) present.Add((path, device));
+
+        var reads = await Task.WhenAll(present.Select(p => ReadAndReportAsync(p.Path, p.Device, found, token)))
+            .ConfigureAwait(false);
+        var result = reads.OfType<WirelessDevice>().ToList();
+
         foreach (string gone in _lastDevices.Keys.Where(k => !present.Any(p => string.Equals(p.Path, k, StringComparison.OrdinalIgnoreCase))).ToList())
             _lastDevices.TryRemove(gone, out _);
         SyncListeners(present);
         return WithoutReceiverTwins(result);
+    }
+
+    private async Task<WirelessDevice?> ReadAndReportAsync(string path, DeviceDescriptor device,
+        Action<WirelessDevice> found, CancellationToken token)
+    {
+        // Runs synchronously only up to the first wait for the device (feature calls run on the pool), so
+        // the reads of all devices are under way at once.
+        var read = await ReadOneAsync(path, device, token).ConfigureAwait(false);
+        if (read is not null) found(read);
+        return read;
     }
 
     /// <summary>
