@@ -46,6 +46,7 @@
 | **HyperX** | Status query on the receiver | Cloud II Wireless, Cloud Alpha 2 Wireless ¹ |
 | **Corsair** | Status query on the receiver; Bragi property query on the Slipstream receiver or the cable | Void / Void Pro / Void Elite / HS70 Wireless ¹; Dark Core RGB SE / Pro SE, Ironclaw RGB Wireless (SE), Harpoon RGB Wireless, M65 RGB Ultra Wireless, M75 Wireless, K70 PRO MINI Wireless ⁴ |
 | **Razer** | Feature report query on the HyperSpeed dongle or the cable | Wireless mice: DeathAdder V2 / V3 / V4 Pro, Viper Ultimate / V2 Pro / V3 Pro / V3 HyperSpeed, Basilisk Ultimate / V3 Pro / V3 X / X HyperSpeed, Naga Pro / V2 Pro, Cobra Pro / HyperSpeed, Pro Click (V2), Orochi V2 and more ² |
+| **Sony** | Vendor HCI query on the INZONE receiver | INZONE H5, INZONE H9 II ¹ |
 
 ¹ Protocols as documented by [HeadsetControl](https://github.com/Sapd/HeadsetControl); not yet confirmed with this app. If yours works (or doesn't), please say so in a [device request](../../issues/new?template=device-request.yml).
 
@@ -141,7 +142,7 @@ You can also [open a device request](../../issues/new?template=device-request.ym
 
 ## 🙏 Credits
 
-- [HeadsetControl](https://github.com/Sapd/HeadsetControl) (GPL-3.0) for documenting the headset protocols of SteelSeries, HyperX, Corsair and Logitech; product ids, reply layouts and voltage curves are taken from it
+- [HeadsetControl](https://github.com/Sapd/HeadsetControl) (GPL-3.0) for documenting the headset protocols of SteelSeries, HyperX, Corsair, Logitech and Sony; product ids, reply layouts and voltage curves are taken from it
 - [razer-battery-report](https://github.com/xzeldon/razer-battery-report) (MIT) and [openrazer](https://github.com/openrazer/openrazer) for documenting the Razer report layout; the Razer model list is taken from razer-battery-report
 - [ckb-next](https://github.com/ckb-next/ckb-next) and [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) for documenting Corsair's Bragi protocol and its product ids
 - [Linux-Arctis-Manager](https://github.com/elegos/Linux-Arctis-Manager) for documenting the SteelSeries base station protocol

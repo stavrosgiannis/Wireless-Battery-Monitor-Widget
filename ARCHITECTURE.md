@@ -34,6 +34,7 @@ Providers/                       one self-contained folder per source
   HyperX/, Corsair/              device table, protocols, reader (same pattern); Corsair holds the Void headsets
                                  and the Bragi mice / keyboards (CorsairBragiProtocol: property queries, receiver
                                  child 1 named by the product id it reports)
+  Sony/                          SonyDevices + SonyInzoneProtocol (vendor HCI over HID, fixed transaction id), reader
   Razer/                         RazerDevices (model list: transaction id, reply delay, charging query) +
                                  RazerProtocol (90-byte feature reports on the mouse collection), reader
   Logitech/ (headsets)           LogitechHeadsetDevices + LogitechHeadsetProtocol (HID++ at a fixed feature index,

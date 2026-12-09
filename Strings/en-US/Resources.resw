@@ -336,6 +336,12 @@
   <data name="Catalog_razer_Detail" xml:space="preserve">
     <value>Wireless mice (DeathAdder, Viper, Basilisk, Naga, Cobra, Pro Click, …) through the HyperSpeed dongle or on the cable, mostly with charging state. Basilisk V4 Pro, Viper V4 Pro, keyboards and headsets come later.</value>
   </data>
+  <data name="Catalog_sony_Title" xml:space="preserve">
+    <value>Sony – supported (not confirmed yet)</value>
+  </data>
+  <data name="Catalog_sony_Detail" xml:space="preserve">
+    <value>INZONE H5 and INZONE H9 II via the USB receiver, with charging state. Other Sony headphones over Bluetooth (see there).</value>
+  </data>
   <data name="Catalog_bluetooth_Title" xml:space="preserve">
     <value>Bluetooth – usually supported</value>
   </data>

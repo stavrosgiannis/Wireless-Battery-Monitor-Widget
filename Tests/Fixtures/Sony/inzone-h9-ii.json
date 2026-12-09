@@ -1,0 +1,29 @@
+{
+  "model": "Sony INZONE H9 II",
+  "vendorId": "054C",
+  "productId": "0FA8",
+  "usagePage": "FF04",
+  "usage": "0001",
+  "reportLength": 64,
+  "source": "Built from the event layout in HeadsetControl (sony_inzone_protocol.hpp: parseEvent, getSonyBattery); not a capture yet",
+  "cases": [
+    {
+      "name": "on, 80 percent, not charging",
+      "request": "020C0100FC0896C34104010200A1",
+      "reply": "020E04FF0A0096C314041002000050D3",
+      "percent": 80,
+      "charging": false
+    },
+    {
+      "name": "charging, 35 percent",
+      "reply": "020E04FF0A0096C314041002000123A7",
+      "percent": 35,
+      "charging": true
+    },
+    {
+      "name": "headset off",
+      "reply": "020E04FF0A0096C3140410020000FF82",
+      "offline": true
+    }
+  ]
+}

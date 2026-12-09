@@ -31,6 +31,7 @@ public class DeviceTableTests
         ["logitech-headset-g633"] = ["11FF080A"],     // HID++ battery voltage, getBatteryInfo
         ["logitech-headset-gpro"] = ["11FF060D"],
         ["logitech-headset-g533"] = ["11FF0701"],
+        ["sony-inzone"] = ["020C0100FC0896C341040102" + "00A1"], // HeadsetControl getSonyBattery: GET BATTERY_INFO, transaction 2
         // openrazer / razer-battery-report: 07 80 get battery, 07 84 get charging status, per transaction id.
         ["razer"] = [.. new byte[] { 0x1F, 0x3F, 0x9F, 0xFF }.SelectMany(tid => new[] { RazerQuery(tid, 0x80), RazerQuery(tid, 0x84) })],
     };
