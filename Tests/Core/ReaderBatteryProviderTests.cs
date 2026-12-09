@@ -231,4 +231,57 @@ public class ReaderBatteryProviderTests
         await provider.RefreshNowAsync(); // after dispose: nothing happens
         Assert.Equal(1, reader.Reads);
     }
+
+    [Fact]
+    public async Task A_device_found_during_a_read_is_shown_before_the_read_is_done()
+    {
+        var gate = new SemaphoreSlim(0);
+        var reader = new FakeReader { FoundEarly = [Device("fast")], Result = [Device("fast"), Device("slow")], Gate = gate };
+        var published = new List<IReadOnlyList<WirelessDevice>>();
+        var provider = new ReaderBatteryProvider(reader, null, _time);
+        provider.DevicesChanged += (_, devices) => published.Add(devices);
+        provider.Start();
+        _time.Advance(TimeSpan.Zero);
+
+        Assert.Equal("fast", Assert.Single(provider.Devices).Id); // the slow one still reads
+        gate.Release();
+        await WaitUntilAsync(() => provider.Devices.Count == 2);
+        Assert.Equal(["fast"], published[0].Select(d => d.Id));
+        Assert.Equal(["fast", "slow"], published[^1].Select(d => d.Id));
+        provider.Dispose();
+    }
+
+    [Fact]
+    public async Task A_device_already_shown_is_only_updated_by_the_complete_read()
+    {
+        var gate = new SemaphoreSlim(0);
+        var reader = new FakeReader { Result = [Device("1", 50)] };
+        using var provider = Start(reader);
+        reader.Gate = gate;
+        reader.FoundEarly = [Device("1", 40), Device("2", 60, name: "1")]; // same id; same name and kind
+        reader.Result = [Device("1", 40)];
+        var refresh = provider.RefreshNowAsync();
+
+        Assert.Equal(50, Assert.Single(provider.Devices).Battery?.Percent);
+        gate.Release();
+        await refresh.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal(40, Assert.Single(provider.Devices).Battery?.Percent);
+    }
+
+    [Fact]
+    public async Task A_device_gone_is_removed_when_the_read_is_complete()
+    {
+        var reader = new FakeReader { Result = [Device("1"), Device("2")] };
+        using var provider = Start(reader);
+        reader.FoundEarly = [Device("3")];
+        reader.Result = [Device("3")];
+        await provider.RefreshNowAsync();
+        Assert.Equal("3", Assert.Single(provider.Devices).Id);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        for (int i = 0; i < 500 && !condition(); i++) await Task.Delay(10, TestContext.Current.CancellationToken);
+        Assert.True(condition());
+    }
 }

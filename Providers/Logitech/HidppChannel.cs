@@ -2,26 +2,17 @@
 
 namespace Wireless_Battery_Monitor_Widget.Providers.Logitech;
 
-/// <summary>Reply to a HID++ request: either the parameter bytes or an error code.</summary>
-internal readonly record struct HidppReply(bool IsError, byte ErrorCode, byte[] Parameters)
-{
-    public static HidppReply Ok(byte[] parameters) => new(false, 0, parameters);
-    public static HidppReply Fail(byte code) => new(true, code, []);
-}
-
 /// <summary>
 /// Request/response channel to a Logitech HID++ endpoint (a receiver or a directly connected device).
 /// Requests go out as long reports; answers come back as long reports, HID++ 1.0 errors as short reports
 /// on a separate collection, so both collections are read. Notifications that arrive in between are
 /// skipped here; <see cref="LogitechBatteryReader"/> receives them on its own handles.
 /// </summary>
-internal sealed class HidppChannel : IDisposable
+internal sealed class HidppChannel : IHidppChannel, IDisposable
 {
-    public const byte DirectDeviceIndex = 0xFF;
-
-    /// <summary>HID++ 1.0 register access (receivers): sub ids of the short request.</summary>
-    public const byte SetRegister = 0x80;
-    public const byte GetRegister = 0x81;
+    public const byte DirectDeviceIndex = Hidpp.DirectDeviceIndex;
+    public const byte SetRegister = Hidpp.SetRegister;
+    public const byte GetRegister = Hidpp.GetRegister;
 
     private const byte ShortReportId = 0x10;
     private const byte LongReportId = 0x11;

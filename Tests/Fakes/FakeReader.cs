@@ -21,6 +21,15 @@ internal class FakeReader : IBatteryReader
 
     public int MaxConcurrentReads;
 
+    /// <summary>Handed to the provider as found at the start of each read, before <see cref="Gate"/>.</summary>
+    public IReadOnlyList<WirelessDevice> FoundEarly { get; set; } = [];
+
+    public Task<IReadOnlyList<WirelessDevice>> ReadAllAsync(Action<WirelessDevice> found, CancellationToken token)
+    {
+        foreach (var device in FoundEarly) found(device);
+        return ReadAllAsync(token);
+    }
+
     public async Task<IReadOnlyList<WirelessDevice>> ReadAllAsync(CancellationToken token)
     {
         Interlocked.Increment(ref Reads);
