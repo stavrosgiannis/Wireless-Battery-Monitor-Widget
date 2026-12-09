@@ -157,8 +157,26 @@ jobs:
           PFX_BASE64: ${{ secrets.MSIX_CERT_PFX_BASE64 }}
           PFX_PASSWORD: ${{ secrets.MSIX_CERT_PASSWORD }}
         run: |
+          # Secrets pasted into GitHub often carry line breaks or a trailing newline.
+          $b64 = "$env:PFX_BASE64" -replace '\s', ''
+          $pw = "$env:PFX_PASSWORD".Trim()
+          if (-not $b64) { throw 'MSIX_CERT_PFX_BASE64 is empty (after removing whitespace).' }
+          if (-not $pw) { throw 'MSIX_CERT_PASSWORD is empty (after trimming whitespace).' }
+
+          try { $bytes = [Convert]::FromBase64String($b64) }
+          catch { throw "MSIX_CERT_PFX_BASE64 is not valid Base64 (length $($b64.Length)): $($_.Exception.Message)" }
+
           $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
-          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
+          [IO.File]::WriteAllBytes($pfx, $bytes)
+
+          try { $cert = [Security.Cryptography.X509Certificates.X509Certificate2]::new($pfx, $pw) }
+          catch { throw "PFX could not be opened: wrong MSIX_CERT_PASSWORD or damaged MSIX_CERT_PFX_BASE64 ($($_.Exception.Message))" }
+          Write-Host "Signing certificate: Subject=$($cert.Subject) Thumbprint=$($cert.Thumbprint) NotAfter=$($cert.NotAfter.ToString('u'))"
+
+          $publisher = ([xml](Get-Content Package.appxmanifest -Raw)).Package.Identity.Publisher
+          if ($cert.Subject -ne $publisher) {
+            throw "Certificate subject '$($cert.Subject)' does not match Publisher '$publisher' in Package.appxmanifest."
+          }
 
           $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe' |
             Sort-Object FullName -Descending | Select-Object -First 1
@@ -166,14 +184,13 @@ jobs:
 
           $msix = Get-ChildItem "$env:RUNNER_TEMP\msix" -Recurse -Filter *.msix | Select-Object -First 1
           if (-not $msix) { throw 'No .msix was built' }
-          & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:PFX_PASSWORD $msix.FullName
+          & $signtool.FullName sign /fd SHA256 /f $pfx /p $pw $msix.FullName
           if ($LASTEXITCODE -ne 0) { throw "signtool failed ($LASTEXITCODE)" }
 
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item $msix.FullName "dist/WirelessBatteryMonitor-$env:VERSION-win-${{ matrix.arch }}.msix"
 
           # The public part only, for "Vertrauenswürdige Personen" on the user's PC.
-          $cert = [Security.Cryptography.X509Certificates.X509Certificate2]::new($pfx, $env:PFX_PASSWORD)
           [IO.File]::WriteAllBytes('dist/WirelessBatteryMonitor.cer', $cert.Export('Cert'))
           Get-ChildItem dist | Format-Table Name, Length
 
