@@ -4,9 +4,36 @@ Wireless Battery Monitor
 Shows the battery level of wireless mice and headsets (Bluetooth, Logitech LIGHTSPEED,
 SteelSeries) as a small widget on the Windows 11 taskbar.
 
+ENGLISH
+-------
+Requirements: Windows 11, x64 or ARM64.
+
+Portable (ZIP), nothing to install:
+  1. Extract the ZIP to a permanent folder, e.g. %LOCALAPPDATA%\Programs\WirelessBatteryMonitor
+     (do not leave it in the Downloads folder if you use "Start with Windows").
+  2. Start "Wireless Battery Monitor Widget.exe". If Windows SmartScreen says
+     "Windows protected your PC": "More info" → "Run anyway".
+  3. The widget appears on the taskbar, its icon in the notification area. A click opens the window.
+  Settings: %LOCALAPPDATA%\WirelessBatteryMonitor\settings.json
+  "Start with Windows": entry under HKCU\Software\Microsoft\Windows\CurrentVersion\Run
+  To remove: turn off "Start with Windows", quit the app, delete the folder and
+  %LOCALAPPDATA%\WirelessBatteryMonitor.
+  After moving the folder, start the app once from the new place (the autostart entry follows).
+
+MSIX (installed, with a Start menu entry):
+  The package is signed with its own (self-signed) certificate. Once:
+  1. Double-click WirelessBatteryMonitor.cer → "Install Certificate" → "Local Machine"
+     → "Place all certificates in the following store" → "Trusted People".
+     Or in an administrator PowerShell:
+       Import-Certificate -FilePath .\WirelessBatteryMonitor.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+  2. Double-click the .msix for your architecture (x64 or arm64) → "Install".
+  Updates: install the new .msix the same way, your settings are kept.
+
 DEUTSCH
 -------
-Portable (ZIP) – keine Installation nötig:
+Voraussetzungen: Windows 11, x64 oder ARM64.
+
+Portable (ZIP), keine Installation nötig:
   1. ZIP in einen dauerhaften Ordner entpacken, z. B. %LOCALAPPDATA%\Programs\WirelessBatteryMonitor
      (nicht im Download-Ordner lassen, wenn "Mit Windows starten" genutzt wird).
   2. "Wireless Battery Monitor Widget.exe" starten. Meldet Windows SmartScreen
@@ -27,20 +54,5 @@ MSIX (Installation mit Startmenü-Eintrag):
   2. Die .msix für die eigene Architektur (x64 oder arm64) doppelklicken → "Installieren".
   Updates: neue .msix einfach erneut installieren, die Einstellungen bleiben.
 
-ENGLISH
--------
-Portable (ZIP), nothing to install:
-  1. Extract the ZIP to a permanent folder, e.g. %LOCALAPPDATA%\Programs\WirelessBatteryMonitor.
-  2. Start "Wireless Battery Monitor Widget.exe". If SmartScreen says "Windows protected your PC":
-     "More info" → "Run anyway".
-  Settings: %LOCALAPPDATA%\WirelessBatteryMonitor\settings.json. To remove: turn off
-  "Start with Windows", quit the app, delete the folder and %LOCALAPPDATA%\WirelessBatteryMonitor.
-
-MSIX (installed, with a Start menu entry):
-  Signed with a self-signed certificate. Once: install WirelessBatteryMonitor.cer into
-  "Local Machine" → "Trusted People" (admin), e.g.
-    Import-Certificate -FilePath .\WirelessBatteryMonitor.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
-  Then double-click the .msix for your architecture (x64 or arm64).
-
-License: GPL-3.0 (see LICENSE). Source and issues:
+License / Lizenz: GPL-3.0 (see LICENSE). Source and issues / Quellcode und Fehlermeldungen:
 https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget

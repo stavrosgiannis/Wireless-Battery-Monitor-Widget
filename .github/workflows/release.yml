@@ -196,7 +196,7 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item $msix.FullName "dist/WirelessBatteryMonitor-$env:VERSION-win-${{ matrix.arch }}.msix"
 
-          # The public part only, for "Vertrauenswürdige Personen" on the user's PC.
+          # The public part only, for "Trusted People" on the user's PC.
           [IO.File]::WriteAllBytes('dist/WirelessBatteryMonitor.cer', $cert.Export('Cert'))
           Get-ChildItem dist | Format-Table Name, Length
 
