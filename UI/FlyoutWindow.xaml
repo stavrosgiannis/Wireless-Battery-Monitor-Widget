@@ -40,16 +40,11 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Border
+            <!-- The app logo (Assets/Source/logo-small.svg), the same tile as the tray and taskbar icons. -->
+            <Image
                 Width="36"
                 Height="36"
-                Background="{ThemeResource AccentFillColorDefaultBrush}"
-                CornerRadius="{StaticResource OverlayCornerRadius}">
-                <FontIcon
-                    FontSize="18"
-                    Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
-                    Glyph="&#xE83F;" />
-            </Border>
+                Source="ms-appx:///Assets/AppLogo.png" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <TextBlock
                     x:Name="AppNameText"
