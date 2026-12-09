@@ -1,4 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
 <rect x="4" y="4" width="248" height="248" rx="56" fill="#86C4EC"/>
-<g transform="translate(128 128) scale(1.15) translate(-129 -128)"><rect x="77" y="100" width="94" height="56" rx="11" fill="#253742"/><rect x="90" y="113" width="68" height="30" rx="4" fill="#000000"/><rect x="171" y="115" width="10" height="26" rx="4" fill="#253742"/></g>
+<g transform="translate(128 128) scale(1.15) translate(-125 -128)"><rect x="77" y="100" width="94" height="56" rx="11" fill="#253742"/><rect x="90" y="113" width="68" height="30" rx="4" fill="#000000"/><rect x="171" y="115" width="10" height="26" rx="4" fill="#253742"/></g>
 </svg>
