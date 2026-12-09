@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/images/logo.png" alt="Logo" width="128" />
+
 <img src="docs/images/pill.png" alt="Battery pill on the Windows 11 taskbar" width="420" />
 
 # Wireless Battery Monitor Widget
