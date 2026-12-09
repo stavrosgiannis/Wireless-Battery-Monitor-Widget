@@ -2,8 +2,6 @@
 
 <img src="docs/images/logo.png" alt="Logo" width="128" />
 
-<img src="docs/images/pill.png" alt="Battery pill on the Windows 11 taskbar" width="420" />
-
 # Wireless Battery Monitor Widget
 
 **The battery level of your wireless mouse, headset and keyboard, right on the Windows 11 taskbar.**
@@ -53,6 +51,10 @@ New vendors are added as self-contained providers, see [How to add a provider](A
 ## 📸 Screenshots
 
 <div align="center">
+
+**Taskbar pill**
+
+<img src="docs/images/pill.png" alt="Battery pill on the Windows 11 taskbar" width="420" />
 
 | Devices | General | Appearance |
 |:---:|:---:|:---:|
