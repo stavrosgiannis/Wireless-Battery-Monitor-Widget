@@ -1,0 +1,22 @@
+{
+  "model": "Razer Basilisk X HyperSpeed",
+  "vendorId": "1532",
+  "productId": "0083",
+  "usagePage": "0001",
+  "usage": "0002",
+  "reportLength": 90,
+  "source": "Built from the report layout of razer-battery-report (no charging query for this model); not a capture yet",
+  "cases": [
+    {
+      "name": "battery only, raw 128",
+      "requests": [
+        "0000FF00000002078000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008500"
+      ],
+      "replies": [
+        "02FF000000020780008000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005"
+      ],
+      "percent": 50,
+      "charging": null
+    }
+  ]
+}

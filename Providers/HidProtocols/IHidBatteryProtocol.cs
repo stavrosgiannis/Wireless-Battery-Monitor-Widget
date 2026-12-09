@@ -31,12 +31,40 @@ internal interface IHidBatteryProtocol
 
     /// <summary>True for a report that carries no news (an answer to another program's other query, a keep-alive).</summary>
     bool IsOtherReply(DeviceDescriptor device, byte[] report);
+
+    /// <summary>
+    /// True when a device that stops answering is still there, only asleep (a mouse after a few idle minutes):
+    /// the reader then keeps showing the last reading as long as the collection is present.
+    /// </summary>
+    bool KeepLastWhenSilent => false;
 }
 
 /// <summary>One query: the output report to send and how to recognize its reply among other input reports.</summary>
 /// <param name="StopIf">True for a reply after which the remaining queries are pointless (e.g. "headset offline");
 /// <see cref="IHidBatteryProtocol.ToDevice"/> then gets only the replies so far.</param>
-internal sealed record HidQuery(byte[] Request, Func<byte[], bool> IsReply, Func<byte[], bool>? StopIf = null);
+internal sealed record HidQuery(byte[] Request, Func<byte[], bool> IsReply, Func<byte[], bool>? StopIf = null)
+{
+    /// <summary>Output / input reports (default) or a feature report exchange.</summary>
+    public HidQueryKind Kind { get; init; } = HidQueryKind.Output;
+
+    /// <summary>Feature queries: how long the device needs between the set and the get.</summary>
+    public TimeSpan ReplyDelay { get; init; }
+
+    /// <summary>Feature queries: how often to ask while the device answers "busy" (a reply <see cref="IsReply"/> rejects).</summary>
+    public int Tries { get; init; } = 1;
+}
+
+/// <summary>How a query reaches the device.</summary>
+internal enum HidQueryKind
+{
+    /// <summary>The request is written as an output report; the reply is read from the input reports.</summary>
+    Output,
+    /// <summary>
+    /// The request is sent as a feature report, then the reply is fetched as a feature report with the same
+    /// report id. Needs no read access, so it also works on the mouse / keyboard collections Windows keeps for itself.
+    /// </summary>
+    Feature,
+}
 
 internal static class HidReport
 {

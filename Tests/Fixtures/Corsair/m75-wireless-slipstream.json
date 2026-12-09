@@ -1,0 +1,60 @@
+{
+  "model": "Corsair M75 Wireless (Slipstream receiver)",
+  "vendorId": "1B1C",
+  "productId": "1BDC",
+  "usagePage": "FF42",
+  "usage": "0001",
+  "reportLength": 64,
+  "source": "Built from the reply layout in ckb-next (bragi_common.c: error at byte 2, value at 3..5) and OpenRGB; not a capture yet",
+  "cases": [
+    {
+      "name": "M75 behind the receiver, 815 per mille, discharging",
+      "requests": [
+        "00090212",
+        "0009020F",
+        "00090210"
+      ],
+      "replies": [
+        "090200F11B",
+        "0902002F03",
+        "0902000200"
+      ],
+      "percent": 81,
+      "charging": false
+    },
+    {
+      "name": "charging",
+      "replies": [
+        "090200F11B",
+        "090200A401",
+        "0902000100"
+      ],
+      "percent": 42,
+      "charging": true
+    },
+    {
+      "name": "full",
+      "replies": [
+        "090200F11B",
+        "090200E803",
+        "0902000300"
+      ],
+      "percent": 100,
+      "charging": false
+    },
+    {
+      "name": "no device behind the receiver",
+      "replies": [
+        "0902000000"
+      ],
+      "offline": true
+    },
+    {
+      "name": "receiver answers an error",
+      "replies": [
+        "0902030000"
+      ],
+      "offline": true
+    }
+  ]
+}

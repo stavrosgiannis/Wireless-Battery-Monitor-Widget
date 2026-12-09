@@ -1,4 +1,6 @@
 using Wireless_Battery_Monitor_Widget.Providers.Corsair;
+using Wireless_Battery_Monitor_Widget.Providers.Razer;
+using Wireless_Battery_Monitor_Widget.Providers.Sony;
 using Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 using Wireless_Battery_Monitor_Widget.Providers.HyperX;
 using Wireless_Battery_Monitor_Widget.Providers.Logitech;
@@ -43,6 +45,8 @@ public static class DeviceCatalog
         ("hyperx", HyperXDevices.Table, HyperXDevices.Protocols),
         ("corsair", CorsairDevices.Table, CorsairDevices.Protocols),
         ("logitech", LogitechHeadsetDevices.Table, LogitechHeadsetDevices.Protocols),
+        ("razer", RazerDevices.Table, RazerDevices.Protocols),
+        ("sony", SonyDevices.Table, SonyDevices.Protocols),
     ];
 
     public static SupportedFamily[] Families { get; } =
@@ -61,7 +65,13 @@ public static class DeviceCatalog
             ["hyperx", "cloud"]),
         new("corsair",
             [.. ModelsOf("corsair")],
-            ["corsair", "void", "hs70"]),
+            ["corsair", "void", "hs70", "slipstream", "bragi", "ironclaw", "dark core", "harpoon", "m65", "m75", "k70"]),
+        new("razer",
+            [.. ModelsOf("razer")],
+            ["razer", "deathadder", "viper", "basilisk", "naga", "cobra", "hyperspeed", "pro click"]),
+        new("sony",
+            [.. ModelsOf("sony")],
+            ["sony", "inzone"]),
         new("bluetooth",
             [],
             ["bluetooth", "airpods", "buds", "jabra", "sony", "bose", "sennheiser", "xbox", "dualsense", "dualshock", "controller",

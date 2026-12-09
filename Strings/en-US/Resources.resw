@@ -310,7 +310,7 @@
     <value>Logitech – supported</value>
   </data>
   <data name="Catalog_logitech_Detail" xml:space="preserve">
-    <value>Mice and keyboards with HID++ 2.0 via LIGHTSPEED, Unifying or Bolt receivers and USB cable; plus G headsets (G533, G633, G733, G933, G935, PRO X).</value>
+    <value>Mice and keyboards with HID++ 2.0 via LIGHTSPEED, Unifying or Bolt receivers, USB cable or Bluetooth; plus G headsets (G533, G633, G733, G933, G935, PRO X).</value>
   </data>
   <data name="Catalog_steelseries_Title" xml:space="preserve">
     <value>SteelSeries – supported</value>
@@ -328,7 +328,19 @@
     <value>Corsair – supported (not confirmed yet)</value>
   </data>
   <data name="Catalog_corsair_Detail" xml:space="preserve">
-    <value>Void, Void Pro and HS70 headsets via the USB receiver, with charging state.</value>
+    <value>Void, Void Pro and HS70 headsets via the USB receiver; Bragi mice and keyboards (Dark Core RGB SE / Pro SE, Ironclaw RGB Wireless, Harpoon RGB Wireless, M65 RGB Ultra Wireless, M75 Wireless, K70 PRO MINI Wireless) via Slipstream or cable; all with charging state.</value>
+  </data>
+  <data name="Catalog_razer_Title" xml:space="preserve">
+    <value>Razer – supported (not confirmed yet)</value>
+  </data>
+  <data name="Catalog_razer_Detail" xml:space="preserve">
+    <value>Wireless mice (DeathAdder, Viper, Basilisk, Naga, Cobra, Pro Click, …) through the HyperSpeed dongle or on the cable, mostly with charging state. Basilisk V4 Pro, Viper V4 Pro, keyboards and headsets come later.</value>
+  </data>
+  <data name="Catalog_sony_Title" xml:space="preserve">
+    <value>Sony – supported (not confirmed yet)</value>
+  </data>
+  <data name="Catalog_sony_Detail" xml:space="preserve">
+    <value>INZONE H5 and INZONE H9 II via the USB receiver, with charging state. Other Sony headphones over Bluetooth (see there).</value>
   </data>
   <data name="Catalog_bluetooth_Title" xml:space="preserve">
     <value>Bluetooth – usually supported</value>

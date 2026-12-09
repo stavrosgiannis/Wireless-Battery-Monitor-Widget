@@ -44,9 +44,10 @@ internal sealed class FakeHidTransport : IHidTransport
             .Where(c => c.UsagePage == filter.UsagePage && c.Usage == filter.Usage && filter.Matches(c.Path))
             .Select(c => c.Path)]);
 
-    public IHidConnection? TryOpen(string path)
+    public IHidConnection? TryOpen(string path, HidOpenMode mode = HidOpenMode.ReadWrite)
     {
         if (!_collections.TryGetValue(path, out var c) || !c.CanOpen) return null;
+        c.OpenModes.Add(mode);
         c.OpenConnections++;
         return new FakeConnection(c);
     }
@@ -94,6 +95,20 @@ internal sealed class FakeHidTransport : IHidTransport
 
         public async Task<byte[]> ReadAsync(CancellationToken token) => await _input.Reader.ReadAsync(token);
 
+        private byte[]? _feature;
+
+        public Task SetFeatureAsync(ReadOnlyMemory<byte> report, CancellationToken token)
+        {
+            if (collection.WriteFailure is { } failure) throw failure;
+            var request = report.ToArray();
+            collection.Requests.Add(request);
+            _feature = collection.FeatureAnswer(request);
+            return Task.CompletedTask;
+        }
+
+        public Task<byte[]> GetFeatureAsync(byte reportId, CancellationToken token) =>
+            Task.FromResult(_feature ?? [reportId, .. new byte[collection.FeatureReportLength - 1]]);
+
         public void Dispose() => collection.OpenConnections--;
     }
 }
@@ -115,7 +130,14 @@ internal sealed class FakeHidCollection(string path, ushort usagePage, ushort us
     /// <summary>Input reports sent back for a request; none: the device never answers.</summary>
     public Func<byte[], IEnumerable<byte[]>> Answer { get; set; } = _ => [];
 
+    /// <summary>Feature report fetched after a set feature request (report id first); null: an all-zero report.</summary>
+    public Func<byte[], byte[]?> FeatureAnswer { get; set; } = _ => null;
+
+    public int FeatureReportLength { get; set; } = 91;
+
     public List<byte[]> Requests { get; } = [];
+
+    public List<HidOpenMode> OpenModes { get; } = [];
 
     public int OpenConnections;
 }

@@ -27,15 +27,22 @@ Providers/                       one self-contained folder per source
                                  HidProtocolReader (find, query, timeout; .Events.cs: arrivals + listeners)
   Bluetooth/                     endpoint watcher, PnP battery property watch / GATT notifications
   Logitech/                      HID++ 2.0 channel, notification parser + listeners, battery reader
-                                 (.Events.cs: watchers), decoder, receiver table
+                                 (.Events.cs: watchers), decoder, receiver table; Bluetooth LE devices through
+                                 their HID++ collection FF43 / 0202 (LogitechDevices.BleReports, Bluetooth paths only)
   SteelSeries/                   device table + protocols (SteelSeriesDevices: Arctis / Nova layouts), Nova Pro
                                  protocol and its reply decoder (SteelSeriesStatus), GameBuds protocol, reader
-  HyperX/, Corsair/              device table, protocols, reader (same pattern)
+  HyperX/, Corsair/              device table, protocols, reader (same pattern); Corsair holds the Void headsets
+                                 and the Bragi mice / keyboards (CorsairBragiProtocol: property queries, receiver
+                                 child 1 named by the product id it reports)
+  Sony/                          SonyDevices + SonyInzoneProtocol (vendor HCI over HID, fixed transaction id), reader
+  Razer/                         RazerDevices (model list: transaction id, reply delay, charging query) +
+                                 RazerProtocol (90-byte feature reports on the mouse collection), reader
   Logitech/ (headsets)           LogitechHeadsetDevices + LogitechHeadsetProtocol (HID++ at a fixed feature index,
                                  voltage curve per model), LogitechHeadsetReader
 Infrastructure/Hid/              shared HID transport: IHidTransport / IHidConnection (the seam tests fake),
-                                 WindowsHidTransport (the real one), HidDevice (overlapped I/O), HidDeviceFilter
-                                 (VID / usage / PIDs), HidPath (id parsing), HidDeviceWatcher (arrival /
+                                 WindowsHidTransport (the real one), HidDevice (overlapped I/O; features-only handles
+                                 for mouse / keyboard collections), HidDeviceFilter
+                                 (VID / usage / PIDs), HidPath (id parsing, USB and Bluetooth paths), HidDeviceWatcher (arrival /
                                  removal), HidInputListener (own handle, pushes input reports)
 UI/                              TaskbarWindow (.Placement.cs: which taskbar and where, .Drag.cs: click
                                  vs. drag across taskbars), TaskbarPillPosition (+ Settings: monitor id,
@@ -360,7 +367,12 @@ events.
    `WirelessDevice` (null when the device is off), the bytes of a reply that matter (fingerprint) and which other
    reports to ignore. Pure functions, no I/O: only queries, never a command that changes a device setting.
    Replies arrive as hidapi gives them (`HidReport.Normalize`: no leading zero report id), so offsets from
-   hidapi-based projects such as HeadsetControl can be used as they are.
+   hidapi-based projects such as HeadsetControl can be used as they are. A device that answers through
+   feature reports (Razer) uses `Kind = HidQueryKind.Feature` with a `ReplyDelay` and `Tries`: the reader then
+   opens the collection without read / write access (so a mouse or keyboard collection works), sets and gets
+   the feature report, asks again while the reply is not final, and opens no listener. `KeepLastWhenSilent`
+   keeps a sleeping device's last reading while its collection is present; a `UsbCable` reading hides the
+   reading of the same device behind its receiver.
 3. Add the device table (`<Vendor>Devices.cs`): `Table` (one `DeviceDescriptor` per product id and
    collection: name, kind, protocol id, usage page / usage, `SupportLevel`) and `Protocols`.
 4. Add the reader: `internal sealed class <Vendor>BatteryReader() : HidProtocolReader(info, Table, Protocols,

@@ -10,14 +10,17 @@ namespace Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
 /// </summary>
 internal sealed class HidDevice : IHidConnection
 {
-    private readonly FileStream _stream;
+    private readonly SafeFileHandle _handle;
+    private readonly FileStream? _stream; // null for a features-only handle
 
-    private HidDevice(string path, FileStream stream, int inputLength, int outputLength)
+    private HidDevice(string path, SafeFileHandle handle, FileStream? stream, int inputLength, int outputLength, int featureLength)
     {
         Path = path;
+        _handle = handle;
         _stream = stream;
         InputReportLength = inputLength;
         OutputReportLength = outputLength;
+        FeatureReportLength = featureLength;
     }
 
     public string Path { get; }
@@ -28,6 +31,9 @@ internal sealed class HidDevice : IHidConnection
     /// <summary>Output report size including the report id byte.</summary>
     public int OutputReportLength { get; }
 
+    /// <summary>Feature report size including the report id byte (0: the collection has none).</summary>
+    public int FeatureReportLength { get; }
+
     /// <summary>Returns the interface paths of all present HID collections that match <paramref name="filter"/>.</summary>
     public static async Task<IReadOnlyList<string>> FindAsync(HidDeviceFilter filter)
     {
@@ -37,27 +43,36 @@ internal sealed class HidDevice : IHidConnection
     }
 
     /// <summary>Opens the collection for shared read/write access. Returns null if that is not possible.</summary>
-    public static HidDevice? TryOpen(string path)
+    public static HidDevice? TryOpen(string path) => TryOpen(path, HidOpenMode.ReadWrite);
+
+    /// <summary>
+    /// Opens the collection. <see cref="HidOpenMode.FeaturesOnly"/> opens it without read / write access, which
+    /// Windows also allows for mice and keyboards: only feature reports can be exchanged then.
+    /// </summary>
+    public static HidDevice? TryOpen(string path, HidOpenMode mode)
     {
-        var handle = NativeHid.CreateFile(path, NativeHid.GENERIC_READ | NativeHid.GENERIC_WRITE,
+        bool features = mode == HidOpenMode.FeaturesOnly;
+        var handle = NativeHid.CreateFile(path, features ? 0 : NativeHid.GENERIC_READ | NativeHid.GENERIC_WRITE,
             NativeHid.FILE_SHARE_READ | NativeHid.FILE_SHARE_WRITE, 0, NativeHid.OPEN_EXISTING,
-            NativeHid.FILE_FLAG_OVERLAPPED, 0);
+            features ? 0 : NativeHid.FILE_FLAG_OVERLAPPED, 0);
         if (handle.IsInvalid)
         {
             handle.Dispose();
             return null;
         }
 
-        if (!NativeHid.TryGetReportLengths(handle, out int input, out int output))
+        if (!NativeHid.TryGetReportLengths(handle, out int input, out int output, out int feature)
+            || (features ? feature <= 0 : input <= 0 || output <= 0))
         {
             handle.Dispose();
             return null;
         }
 
+        if (features) return new HidDevice(path, handle, null, input, output, feature);
         try
         {
             var stream = new FileStream(handle, FileAccess.ReadWrite, bufferSize: 0, isAsync: true);
-            return new HidDevice(path, stream, input, output);
+            return new HidDevice(path, handle, stream, input, output, feature);
         }
         catch (Exception ex) when (ex is IOException or ArgumentException)
         {
@@ -69,21 +84,50 @@ internal sealed class HidDevice : IHidConnection
     /// <summary>Writes one output report. <paramref name="report"/> starts with the report id and is zero-padded.</summary>
     public async Task WriteAsync(ReadOnlyMemory<byte> report, CancellationToken token)
     {
+        var stream = _stream ?? throw new IOException("Opened for feature reports only.");
         var buffer = new byte[OutputReportLength];
         report.Span[..Math.Min(report.Length, buffer.Length)].CopyTo(buffer);
-        await _stream.WriteAsync(buffer, token).ConfigureAwait(false);
+        await stream.WriteAsync(buffer, token).ConfigureAwait(false);
     }
 
     /// <summary>Reads the next input report (including the report id byte).</summary>
     public async Task<byte[]> ReadAsync(CancellationToken token)
     {
+        var stream = _stream ?? throw new IOException("Opened for feature reports only.");
         var buffer = new byte[InputReportLength];
-        int read = await _stream.ReadAsync(buffer, token).ConfigureAwait(false);
+        int read = await stream.ReadAsync(buffer, token).ConfigureAwait(false);
         if (read == 0) throw new IOException("HID device returned no data (removed?).");
         return read == buffer.Length ? buffer : buffer[..read];
     }
 
-    public void Dispose() => _stream.Dispose();
+    /// <summary>Sends one feature report (report id first, zero-padded). Runs on a pool thread: the call blocks.</summary>
+    public Task SetFeatureAsync(ReadOnlyMemory<byte> report, CancellationToken token)
+    {
+        var buffer = new byte[FeatureReportLength];
+        report.Span[..Math.Min(report.Length, buffer.Length)].CopyTo(buffer);
+        return Task.Run(() =>
+        {
+            if (!NativeHid.SetFeature(_handle, buffer)) throw new IOException($"HidD_SetFeature failed ({Marshal.GetLastWin32Error()}).");
+        }, token);
+    }
+
+    /// <summary>Gets one feature report (including the report id byte).</summary>
+    public Task<byte[]> GetFeatureAsync(byte reportId, CancellationToken token)
+    {
+        var buffer = new byte[FeatureReportLength];
+        buffer[0] = reportId;
+        return Task.Run(() =>
+        {
+            if (!NativeHid.GetFeature(_handle, buffer)) throw new IOException($"HidD_GetFeature failed ({Marshal.GetLastWin32Error()}).");
+            return buffer;
+        }, token);
+    }
+
+    public void Dispose()
+    {
+        if (_stream is not null) _stream.Dispose();
+        else _handle.Dispose();
+    }
 
     internal static class NativeHid
     {
@@ -131,6 +175,18 @@ internal sealed class HidDevice : IHidConnection
 
         [DllImport("hid.dll")]
         private static extern int HidP_GetCaps(nint preparsedData, out HidpCaps caps);
+
+        [DllImport("hid.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.U1)]
+        private static extern bool HidD_SetFeature(SafeFileHandle device, byte[] buffer, int length);
+
+        [DllImport("hid.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.U1)]
+        private static extern bool HidD_GetFeature(SafeFileHandle device, byte[] buffer, int length);
+
+        public static bool SetFeature(SafeFileHandle device, byte[] buffer) => HidD_SetFeature(device, buffer, buffer.Length);
+
+        public static bool GetFeature(SafeFileHandle device, byte[] buffer) => HidD_GetFeature(device, buffer, buffer.Length);
 
         public static bool TryGetReportLengths(SafeFileHandle handle, out int input, out int output) =>
             TryGetReportLengths(handle, out input, out output, out _) && input > 0 && output > 0;

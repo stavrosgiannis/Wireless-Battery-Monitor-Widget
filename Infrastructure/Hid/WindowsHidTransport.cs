@@ -9,7 +9,7 @@ internal sealed class WindowsHidTransport : IHidTransport
 
     public Task<IReadOnlyList<string>> FindAsync(HidDeviceFilter filter) => HidDevice.FindAsync(filter);
 
-    public IHidConnection? TryOpen(string path) => HidDevice.TryOpen(path);
+    public IHidConnection? TryOpen(string path, HidOpenMode mode = HidOpenMode.ReadWrite) => HidDevice.TryOpen(path, mode);
 
     public IDisposable WatchArrivals(IReadOnlyList<HidDeviceFilter> filters, Action<HidDeviceChange> onChange)
     {

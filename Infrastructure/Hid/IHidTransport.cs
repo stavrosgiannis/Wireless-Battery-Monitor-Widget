@@ -13,7 +13,7 @@ internal interface IHidTransport
     Task<IReadOnlyList<string>> FindAsync(HidDeviceFilter filter);
 
     /// <summary>Opens a collection for request / response; null if it can't be opened.</summary>
-    IHidConnection? TryOpen(string path);
+    IHidConnection? TryOpen(string path, HidOpenMode mode = HidOpenMode.ReadWrite);
 
     /// <summary>Reports collections matching any filter as they arrive or leave (not the ones present at start).</summary>
     /// <returns>Disposing stops watching.</returns>
@@ -25,7 +25,16 @@ internal interface IHidTransport
     IDisposable? Listen(string path, Action<byte[]> onReport, Action onEnded);
 }
 
-/// <summary>An open HID collection: output reports out, input reports in.</summary>
+/// <summary>How a collection is opened.</summary>
+internal enum HidOpenMode
+{
+    /// <summary>Output and input reports (vendor-defined collections).</summary>
+    ReadWrite,
+    /// <summary>No read / write access, only feature reports; works for mouse and keyboard collections too.</summary>
+    FeaturesOnly,
+}
+
+/// <summary>An open HID collection: output reports out, input reports in, feature reports both ways.</summary>
 internal interface IHidConnection : IDisposable
 {
     string Path { get; }
@@ -35,4 +44,10 @@ internal interface IHidConnection : IDisposable
 
     /// <summary>Reads the next input report (including the report id byte).</summary>
     Task<byte[]> ReadAsync(CancellationToken token);
+
+    /// <summary>Sends one feature report; <paramref name="report"/> starts with the report id and is zero-padded.</summary>
+    Task SetFeatureAsync(ReadOnlyMemory<byte> report, CancellationToken token);
+
+    /// <summary>Gets one feature report (including the report id byte).</summary>
+    Task<byte[]> GetFeatureAsync(byte reportId, CancellationToken token);
 }

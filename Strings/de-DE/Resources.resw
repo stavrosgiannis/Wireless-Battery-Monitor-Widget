@@ -310,7 +310,7 @@
     <value>Logitech – unterstützt</value>
   </data>
   <data name="Catalog_logitech_Detail" xml:space="preserve">
-    <value>Mäuse und Tastaturen mit HID++ 2.0 über LIGHTSPEED-, Unifying- oder Bolt-Empfänger und per USB-Kabel; dazu G-Headsets (G533, G633, G733, G933, G935, PRO X).</value>
+    <value>Mäuse und Tastaturen mit HID++ 2.0 über LIGHTSPEED-, Unifying- oder Bolt-Empfänger, per USB-Kabel oder Bluetooth; dazu G-Headsets (G533, G633, G733, G933, G935, PRO X).</value>
   </data>
   <data name="Catalog_steelseries_Title" xml:space="preserve">
     <value>SteelSeries – unterstützt</value>
@@ -328,7 +328,19 @@
     <value>Corsair – unterstützt (noch nicht bestätigt)</value>
   </data>
   <data name="Catalog_corsair_Detail" xml:space="preserve">
-    <value>Void-, Void-Pro- und HS70-Headsets über den USB-Empfänger, mit Ladestatus.</value>
+    <value>Void-, Void-Pro- und HS70-Headsets über den USB-Empfänger; Bragi-Mäuse und -Tastaturen (Dark Core RGB SE / Pro SE, Ironclaw RGB Wireless, Harpoon RGB Wireless, M65 RGB Ultra Wireless, M75 Wireless, K70 PRO MINI Wireless) über Slipstream oder Kabel; jeweils mit Ladestatus.</value>
+  </data>
+  <data name="Catalog_razer_Title" xml:space="preserve">
+    <value>Razer – unterstützt (noch nicht bestätigt)</value>
+  </data>
+  <data name="Catalog_razer_Detail" xml:space="preserve">
+    <value>Kabellose Mäuse (DeathAdder, Viper, Basilisk, Naga, Cobra, Pro Click, …) über den HyperSpeed-Empfänger oder am Kabel, meist mit Ladestatus. Basilisk V4 Pro, Viper V4 Pro, Tastaturen und Headsets folgen später.</value>
+  </data>
+  <data name="Catalog_sony_Title" xml:space="preserve">
+    <value>Sony – unterstützt (noch nicht bestätigt)</value>
+  </data>
+  <data name="Catalog_sony_Detail" xml:space="preserve">
+    <value>INZONE H5 und INZONE H9 II über den USB-Empfänger, mit Ladestatus. Andere Sony-Kopfhörer über Bluetooth (siehe dort).</value>
   </data>
   <data name="Catalog_bluetooth_Title" xml:space="preserve">
     <value>Bluetooth – meist unterstützt</value>
