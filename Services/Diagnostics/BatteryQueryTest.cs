@@ -138,6 +138,13 @@ internal static class BatteryQueryTest
             return report;
         }
 
+        public async Task<byte[]> GetInputReportAsync(byte reportId, CancellationToken token)
+        {
+            var report = await inner.GetInputReportAsync(reportId, token).ConfigureAwait(false);
+            if (report.Skip(1).Any(b => b != 0)) log.Add("got input " + Hex(report)); // empty polls are noise
+            return report;
+        }
+
         public void Dispose() => inner.Dispose();
     }
 }

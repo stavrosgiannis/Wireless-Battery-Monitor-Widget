@@ -98,9 +98,12 @@ internal partial class HidProtocolReader : IWatchingBatteryReader
             var replies = new List<byte[]>();
             foreach (var query in queries)
             {
-                var reply = query.Kind == HidQueryKind.Feature
-                    ? await FeatureQueryAsync(connection, query, token).ConfigureAwait(false)
-                    : await QueryAsync(connection, query, token).ConfigureAwait(false);
+                var reply = query.Kind switch
+                {
+                    HidQueryKind.Feature => await FeatureQueryAsync(connection, query, token).ConfigureAwait(false),
+                    HidQueryKind.PolledInput => await PolledQueryAsync(connection, query, token).ConfigureAwait(false),
+                    _ => await QueryAsync(connection, query, token).ConfigureAwait(false),
+                };
                 if (reply is null) return protocol.KeepLastWhenSilent ? _lastDevices.GetValueOrDefault(path) : null;
                 replies.Add(reply);
                 if (query.StopIf?.Invoke(reply) == true) break;
@@ -159,6 +162,19 @@ internal partial class HidProtocolReader : IWatchingBatteryReader
             if (query.ReplyDelay > TimeSpan.Zero) await Task.Delay(query.ReplyDelay, _time, token).ConfigureAwait(false);
             var reply = HidReport.Normalize(await connection.GetFeatureAsync(query.Request[0], token).ConfigureAwait(false));
             if (query.IsReply(reply)) return reply;
+        }
+        return null;
+    }
+
+    /// <summary>Writes the request, then gets input reports until one is the reply (normalized); null after <see cref="HidQuery.Tries"/>.</summary>
+    private async Task<byte[]?> PolledQueryAsync(IHidConnection connection, HidQuery query, CancellationToken token)
+    {
+        await connection.WriteAsync(query.Request, token).ConfigureAwait(false);
+        for (int attempt = 0; attempt < Math.Max(1, query.Tries); attempt++)
+        {
+            await Task.Delay(query.ReplyDelay, _time, token).ConfigureAwait(false);
+            var report = HidReport.Normalize(await connection.GetInputReportAsync(query.ReplyReportId, token).ConfigureAwait(false));
+            if (query.IsReply(report)) return report;
         }
         return null;
     }

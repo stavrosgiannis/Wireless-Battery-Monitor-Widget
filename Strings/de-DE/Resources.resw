@@ -357,6 +357,24 @@
   <data name="Catalog_sony_Detail" xml:space="preserve">
     <value>INZONE H5 und INZONE H9 II über den USB-Empfänger, mit Ladestatus. Andere Sony-Kopfhörer über Bluetooth (siehe dort).</value>
   </data>
+  <data name="Catalog_epos_Title" xml:space="preserve">
+    <value>EPOS – unterstützt (noch nicht bestätigt)</value>
+  </data>
+  <data name="Catalog_epos_Detail" xml:space="preserve">
+    <value>H3PRO Hybrid über den USB-Empfänger oder am Kabel (ohne Ladestatus).</value>
+  </data>
+  <data name="Catalog_audeze_Title" xml:space="preserve">
+    <value>Audeze – unterstützt (noch nicht bestätigt)</value>
+  </data>
+  <data name="Catalog_audeze_Detail" xml:space="preserve">
+    <value>Maxwell und Maxwell 2 über den USB-Empfänger oder am Kabel (ohne Ladestatus).</value>
+  </data>
+  <data name="Catalog_jabra_Title" xml:space="preserve">
+    <value>Jabra – unterstützt (noch nicht bestätigt)</value>
+  </data>
+  <data name="Catalog_jabra_Detail" xml:space="preserve">
+    <value>Headsets an den Link-380- und Link-390-Empfängern, Evolve2 65 Flex und Evolve3 75 am USB-Kabel, mit Ladestatus. Andere Jabra-Geräte über Bluetooth.</value>
+  </data>
   <data name="Catalog_bluetooth_Title" xml:space="preserve">
     <value>Bluetooth – meist unterstützt</value>
   </data>

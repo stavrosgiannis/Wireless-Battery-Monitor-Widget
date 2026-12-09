@@ -50,4 +50,7 @@ internal interface IHidConnection : IDisposable
 
     /// <summary>Gets one feature report (including the report id byte).</summary>
     Task<byte[]> GetFeatureAsync(byte reportId, CancellationToken token);
+
+    /// <summary>Asks the device for its current input report with this id (HidD_GetInputReport), instead of waiting for one.</summary>
+    Task<byte[]> GetInputReportAsync(byte reportId, CancellationToken token);
 }

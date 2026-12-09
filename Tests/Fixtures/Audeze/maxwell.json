@@ -1,0 +1,23 @@
+{
+  "model": "Audeze Maxwell",
+  "vendorId": "3329",
+  "productId": "4B19",
+  "usagePage": "FF13",
+  "usage": "0001",
+  "reportLength": 62,
+  "source": "Built from the message layout in HeadsetControl (audeze_maxwell_device.hpp: getBattery comment and reportFragment); not a capture yet",
+  "cases": [
+    {
+      "name": "88 percent",
+      "request": "060780055A0300D60C00",
+      "reply": "070980055D0500D60C000058",
+      "percent": 88,
+      "charging": null
+    },
+    {
+      "name": "battery query refused",
+      "reply": "070780055B0300D60C01",
+      "offline": true
+    }
+  ]
+}

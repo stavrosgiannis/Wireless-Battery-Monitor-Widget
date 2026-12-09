@@ -1,0 +1,39 @@
+{
+  "model": "EPOS H3PRO Hybrid (dongle)",
+  "vendorId": "1395",
+  "productId": "0303",
+  "usagePage": "FFFF",
+  "usage": "0001",
+  "reportLength": 107,
+  "source": "HeadsetControl tests/test_epos_h3pro_hybrid.cpp (DONGLE_CONNECTED, DONGLE_DISCONNECTED; battery reply built like its headsetReply)",
+  "cases": [
+    {
+      "name": "headset connected, 60 percent",
+      "requests": [
+        "01EBFE01000400010004007A0001000900",
+        "01EBFE0100040005000400A50012000300"
+      ],
+      "replies": [
+        "01EBFE01000400000006003500010009000100",
+        "01EBFE01000400040006005C00120003003C00"
+      ],
+      "percent": 60,
+      "charging": null
+    },
+    {
+      "name": "headset off",
+      "replies": [
+        "01EBFE01000400000006002000010009000000"
+      ],
+      "offline": true
+    },
+    {
+      "name": "dongle answers for the headset: out of range",
+      "replies": [
+        "01EBFE01000400000006003500010009000100",
+        "01EBFE01000400000006005C00120003003C00"
+      ],
+      "offline": true
+    }
+  ]
+}

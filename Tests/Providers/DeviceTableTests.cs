@@ -31,6 +31,10 @@ public class DeviceTableTests
         ["logitech-headset-g633"] = ["11FF080A"],     // HID++ battery voltage, getBatteryInfo
         ["logitech-headset-gpro"] = ["11FF060D"],
         ["logitech-headset-g533"] = ["11FF0701"],
+        // HeadsetControl test_epos_h3pro_hybrid.cpp: DONGLE_CONNECTED_REQUEST, battery to the headset / over cable.
+        ["epos-h3pro"] = ["01EBFE01000400010004007A0001000900", "01EBFE0100040005000400A50012000300", "01EBFE0100040001000400A50012000300"],
+        ["audeze-maxwell"] = ["060780055A0300D60C00"], // HeadsetControl getBattery: D6 0C 00 to the headset
+        ["jabra-gnp"] = ["0504005A461202", "0508005A461202"], // HeadsetControl: GET STATUS/HS_BATTERY
         ["sony-inzone"] = ["020C0100FC0896C341040102" + "00A1"], // HeadsetControl getSonyBattery: GET BATTERY_INFO, transaction 2
         // openrazer / razer-battery-report: 07 80 get battery, 07 84 get charging status, per transaction id.
         ["razer"] = [.. new byte[] { 0x1F, 0x3F, 0x9F, 0xFF }.SelectMany(tid => new[] { RazerQuery(tid, 0x80), RazerQuery(tid, 0x84) })],

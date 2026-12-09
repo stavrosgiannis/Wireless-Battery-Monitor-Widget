@@ -1,0 +1,18 @@
+{
+  "model": "EPOS H3PRO Hybrid (cable)",
+  "vendorId": "1395",
+  "productId": "0101",
+  "usagePage": "FFFF",
+  "usage": "0001",
+  "reportLength": 107,
+  "source": "HeadsetControl tests/test_epos_h3pro_hybrid.cpp (CABLE_BATTERY_REQUEST, CABLE_BATTERY_40)",
+  "cases": [
+    {
+      "name": "40 percent over cable",
+      "request": "01EBFE0100040001000400A50012000300",
+      "reply": "01EBFE01000400000006005F00120003002800",
+      "percent": 40,
+      "charging": null
+    }
+  ]
+}

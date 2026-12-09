@@ -106,6 +106,10 @@ internal sealed class FakeHidTransport : IHidTransport
             return Task.CompletedTask;
         }
 
+        /// <summary>Hands out the queued answers of the last write one by one, then empty reports.</summary>
+        public Task<byte[]> GetInputReportAsync(byte reportId, CancellationToken token) =>
+            Task.FromResult(_input.Reader.TryRead(out var report) ? report : [reportId, .. new byte[63]]);
+
         public Task<byte[]> GetFeatureAsync(byte reportId, CancellationToken token) =>
             Task.FromResult(_feature ?? [reportId, .. new byte[collection.FeatureReportLength - 1]]);
 
