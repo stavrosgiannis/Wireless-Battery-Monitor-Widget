@@ -1,4 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5FD068"/><stop offset="1" stop-color="#2EA043"/></linearGradient></defs>
-<rect x="4" y="4" width="248" height="248" rx="56" fill="#86C4EC"/>
-<g transform="translate(128 128) scale(1.15) translate(-125 -128)"><rect x="82.5" y="105.5" width="83" height="45" rx="7" fill="none" stroke="#253742" stroke-width="11"/><rect x="94" y="117" width="60" height="22" rx="3" fill="url(#g)"/><rect x="171" y="115" width="10" height="26" rx="4" fill="#253742"/></g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><rect x="4" y="4" width="248" height="248" rx="56" fill="#86C4EC"/><path fill="#1E2B35" fill-rule="evenodd" d="M87.05 86.4H168.95A17.55 17.55 0 0 1 186.5 103.95V152.05A17.55 17.55 0 0 1 168.95 169.6H87.05A17.55 17.55 0 0 1 69.5 152.05V103.95A17.55 17.55 0 0 1 87.05 86.4ZM186.5 110.53H199.5V145.47H186.5ZM147.5 96.15H168.95A7.8 7.8 0 0 1 176.75 103.95V152.05A7.8 7.8 0 0 1 168.95 159.85H147.5Z"/></svg>

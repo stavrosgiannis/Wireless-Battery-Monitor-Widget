@@ -1,4 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5FD068"/><stop offset="1" stop-color="#2EA043"/></linearGradient></defs>
-<rect x="8" y="8" width="240" height="240" rx="56" fill="#86C4EC"/>
-<g transform="translate(3 0)"><rect x="82.5" y="105.5" width="83" height="45" rx="7" fill="none" stroke="#253742" stroke-width="11"/><rect x="94" y="117" width="60" height="22" rx="3" fill="url(#g)"/><rect x="171" y="115" width="10" height="26" rx="4" fill="#253742"/></g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><rect x="8" y="8" width="240" height="240" rx="56" fill="#86C4EC"/><path fill="#1E2B35" fill-rule="evenodd" d="M92.72 92.16H163.28A15.12 15.12 0 0 1 178.4 107.28V148.72A15.12 15.12 0 0 1 163.28 163.84H92.72A15.12 15.12 0 0 1 77.6 148.72V107.28A15.12 15.12 0 0 1 92.72 92.16ZM178.4 112.95H189.6V143.05H178.4ZM144.8 100.56H163.28A6.72 6.72 0 0 1 170 107.28V148.72A6.72 6.72 0 0 1 163.28 155.44H144.8Z"/></svg>
