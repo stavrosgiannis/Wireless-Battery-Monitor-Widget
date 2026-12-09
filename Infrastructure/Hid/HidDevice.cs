@@ -8,7 +8,7 @@ namespace Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
 /// Minimal overlapped-I/O handle to one HID top-level collection (vendor-defined usage pages only;
 /// Windows does not let user mode open mice or keyboards for reading).
 /// </summary>
-internal sealed class HidDevice : IDisposable
+internal sealed class HidDevice : IHidConnection
 {
     private readonly FileStream _stream;
 

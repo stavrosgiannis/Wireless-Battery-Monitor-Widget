@@ -3,9 +3,6 @@ using Windows.Devices.Enumeration;
 
 namespace Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
 
-/// <summary>A matching HID collection appeared (device plugged in, receiver paired) or went away.</summary>
-internal sealed record HidDeviceChange(string Path, bool Arrived);
-
 /// <summary>
 /// Reports HID collections that match one of the given filters as they arrive or leave. Built on
 /// <see cref="DeviceWatcher"/>: Windows pushes PnP interface notifications, so an idle watcher costs no CPU.

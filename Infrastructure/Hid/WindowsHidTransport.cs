@@ -1,0 +1,24 @@
+namespace Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
+
+/// <summary>The real <see cref="IHidTransport"/>: <see cref="HidDevice"/>, <see cref="HidDeviceWatcher"/>, <see cref="HidInputListener"/>.</summary>
+internal sealed class WindowsHidTransport : IHidTransport
+{
+    public static WindowsHidTransport Instance { get; } = new();
+
+    private WindowsHidTransport() { }
+
+    public Task<IReadOnlyList<string>> FindAsync(HidDeviceFilter filter) => HidDevice.FindAsync(filter);
+
+    public IHidConnection? TryOpen(string path) => HidDevice.TryOpen(path);
+
+    public IDisposable WatchArrivals(IReadOnlyList<HidDeviceFilter> filters, Action<HidDeviceChange> onChange)
+    {
+        var watcher = new HidDeviceWatcher([.. filters]);
+        watcher.Changed += (_, change) => onChange(change);
+        watcher.Start();
+        return watcher;
+    }
+
+    public IDisposable? Listen(string path, Action<byte[]> onReport, Action onEnded) =>
+        HidInputListener.Start(path, onReport, _ => onEnded());
+}

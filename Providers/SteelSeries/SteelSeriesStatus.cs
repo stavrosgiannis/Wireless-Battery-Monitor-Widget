@@ -35,7 +35,10 @@ internal static class SteelSeriesStatus
     /// <summary>The fields that matter: headset level, slot level, headset state.</summary>
     public static byte[] Fingerprint(byte[] status) => [status[LevelOffset], status[SpareLevelOffset], status[StateOffset]];
 
-    public static WirelessDevice ToDevice(string path, byte[] status)
+    /// <summary>The headset, named by the product id in the path.</summary>
+    public static WirelessDevice ToDevice(string path, byte[] status) => ToDevice(path, SteelSeriesDevices.NameOf(path), status);
+
+    public static WirelessDevice ToDevice(string path, string name, byte[] status)
     {
         bool? charging = status[StateOffset] switch
         {
@@ -44,7 +47,7 @@ internal static class SteelSeriesStatus
             _ => null,
         };
         var battery = new BatteryState(ToPercent(status[LevelOffset]), charging);
-        return new WirelessDevice(path, SteelSeriesDevices.NameOf(path), DeviceKind.Headphones,
+        return new WirelessDevice(path, name, DeviceKind.Headphones,
             ConnectionType.BaseStation, battery)
         {
             ExtraBatteries = new ValueList<ExtraBattery>(SpareBattery(status[SpareLevelOffset])),

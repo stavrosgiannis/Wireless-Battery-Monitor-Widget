@@ -1,3 +1,4 @@
+using Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 using Wireless_Battery_Monitor_Widget.Providers.Logitech;
 using Wireless_Battery_Monitor_Widget.Providers.SteelSeries;
 
@@ -30,6 +31,15 @@ public sealed record SupportedFamily(string Id, string[] Models, string[] Keywor
 /// </summary>
 public static class DeviceCatalog
 {
+    /// <summary>
+    /// Every table-driven HID device table with the protocols it names (one entry per vendor reader). The
+    /// families below and the table consistency tests read from here.
+    /// </summary>
+    internal static IReadOnlyList<(string Vendor, IReadOnlyList<DeviceDescriptor> Devices, IReadOnlyList<IHidBatteryProtocol> Protocols)> HidTables { get; } =
+    [
+        ("steelseries", SteelSeriesDevices.Table, SteelSeriesDevices.Protocols),
+    ];
+
     public static SupportedFamily[] Families { get; } =
     [
         new("logitech",
@@ -39,11 +49,15 @@ public static class DeviceCatalog
              "Lift", "Signature M650", "POP Mouse", "POP Keys", "M720 Triathlon", "K850"],
             ["logitech", "logi", "lightspeed", "unifying", "bolt", "hid++", .. LogitechDevices.ReceiverFamilyNames]),
         new("steelseries",
-            [.. SteelSeriesDevices.NovaProBaseStations.Values.Distinct()],
+            [.. ModelsOf("steelseries")],
             ["steelseries", "arctis", "nova pro"]),
         new("bluetooth",
             [],
             ["bluetooth", "airpods", "buds", "jabra", "sony", "bose", "sennheiser", "xbox", "dualsense", "dualshock", "controller",
              "headset", "kopfhörer", "earbuds", "smartphone"]),
     ];
+
+    /// <summary>The distinct model names of one vendor's device table.</summary>
+    private static IEnumerable<string> ModelsOf(string vendor) =>
+        HidTables.Where(t => t.Vendor == vendor).SelectMany(t => t.Devices).Select(d => d.Name).Distinct();
 }

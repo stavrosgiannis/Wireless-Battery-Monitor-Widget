@@ -26,14 +26,24 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- Recorded device reports, one file per model (see Tests/Fixtures/README.md). -->
+  <ItemGroup>
+    <None Include="Fixtures\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- The code under test, compiled into this assembly (so internal types are visible too). -->
   <ItemGroup>
     <Compile Include="..\Core\**\*.cs" LinkBase="App\Core" />
+    <Compile Include="..\Composition\DeviceCatalog.cs" LinkBase="App\Composition" />
     <Compile Include="..\Infrastructure\Hid\HidDeviceFilter.cs" LinkBase="App\Infrastructure" />
+    <Compile Include="..\Infrastructure\Hid\IHidTransport.cs" LinkBase="App\Infrastructure" />
+    <Compile Include="..\Providers\HidProtocols\*.cs" LinkBase="App\Providers\HidProtocols" />
     <Compile Include="..\Providers\Bluetooth\BluetoothKindClassifier.cs" LinkBase="App\Providers" />
     <Compile Include="..\Providers\Logitech\LogitechBatteryDecoder.cs" LinkBase="App\Providers" />
     <Compile Include="..\Providers\Logitech\HidppNotification.cs" LinkBase="App\Providers" />
+    <Compile Include="..\Providers\Logitech\LogitechDevices.cs" LinkBase="App\Providers" />
     <Compile Include="..\Providers\SteelSeries\SteelSeriesDevices.cs" LinkBase="App\Providers" />
+    <Compile Include="..\Providers\SteelSeries\SteelSeriesNovaProProtocol.cs" LinkBase="App\Providers" />
     <Compile Include="..\Providers\SteelSeries\SteelSeriesStatus.cs" LinkBase="App\Providers" />
     <Compile Include="..\Services\Autostart\IAutostartService.cs" LinkBase="App\Services" />
     <Compile Include="..\Services\Diagnostics\BluetoothInventory.cs" LinkBase="App\Services" />

@@ -11,22 +11,26 @@ Program.cs, App.xaml(.cs)        entry point, composition, tray menu, app lifeti
 Composition/
   ProviderRegistration.cs        DI registration of all providers + BatteryMonitor
   PackagingRegistration.cs       settings store + autostart for packaged / unpackaged (see "Packaging")
-  DeviceCatalog.cs               supported device families for the compatibility search (from the
-                                 providers' product tables)
+  DeviceCatalog.cs               HidTables (every table-driven device table + its protocols) and the
+                                 supported device families for the compatibility search (from those tables)
 Core/                            no WinUI, no vendor knowledge
   Devices/                       WirelessDevice, BatteryState, ExtraBattery, DeviceKind, ConnectionType
   Providers/                     IBatteryProvider, IBatteryReader, IWatchingBatteryReader + ReaderEvent,
                                  ProviderInfo/Capabilities, ReaderBatteryProvider (events, debounce,
                                  safety poll, change detection for readers)
-  BatteryMonitor.cs              merges all providers: dedup by id, sort by kind and name
+  BatteryMonitor.cs              merges all providers: dedup by id and by kind + name across providers, sort
   ValueList.cs                   immutable list with value equality (keeps records comparable)
 Providers/                       one self-contained folder per source
+  HidProtocols/                  shared table-driven HID reader: DeviceDescriptor (one table entry, SupportLevel),
+                                 IHidBatteryProtocol (request / reply bytes, pure), HidProtocolReader (find, query,
+                                 timeout; .Events.cs: arrivals + listeners) on IHidTransport
   Bluetooth/                     endpoint watcher, PnP battery property watch / GATT notifications
   Logitech/                      HID++ 2.0 channel, notification parser + listeners, battery reader
                                  (.Events.cs: watchers), decoder, receiver table
-  SteelSeries/                   Arctis Nova Pro base station reader (.Events.cs: watchers), status reply
-                                 decoder (SteelSeriesStatus), product table
-Infrastructure/Hid/              shared HID transport: HidDevice (overlapped I/O), HidDeviceFilter
+  SteelSeries/                   device table + protocols (SteelSeriesDevices), Nova Pro protocol and its status
+                                 reply decoder (SteelSeriesStatus), reader = HidProtocolReader over the table
+Infrastructure/Hid/              shared HID transport: IHidTransport / IHidConnection (the seam tests fake),
+                                 WindowsHidTransport (the real one), HidDevice (overlapped I/O), HidDeviceFilter
                                  (VID / usage / PIDs), HidPath (id parsing), HidDeviceWatcher (arrival /
                                  removal), HidInputListener (own handle, pushes input reports)
 UI/                              TaskbarWindow (.Placement.cs: which taskbar and where, .Drag.cs: click
@@ -58,7 +62,7 @@ Services/                        app services: AppIdentity (packaged?), SingleIn
   Notifications/                 NotificationService (AppNotificationManager), BatteryAlertPolicy (when to
                                  notify, no UI), BatteryAlerts (applies the switches, shows them, sounds)
   Diagnostics/                   HidInventory, BluetoothInventory, DeviceReport, DeviceReportBuilder, IssueLink
-Tests/                           unit tests of the logic above (see "Tests")
+Tests/                           unit tests of the logic above (see "Tests"); Fixtures/: recorded reports per model
 .github/ISSUE_TEMPLATE/          device-request.yml (issue form the app's GitHub link fills)
 .github/workflows/               build.yml (compile check + unit tests), release.yml (ZIPs + MSIX on a v* tag)
 .github/release-files/           README.txt (into the ZIP), notes.md (top of the GitHub release text)
@@ -81,13 +85,23 @@ Tests/                           unit tests of the logic above (see "Tests")
 
 `Tests/WirelessBatteryMonitor.Tests.csproj` (xUnit v3 on Microsoft.Testing.Platform, opted in by
 `global.json`) tests the logic that needs no WinUI: Core (merge, change detection, read scheduling and
-debounce), the protocol decoders (HID++, SteelSeries status, Bluetooth kind), `BatteryAlertPolicy`,
+debounce, merging duplicates), the protocol decoders (HID++, SteelSeries status, Bluetooth kind), the shared
+`HidProtocolReader` against `FakeHidTransport` (no hardware), the device tables, `BatteryAlertPolicy`,
 `AppSettings` and `JsonFileSettingsStore`, pill placement math and the issue link. The app is a WinUI exe,
 which a test project can't reference cleanly, so the test project compiles those source files itself
 (linked in its .csproj): a file it links must not use WinUI. Timers and clocks are injected as
-`TimeProvider` (`ReaderBatteryProvider`, `BatteryAlertPolicy`), so tests drive time with
+`TimeProvider` (`ReaderBatteryProvider`, `HidProtocolReader`, `BatteryAlertPolicy`), so tests drive time with
 `FakeTimeProvider`. It builds and runs on any OS: `dotnet test --project Tests/WirelessBatteryMonitor.Tests.csproj`.
 CI runs it after the build.
+
+Every table-driven model is covered by data, not by new test code:
+
+- `Tests/Fixtures/<Vendor>/<model>.json`: recorded status replies with the expected result (format in
+  `Tests/Fixtures/README.md`). `ProtocolFixtureTests` runs every case through the protocol the table names.
+  An entry with `SupportLevel` Community or Verified must have a fixture.
+- `DeviceTableTests`: no product twice, every entry has a protocol, a name, a kind and a vendor-defined
+  collection, every model is in the compatibility search, and every status request is in the list of
+  reviewed queries (a protocol must never send a command that changes a device setting).
 
 ## App window
 
@@ -303,9 +317,13 @@ generated notes below `.github/release-files/notes.md`.
      read) or `DeviceUpdated` (new values pushed by the hardware, applied without any I/O). Such readers
      are only polled at their `SafetyPollInterval`; plain readers every 60 s.
    - `App` refreshes everything after resume from sleep (3 s later) and on session unlock.
-3. `BatteryMonitor` merges all snapshots (dedup by `Id`, sort by kind, then name) and raises its own
+3. `BatteryMonitor` merges all snapshots and raises its own
    `DevicesChanged`, which the pill, the app window and the tray tooltip render.
    It skips the event when the merged list did not change, so the UI never rebuilds for nothing.
+   Merging: the same `Id` twice keeps the first provider's device. One physical device that two providers
+   see under different ids (a headset paired over Bluetooth that is also on its base station) is recognized by
+   kind and name (letters and digits, case ignored); the reading that tells more stays (a level, then a
+   charging state; ties: the first provider). Devices of one provider are never merged with each other.
 
 ## Events per provider
 
@@ -313,7 +331,7 @@ generated notes below `.github/release-files/notes.md`.
 |---|---|---|
 | Bluetooth | AEP watcher: connect / disconnect. Per connected device a `PnpBatteryWatch` (Device-kind watcher on its container, Updated on DEVPKEY_Bluetooth_Battery). BLE without that property: GATT Battery Level notifications. | 5 min |
 | Logitech | `HidDeviceWatcher`: receiver / cable device plugged in or out (also LIGHTSPEED ↔ cable switch). `HidppListeners`: receiver link notifications (0x41, after enabling register 0x00 wireless notifications) and battery broadcasts (event 0 of 0x1004 / 0x1000 / 0x1001), applied directly. | 5 min |
-| SteelSeries | `HidDeviceWatcher`: base station plugged in or out. A listener on the status collection re-reads on any unsolicited report; the base was not seen to push battery or charging changes, hence the short poll. | 30 s |
+| SteelSeries (any `HidProtocolReader`) | `HidDeviceWatcher`: a table product plugged in or out. A listener per present collection re-reads on any unsolicited report and on a status reply with new values (another program's query); answers to other queries are ignored. The Nova Pro base was not seen to push battery or charging changes, hence the short poll. | 30 s |
 
 Listeners open their own HID handles. Windows gives every handle a copy of each input report, so the
 request/response channels (`HidppChannel`, the SteelSeries query) keep their own handles and never race
@@ -325,24 +343,34 @@ disposed with its provider when the DI container is disposed on exit.
 
 ## How to add a new provider
 
-**A HID dongle / headset base (Razer, Corsair, another SteelSeries protocol, …)**
+**A HID dongle / headset base with a request / reply protocol (Razer, Corsair, HyperX, more SteelSeries, …)**
+
+This is the table-driven path; the shared `HidProtocolReader` does the finding, querying, timeouts and
+events.
 
 1. Create `Providers/<Vendor>/`.
-2. Add a device table (`<Vendor>Devices.cs`) with the vendor id and one `HidDeviceFilter`
-   per HID collection you talk to (usage page / usage, supported product ids).
-3. Implement `IBatteryReader` (`<Vendor>BatteryReader.cs`):
-   - `Info`: id (lower case), display name, capabilities (`ChargingState`, `ExtraBatteries`, …).
-   - `ReadAllAsync`: `HidDevice.FindAsync(filter)`, `HidDevice.TryOpen`, request/response with a
-     timeout, return one `WirelessDevice` per connected device. Catch I/O errors per device; return
-     the last known value for a sleeping device if the protocol allows it.
-   - Use a stable, globally unique `Id` (the HID path works) and put extra batteries into
-     `ExtraBatteries` (add an `ExtraBatteryKind` + its text in `DeviceCard` / `TaskbarWindow` and both
-     .resw files only if a new kind is needed).
-4. Optional: implement `IWatchingBatteryReader` with a `HidDeviceWatcher` for plug in / out and, if the
-   device pushes reports, an `HidInputListener`; raise `ReaderEvent`s and choose a `SafetyPollInterval`.
-5. Register it in `Composition/ProviderRegistration.cs`: `.AddReader<VendorBatteryReader>()`.
+2. Write the protocol (`<Vendor><Family>Protocol.cs`, implementing `IHidBatteryProtocol`): the status request
+   bytes, how to recognize its reply, the reply → `WirelessDevice` (null when the device is off), the bytes that
+   matter (fingerprint) and which other answers to ignore. Pure functions, no I/O: only queries, never a
+   command that changes a device setting. Model differences go into `DeviceDescriptor.Variant`, not into
+   separate classes.
+3. Add the device table (`<Vendor>Devices.cs`): `Table` (one `DeviceDescriptor` per product id and
+   collection: name, kind, protocol id, usage page / usage, `SupportLevel`) and `Protocols`.
+4. Add the reader: `internal sealed class <Vendor>BatteryReader() : HidProtocolReader(info, Table, Protocols,
+   WindowsHidTransport.Instance, safetyPollInterval)` (see `SteelSeriesBatteryReader`).
+5. Register it in `Composition/ProviderRegistration.cs` (`.AddReader<VendorBatteryReader>()`), add the table
+   to `DeviceCatalog.HidTables` and a family to `DeviceCatalog.Families` (+ its `Catalog_<id>_Title` /
+   `_Detail` texts in both .resw files).
+6. Tests: link the protocol and table files in `Tests/WirelessBatteryMonitor.Tests.csproj`, add one fixture per
+   model under `Tests/Fixtures/<Vendor>/`, and add the reviewed status request to `DeviceTableTests.KnownQueries`.
 
-Nothing in `Core` or `UI` changes.
+Nothing in `Core` or `UI` changes. Extra batteries go into `ExtraBatteries` (add an `ExtraBatteryKind` + its
+text in `DeviceCard` / `TaskbarWindow` and both .resw files only if a new kind is needed).
+
+**A protocol that discovers devices itself (HID++ with its receiver slots and feature lookup)**
+
+Implement `IBatteryReader` / `IWatchingBatteryReader` directly (see `LogitechBatteryReader`), using
+`HidDevice`, `HidDeviceWatcher` and `HidInputListener`.
 
 **A source with its own events (another Bluetooth stack, a vendor SDK, a service)**
 
@@ -352,8 +380,8 @@ Implement `IBatteryProvider` directly (see `BluetoothBatteryProvider`) and regis
 **A new device of a supported vendor**
 
 Logitech: every HID++ device is found automatically; a new receiver family only needs an entry in
-`LogitechDevices.ReceiverFamilies`. SteelSeries: add the product id to
-`SteelSeriesDevices.NovaProBaseStations` if it speaks the same protocol.
+`LogitechDevices.ReceiverFamilies`. Table-driven vendors (SteelSeries): one more entry in the vendor's
+`Table`, plus a fixture.
 
 ## Later: enabling / disabling providers
 

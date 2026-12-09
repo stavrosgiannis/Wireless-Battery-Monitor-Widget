@@ -1,0 +1,290 @@
+using Microsoft.Extensions.Time.Testing;
+using Wireless_Battery_Monitor_Widget.Core.Devices;
+using Wireless_Battery_Monitor_Widget.Core.Providers;
+using Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
+using Wireless_Battery_Monitor_Widget.Providers.SteelSeries;
+using Wireless_Battery_Monitor_Widget.Tests.Fakes;
+
+namespace Wireless_Battery_Monitor_Widget.Tests.Providers;
+
+/// <summary>The shared table-driven reader, run against <see cref="FakeHidTransport"/> with the Nova Pro protocol.</summary>
+public class HidProtocolReaderTests
+{
+    private const ushort UsagePage = 0xFFC0;
+    private const ushort Usage = 0x0001;
+    private const string Base1 = @"\\?\HID#VID_1038&PID_12E0&MI_04#7&aaa&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}";
+    private const string Base2 = @"\\?\HID#VID_1038&PID_12E5&MI_04#7&bbb&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}";
+
+    private readonly FakeHidTransport _transport = new();
+    private readonly FakeTimeProvider _time = new();
+    private readonly List<ReaderEvent> _events = [];
+
+    private HidProtocolReader CreateReader()
+    {
+        var reader = new HidProtocolReader(new ProviderInfo("test", "Test", ProviderCapabilities.None),
+            SteelSeriesDevices.Table, SteelSeriesDevices.Protocols, _transport, TimeSpan.FromSeconds(30), time: _time);
+        reader.Changed += (_, e) => _events.Add(e);
+        return reader;
+    }
+
+    private static byte[] Status(byte level = 8, byte spare = 0, byte state = 0x08)
+    {
+        var r = new byte[64];
+        r[0] = 0x06;
+        r[1] = 0xB0;
+        r[6] = level;
+        r[7] = spare;
+        r[15] = state;
+        return r;
+    }
+
+    private FakeHidCollection Station(string path, byte[] status)
+    {
+        var station = _transport.Add(path, UsagePage, Usage);
+        station.Answer = request => request is [0x06, 0xB0, ..] ? [status] : [];
+        return station;
+    }
+
+    private static Task<IReadOnlyList<WirelessDevice>> Read(HidProtocolReader reader) => reader.ReadAllAsync(CancellationToken.None);
+
+    [Fact]
+    public async Task Reads_every_station_with_the_name_from_the_table()
+    {
+        Station(Base1, Status(level: 6, state: 0x02));
+        Station(Base2, Status(level: 8));
+        var devices = await Read(CreateReader());
+
+        Assert.Equal(2, devices.Count);
+        var first = devices.Single(d => d.Id == Base1);
+        Assert.Equal("Arctis Nova Pro Wireless", first.Name);
+        Assert.Equal(DeviceKind.Headphones, first.Kind);
+        Assert.Equal(new BatteryState(75, true), first.Battery);
+    }
+
+    [Fact]
+    public async Task Sends_the_protocols_status_request_and_closes_the_connection()
+    {
+        var station = Station(Base1, Status());
+        await Read(CreateReader());
+
+        Assert.Equal([0x06, 0xB0], Assert.Single(station.Requests));
+        Assert.Equal(0, station.OpenConnections);
+    }
+
+    [Fact]
+    public async Task Ignores_other_reports_before_the_status_reply()
+    {
+        var station = _transport.Add(Base1, UsagePage, Usage);
+        station.Answer = _ => [[0x06, 0xB7, 0x04], [0x07, 0x00], Status(level: 4)];
+        var device = Assert.Single(await Read(CreateReader()));
+        Assert.Equal(50, device.Battery?.Percent);
+    }
+
+    [Fact]
+    public async Task Offline_headset_is_not_listed()
+    {
+        Station(Base1, Status(state: 0x01));
+        Assert.Empty(await Read(CreateReader()));
+    }
+
+    [Fact]
+    public async Task Products_outside_the_table_are_not_touched()
+    {
+        var other = Station(@"\\?\HID#VID_1038&PID_FFFF&MI_04#7&ccc&0&0000#{x}", Status());
+        var otherVendor = Station(@"\\?\HID#VID_046D&PID_12E0&MI_04#7&ddd&0&0000#{x}", Status());
+        var otherCollection = _transport.Add(@"\\?\HID#VID_1038&PID_12E0&MI_03#7&eee&0&0000#{x}", 0xFF00, Usage);
+
+        Assert.Empty(await Read(CreateReader()));
+        Assert.Empty(other.Requests);
+        Assert.Empty(otherVendor.Requests);
+        Assert.Empty(otherCollection.Requests);
+    }
+
+    [Fact]
+    public async Task No_reply_in_time_skips_the_device_without_failing()
+    {
+        _transport.Add(Base1, UsagePage, Usage); // never answers
+        var read = Read(CreateReader());
+        Assert.False(read.IsCompleted);
+
+        _time.Advance(HidProtocolReader.DefaultReplyTimeout);
+        Assert.Empty(await read.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
+    public async Task A_failing_station_does_not_stop_the_others()
+    {
+        Station(Base1, Status()).WriteFailure = new IOException("gone");
+        Station(Base2, Status(level: 2));
+
+        Assert.Equal(Base2, Assert.Single(await Read(CreateReader())).Id);
+    }
+
+    [Fact]
+    public async Task A_station_that_cannot_be_opened_is_skipped()
+    {
+        Station(Base1, Status()).CanOpen = false;
+        Assert.Empty(await Read(CreateReader()));
+    }
+
+    [Fact]
+    public async Task Cancelling_the_read_cancels_instead_of_timing_out()
+    {
+        _transport.Add(Base1, UsagePage, Usage);
+        using var cts = new CancellationTokenSource();
+        var read = CreateReader().ReadAllAsync(cts.Token);
+        cts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
+    public void A_table_entry_without_its_protocol_is_rejected()
+    {
+        DeviceDescriptor[] table = [SteelSeriesDevices.Table[0] with { Protocol = "missing" }];
+        Assert.Throws<ArgumentException>(() => new HidProtocolReader(new ProviderInfo("t", "T", ProviderCapabilities.None),
+            table, SteelSeriesDevices.Protocols, _transport, TimeSpan.FromSeconds(30)));
+    }
+
+    [Fact]
+    public void One_filter_per_collection_with_the_tables_product_ids()
+    {
+        DeviceDescriptor[] table =
+        [
+            new(0x1038, 0x1111, "A", DeviceKind.Headphones, SteelSeriesNovaProProtocol.ProtocolId, 0xFFC0, 1),
+            new(0x1038, 0x2222, "B", DeviceKind.Headphones, SteelSeriesNovaProProtocol.ProtocolId, 0xFFC0, 1),
+            new(0x1038, 0x3333, "C", DeviceKind.Mouse, SteelSeriesNovaProProtocol.ProtocolId, 0xFFC0, 2),
+        ];
+        var reader = new HidProtocolReader(new ProviderInfo("t", "T", ProviderCapabilities.None),
+            table, SteelSeriesDevices.Protocols, _transport, TimeSpan.FromSeconds(30));
+
+        Assert.Equal(2, reader.Filters.Count);
+        Assert.Equal(new ushort[] { 0x1111, 0x2222 }, reader.Filters.Single(f => f.Usage == 1).ProductIds);
+        Assert.Equal(new ushort[] { 0x3333 }, reader.Filters.Single(f => f.Usage == 2).ProductIds);
+    }
+
+    // ---- events ----
+
+    [Fact]
+    public void Arrival_and_removal_request_a_debounced_read()
+    {
+        var reader = CreateReader();
+        reader.StartWatching();
+        _transport.Arrive(Base1, UsagePage, Usage);
+        _transport.Remove(Base1);
+
+        Assert.Equal(2, _events.Count);
+        Assert.All(_events, e => Assert.Equal(HidProtocolReader.HidChangeDelay, Assert.IsType<ReaderEvent.RefreshRequested>(e).Delay));
+    }
+
+    [Fact]
+    public void Arrival_of_another_product_is_ignored()
+    {
+        var reader = CreateReader();
+        reader.StartWatching();
+        _transport.Arrive(@"\\?\HID#VID_1038&PID_FFFF#x", UsagePage, Usage);
+        Assert.Empty(_events);
+    }
+
+    [Fact]
+    public async Task Without_watching_no_listeners_are_opened()
+    {
+        Station(Base1, Status());
+        await Read(CreateReader());
+        Assert.Empty(_transport.Listeners);
+    }
+
+    [Fact]
+    public async Task While_watching_every_present_station_gets_one_listener_also_when_offline()
+    {
+        Station(Base1, Status());
+        Station(Base2, Status(state: 0x01));
+        var reader = CreateReader();
+        reader.StartWatching();
+        await Read(reader);
+        await Read(reader);
+
+        Assert.Equal([Base1, Base2], _transport.Listeners.Select(l => l.Path).Order());
+    }
+
+    [Fact]
+    public async Task Listener_of_a_removed_station_is_closed_on_the_next_read()
+    {
+        Station(Base1, Status());
+        var reader = CreateReader();
+        reader.StartWatching();
+        await Read(reader);
+        _transport.Remove(Base1);
+        await Read(reader);
+
+        Assert.True(Assert.Single(_transport.Listeners).Disposed);
+    }
+
+    [Fact]
+    public async Task Status_reply_with_the_known_values_is_no_news()
+    {
+        Station(Base1, Status(level: 6));
+        var reader = CreateReader();
+        reader.StartWatching();
+        await Read(reader);
+
+        _transport.Push(Base1, Status(level: 6));
+        Assert.Empty(_events);
+    }
+
+    [Fact]
+    public async Task Status_reply_with_new_values_requests_a_read()
+    {
+        Station(Base1, Status(level: 6));
+        var reader = CreateReader();
+        reader.StartWatching();
+        await Read(reader);
+
+        _transport.Push(Base1, Status(level: 5));
+        Assert.Equal(HidProtocolReader.ReportDelay, Assert.IsType<ReaderEvent.RefreshRequested>(Assert.Single(_events)).Delay);
+    }
+
+    [Fact]
+    public async Task Answers_to_other_queries_are_ignored_unsolicited_reports_request_a_read()
+    {
+        Station(Base1, Status());
+        var reader = CreateReader();
+        reader.StartWatching();
+        await Read(reader);
+
+        _transport.Push(Base1, [0x06, 0xB7, 0x04]);
+        Assert.Empty(_events);
+        _transport.Push(Base1, [0x07, 0x25, 0x01]);
+        Assert.Contains("unsolicited", Assert.Single(_events).Reason);
+    }
+
+    [Fact]
+    public async Task Ended_listener_requests_a_read_and_is_reopened_by_it()
+    {
+        Station(Base1, Status());
+        var reader = CreateReader();
+        reader.StartWatching();
+        await Read(reader);
+
+        _transport.Listeners[0].End();
+        Assert.IsType<ReaderEvent.RefreshRequested>(Assert.Single(_events));
+        await Read(reader);
+        Assert.Equal(2, _transport.Listeners.Count);
+        Assert.False(_transport.Listeners[1].Disposed);
+    }
+
+    [Fact]
+    public async Task Stop_watching_closes_listeners_and_the_watcher()
+    {
+        Station(Base1, Status());
+        var reader = CreateReader();
+        reader.StartWatching();
+        reader.StartWatching(); // twice is once
+        await Read(reader);
+        Assert.Equal(1, _transport.WatchCount);
+
+        reader.StopWatching();
+        reader.StopWatching();
+        Assert.Equal(0, _transport.WatchCount);
+        Assert.True(Assert.Single(_transport.Listeners).Disposed);
+    }
+}
