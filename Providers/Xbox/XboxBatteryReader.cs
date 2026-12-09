@@ -11,7 +11,7 @@ namespace Wireless_Battery_Monitor_Widget.Providers.Xbox;
 /// level to Windows: the Bluetooth provider shows them under the same name, and the merge keeps one entry.
 /// Plain reader, read every 60 s: XInput has no change events.
 /// </summary>
-internal sealed class XboxBatteryReader(IXInput xinput) : IBatteryReader
+internal sealed partial class XboxBatteryReader(IXInput xinput) : IBatteryReader
 {
     /// <summary>XInput serves four player slots.</summary>
     public const int Slots = 4;
@@ -19,8 +19,6 @@ internal sealed class XboxBatteryReader(IXInput xinput) : IBatteryReader
     private const ushort MicrosoftVendorId = 0x045E;
     private const byte BatteryDisconnected = 0;
     private const byte BatteryWired = 1;
-
-    public XboxBatteryReader() : this(XInputNative.Instance) { }
 
     public ProviderInfo Info { get; } = new("xbox", "Xbox (XInput)", ProviderCapabilities.None);
 
