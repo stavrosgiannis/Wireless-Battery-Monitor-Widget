@@ -29,7 +29,15 @@ public class DeviceTableTests
         ["logitech-headset-g633"] = ["11FF080A"],     // HID++ battery voltage, getBatteryInfo
         ["logitech-headset-gpro"] = ["11FF060D"],
         ["logitech-headset-g533"] = ["11FF0701"],
+        // openrazer / razer-battery-report: 07 80 get battery, 07 84 get charging status, per transaction id.
+        ["razer"] = [.. new byte[] { 0x1F, 0x3F, 0x9F, 0xFF }.SelectMany(tid => new[] { RazerQuery(tid, 0x80), RazerQuery(tid, 0x84) })],
     };
+
+    /// <summary>A Razer get query, spelled out: report id 0, status 0 (new), transaction id, data size 2, class 07,
+    /// the command id, no arguments, then the XOR checksum of bytes 2..87 at byte 88 and a zero byte.</summary>
+    private static string RazerQuery(byte tid, byte command) =>
+        "00" + "00" + tid.ToString("X2") + "000000" + "02" + "07" + command.ToString("X2")
+        + new string('0', 80 * 2) + (0x02 ^ 0x07 ^ command).ToString("X2") + "00";
 
     private static IEnumerable<(string Vendor, DeviceDescriptor Device, IReadOnlyList<IHidBatteryProtocol> Protocols)> All() =>
         DeviceCatalog.HidTables.SelectMany(t => t.Devices.Select(d => (t.Vendor, d, t.Protocols)));
@@ -64,11 +72,13 @@ public class DeviceTableTests
     [Fact]
     public void Every_entry_has_a_name_a_kind_and_a_vendor_defined_collection()
     {
-        foreach (var (_, device, _) in All())
+        foreach (var (_, device, protocols) in All())
         {
             Assert.False(string.IsNullOrWhiteSpace(device.Name));
             Assert.NotEqual(Wireless_Battery_Monitor_Widget.Core.Devices.DeviceKind.Unknown, device.Kind);
-            Assert.True(device.UsagePage >= 0xFF00, $"{device.Name}: usage page {device.UsagePage:X4} is not vendor-defined");
+            // Only feature reports may go to a standard (mouse / keyboard) collection: they don't disturb its input.
+            bool featuresOnly = protocols.Single(p => p.Id == device.Protocol).Queries(device).All(q => q.Kind == HidQueryKind.Feature);
+            Assert.True(device.UsagePage >= 0xFF00 || featuresOnly, $"{device.Name}: usage page {device.UsagePage:X4} is not vendor-defined");
         }
     }
 

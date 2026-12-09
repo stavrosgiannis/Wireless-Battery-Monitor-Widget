@@ -56,7 +56,9 @@ internal partial class HidProtocolReader
         lock (_watchGate)
         {
             if (_arrivals is null) return; // not watching
-            foreach (var (path, device) in present.Where(p => !_listeners.ContainsKey(p.Path)))
+            // Feature-only devices (mice, keyboards) can't be listened to: Windows keeps their input reports.
+            foreach (var (path, device) in present.Where(p => !_listeners.ContainsKey(p.Path)
+                && OpenModeOf(_protocols[p.Device.Protocol].Queries(p.Device)) == HidOpenMode.ReadWrite))
             {
                 IDisposable? listener = null;
                 listener = _transport.Listen(path, report => OnReport(path, device, report), () =>

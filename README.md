@@ -45,8 +45,11 @@
 | **SteelSeries** | Status query on the receiver or base station | Arctis Nova Pro Wireless (incl. the spare battery in the base); Arctis Nova Pro Omni, Nova 7 / 7X / 7P, Nova 5 / 5X, Nova 3P / 3X, Arctis 7+, GameBuds, Arctis 7 / Pro, Arctis 1 / 7X / 7P ¹ |
 | **HyperX** | Status query on the receiver | Cloud II Wireless, Cloud Alpha 2 Wireless ¹ |
 | **Corsair** | Status query on the receiver | Void / Void Pro / Void Elite / HS70 Wireless ¹ |
+| **Razer** | Feature report query on the HyperSpeed dongle or the cable | Wireless mice: DeathAdder V2 / V3 / V4 Pro, Viper Ultimate / V2 Pro / V3 Pro / V3 HyperSpeed, Basilisk Ultimate / V3 Pro / V3 X / X HyperSpeed, Naga Pro / V2 Pro, Cobra Pro / HyperSpeed, Pro Click (V2), Orochi V2 and more ² |
 
 ¹ Protocols as documented by [HeadsetControl](https://github.com/Sapd/HeadsetControl); not yet confirmed with this app. If yours works (or doesn't), please say so in a [device request](../../issues/new?template=device-request.yml).
+
+² Product ids and reply timings from [razer-battery-report](https://github.com/xzeldon/razer-battery-report) (which lists every battery mouse of openrazer); not yet confirmed with this app. Basilisk V4 Pro, Viper V4 Pro and the Naga V3 Pro dongle, Razer keyboards and headsets are not read yet.
 
 New vendors are added as self-contained providers, see [How to add a provider](ARCHITECTURE.md#how-to-add-a-new-provider).
 
@@ -135,6 +138,7 @@ You can also [open a device request](../../issues/new?template=device-request.ym
 ## 🙏 Credits
 
 - [HeadsetControl](https://github.com/Sapd/HeadsetControl) (GPL-3.0) for documenting the headset protocols of SteelSeries, HyperX, Corsair and Logitech; product ids, reply layouts and voltage curves are taken from it
+- [razer-battery-report](https://github.com/xzeldon/razer-battery-report) (MIT) and [openrazer](https://github.com/openrazer/openrazer) for documenting the Razer report layout; the Razer model list is taken from razer-battery-report
 - [Linux-Arctis-Manager](https://github.com/elegos/Linux-Arctis-Manager) for documenting the SteelSeries base station protocol
 - [WinUIEx](https://github.com/dotMorten/WinUIEx) for the transparent window backdrop
 

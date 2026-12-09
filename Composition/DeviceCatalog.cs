@@ -1,4 +1,5 @@
 using Wireless_Battery_Monitor_Widget.Providers.Corsair;
+using Wireless_Battery_Monitor_Widget.Providers.Razer;
 using Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 using Wireless_Battery_Monitor_Widget.Providers.HyperX;
 using Wireless_Battery_Monitor_Widget.Providers.Logitech;
@@ -43,6 +44,7 @@ public static class DeviceCatalog
         ("hyperx", HyperXDevices.Table, HyperXDevices.Protocols),
         ("corsair", CorsairDevices.Table, CorsairDevices.Protocols),
         ("logitech", LogitechHeadsetDevices.Table, LogitechHeadsetDevices.Protocols),
+        ("razer", RazerDevices.Table, RazerDevices.Protocols),
     ];
 
     public static SupportedFamily[] Families { get; } =
@@ -62,6 +64,9 @@ public static class DeviceCatalog
         new("corsair",
             [.. ModelsOf("corsair")],
             ["corsair", "void", "hs70"]),
+        new("razer",
+            [.. ModelsOf("razer")],
+            ["razer", "deathadder", "viper", "basilisk", "naga", "cobra", "hyperspeed", "pro click"]),
         new("bluetooth",
             [],
             ["bluetooth", "airpods", "buds", "jabra", "sony", "bose", "sennheiser", "xbox", "dualsense", "dualshock", "controller",

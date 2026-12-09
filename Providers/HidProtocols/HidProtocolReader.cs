@@ -51,6 +51,11 @@ internal partial class HidProtocolReader : IWatchingBatteryReader
             .Select(g => (new HidDeviceFilter(g.Key.VendorId, g.Key.UsagePage, g.Key.Usage, [.. g.Select(d => d.ProductId).Distinct()]),
                 (IReadOnlyList<DeviceDescriptor>)[.. g]))];
 
+    public static readonly TimeSpan FeatureRetryDelay = TimeSpan.FromMilliseconds(10);
+
+    /// <summary>Last reading per path, for protocols that <see cref="IHidBatteryProtocol.KeepLastWhenSilent"/>.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, WirelessDevice> _lastDevices = new(StringComparer.OrdinalIgnoreCase);
+
     public async Task<IReadOnlyList<WirelessDevice>> ReadAllAsync(CancellationToken token)
     {
         var result = new List<WirelessDevice>();
@@ -64,28 +69,50 @@ internal partial class HidProtocolReader : IWatchingBatteryReader
                 if (await ReadOneAsync(path, device, token).ConfigureAwait(false) is { } read) result.Add(read);
             }
         }
+        foreach (string gone in _lastDevices.Keys.Where(k => !present.Any(p => string.Equals(p.Path, k, StringComparison.OrdinalIgnoreCase))).ToList())
+            _lastDevices.TryRemove(gone, out _);
         SyncListeners(present);
-        return result;
+        return WithoutReceiverTwins(result);
+    }
+
+    /// <summary>
+    /// A wireless device on its charging cable can also be seen through its receiver, under the same name. The
+    /// cable reading is the current one, so the receiver's is dropped.
+    /// </summary>
+    internal static IReadOnlyList<WirelessDevice> WithoutReceiverTwins(List<WirelessDevice> devices)
+    {
+        var cabled = devices.Where(d => d.Connection == ConnectionType.UsbCable).Select(d => (d.Kind, d.Name)).ToHashSet();
+        return cabled.Count == 0 ? devices
+            : [.. devices.Where(d => d.Connection == ConnectionType.UsbCable || !cabled.Contains((d.Kind, d.Name)))];
     }
 
     private async Task<WirelessDevice?> ReadOneAsync(string path, DeviceDescriptor device, CancellationToken token)
     {
         var protocol = _protocols[device.Protocol];
+        var queries = protocol.Queries(device);
         try
         {
-            using var connection = _transport.TryOpen(path);
+            using var connection = _transport.TryOpen(path, OpenModeOf(queries));
             if (connection is null) return null;
 
             var replies = new List<byte[]>();
-            foreach (var query in protocol.Queries(device))
+            foreach (var query in queries)
             {
-                var reply = await QueryAsync(connection, query, token).ConfigureAwait(false);
-                if (reply is null) return null;
+                var reply = query.Kind == HidQueryKind.Feature
+                    ? await FeatureQueryAsync(connection, query, token).ConfigureAwait(false)
+                    : await QueryAsync(connection, query, token).ConfigureAwait(false);
+                if (reply is null) return protocol.KeepLastWhenSilent ? _lastDevices.GetValueOrDefault(path) : null;
                 replies.Add(reply);
                 if (query.StopIf?.Invoke(reply) == true) break;
             }
             RememberReplies(path, protocol, device, replies);
-            return protocol.ToDevice(device, path, replies);
+            var read = protocol.ToDevice(device, path, replies);
+            if (protocol.KeepLastWhenSilent)
+            {
+                if (read is null) _lastDevices.TryRemove(path, out _);
+                else _lastDevices[path] = read;
+            }
+            return read;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
         {
@@ -94,7 +121,11 @@ internal partial class HidProtocolReader : IWatchingBatteryReader
         }
     }
 
-    /// <summary>Sends one query and waits for its reply (normalized); null when none comes in time.</summary>
+    /// <summary>Feature-only protocols open the collection without read / write access (mouse and keyboard collections).</summary>
+    private static HidOpenMode OpenModeOf(IReadOnlyList<HidQuery> queries) =>
+        queries.Count > 0 && queries.All(q => q.Kind == HidQueryKind.Feature) ? HidOpenMode.FeaturesOnly : HidOpenMode.ReadWrite;
+
+    /// <summary>Sends one output-report query and waits for its reply (normalized); null when none comes in time.</summary>
     private async Task<byte[]?> QueryAsync(IHidConnection connection, HidQuery query, CancellationToken token)
     {
         using var timeout = new CancellationTokenSource(_replyTimeout, _time);
@@ -112,6 +143,23 @@ internal partial class HidProtocolReader : IWatchingBatteryReader
         {
             return null; // no reply in time
         }
+    }
+
+    /// <summary>
+    /// Sets the request as a feature report, waits <see cref="HidQuery.ReplyDelay"/> and gets the reply (normalized);
+    /// asks again up to <see cref="HidQuery.Tries"/> times while the reply is not a final one (busy, asleep).
+    /// </summary>
+    private async Task<byte[]?> FeatureQueryAsync(IHidConnection connection, HidQuery query, CancellationToken token)
+    {
+        for (int attempt = 1; attempt <= Math.Max(1, query.Tries); attempt++)
+        {
+            if (attempt > 1) await Task.Delay(FeatureRetryDelay, _time, token).ConfigureAwait(false);
+            await connection.SetFeatureAsync(query.Request, token).ConfigureAwait(false);
+            if (query.ReplyDelay > TimeSpan.Zero) await Task.Delay(query.ReplyDelay, _time, token).ConfigureAwait(false);
+            var reply = HidReport.Normalize(await connection.GetFeatureAsync(query.Request[0], token).ConfigureAwait(false));
+            if (query.IsReply(reply)) return reply;
+        }
+        return null;
     }
 
     /// <summary>The table entry for a path found with one collection's filter; null for an unknown product.</summary>
