@@ -12,6 +12,7 @@
   xmlns:systemai="http://schemas.microsoft.com/appx/manifest/systemai/windows10"
   IgnorableNamespaces="uap uap5 uap10 com desktop rescap systemai">
 
+  <!-- Version is a placeholder: every build stamps the version of the git tag (build/Versioning.targets). -->
   <Identity
     Name="9f8676b6-fd41-4633-9c94-56dc765f905b"
     Publisher="CN=stavrosgiannis"

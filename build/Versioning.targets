@@ -1,0 +1,112 @@
+<Project>
+  <!--
+    App version from the git tags, so that the app, the assembly and the MSIX package always carry the
+    version of the release they were built from. Package.appxmanifest keeps a placeholder version and
+    is never edited by hand for a release.
+
+      -p:Version=1.2.3 given (release.yml)  1.2.3                     package 1.2.3.0
+      otherwise, HEAD is tag v1.2.3         1.2.3                     package 1.2.3.0
+      otherwise, 4 commits after v1.2.3     1.2.3-dev.4               package 1.2.3.4
+      no git or no v* tag                   0.0.0-dev                 package 0.0.0.0
+
+    The package version rises with every commit, so an installed dev build is replaced by the next one
+    and Windows refreshes its cached icons. The app shows InformationalVersion without the "+commit"
+    part (Services/Diagnostics/DeviceReportBuilder.cs AppVersion).
+  -->
+
+  <PropertyGroup>
+    <!-- Evaluated before the SDK sets its default Version: empty means nobody passed -p:Version. -->
+    <_WbmVersionFromGit Condition="'$(Version)' == '' and '$(VersionPrefix)' == ''">true</_WbmVersionFromGit>
+  </PropertyGroup>
+
+  <Target Name="WbmComputeVersion"
+          BeforeTargets="GetAssemblyVersion;GenerateAssemblyInfo;PrepareForBuild"
+          Condition="'$(_WbmVersionComputed)' != 'true'">
+
+    <Exec Condition="'$(_WbmVersionFromGit)' == 'true'"
+          Command="git describe --tags --long --match &quot;v[0-9]*&quot;"
+          WorkingDirectory="$(MSBuildProjectDirectory)"
+          ConsoleToMSBuild="true" StandardOutputImportance="low" StandardErrorImportance="low"
+          IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" EchoOff="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_WbmDescribe" />
+      <Output TaskParameter="ExitCode" PropertyName="_WbmDescribeExit" />
+    </Exec>
+
+    <!-- git describe: v1.2.3-4-gabcdef0 (tag, commits since the tag, commit) -->
+    <PropertyGroup Condition="'$(_WbmVersionFromGit)' == 'true'">
+      <_WbmDescribeOk Condition="'$(_WbmDescribeExit)' == '0' and $([System.Text.RegularExpressions.Regex]::IsMatch('$(_WbmDescribe)', '^v\d+\.\d+\.\d+-\d+-g[0-9a-f]+$'))">true</_WbmDescribeOk>
+      <_WbmTagVersion Condition="'$(_WbmDescribeOk)' == 'true'">$([System.Text.RegularExpressions.Regex]::Replace('$(_WbmDescribe)', '^v(\d+\.\d+\.\d+)-(\d+)-g([0-9a-f]+)$', '$1'))</_WbmTagVersion>
+      <_WbmDistance Condition="'$(_WbmDescribeOk)' == 'true'">$([System.Text.RegularExpressions.Regex]::Replace('$(_WbmDescribe)', '^v(\d+\.\d+\.\d+)-(\d+)-g([0-9a-f]+)$', '$2'))</_WbmDistance>
+      <_WbmCommit Condition="'$(_WbmDescribeOk)' == 'true'">$([System.Text.RegularExpressions.Regex]::Replace('$(_WbmDescribe)', '^v(\d+\.\d+\.\d+)-(\d+)-g([0-9a-f]+)$', '$3'))</_WbmCommit>
+
+      <_WbmTagVersion Condition="'$(_WbmDescribeOk)' != 'true'">0.0.0</_WbmTagVersion>
+      <_WbmDistance Condition="'$(_WbmDescribeOk)' != 'true'">0</_WbmDistance>
+
+      <Version Condition="'$(_WbmDescribeOk)' == 'true' and '$(_WbmDistance)' == '0'">$(_WbmTagVersion)</Version>
+      <Version Condition="'$(_WbmDescribeOk)' == 'true' and '$(_WbmDistance)' != '0'">$(_WbmTagVersion)-dev.$(_WbmDistance)</Version>
+      <Version Condition="'$(_WbmDescribeOk)' != 'true'">0.0.0-dev</Version>
+      <SourceRevisionId Condition="'$(SourceRevisionId)' == '' and '$(_WbmCommit)' != ''">$(_WbmCommit)</SourceRevisionId>
+      <InformationalVersion>$(Version)</InformationalVersion>
+    </PropertyGroup>
+
+    <PropertyGroup>
+      <!-- Major.Minor.Build of whatever Version is (1.2.3, 1.2.3-dev.4, 1.2.3+meta). -->
+      <_WbmNumericVersion Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(Version)', '^\d+\.\d+\.\d+'))">$([System.Text.RegularExpressions.Regex]::Replace('$(Version)', '^(\d+\.\d+\.\d+).*$', '$1'))</_WbmNumericVersion>
+      <_WbmRevision Condition="'$(_WbmDistance)' != ''">$(_WbmDistance)</_WbmRevision>
+      <_WbmRevision Condition="'$(_WbmRevision)' == ''">0</_WbmRevision>
+      <WbmPackageVersion>$(_WbmNumericVersion).$(_WbmRevision)</WbmPackageVersion>
+      <AssemblyVersion>$(_WbmNumericVersion).0</AssemblyVersion>
+      <FileVersion>$(WbmPackageVersion)</FileVersion>
+      <_WbmVersionComputed>true</_WbmVersionComputed>
+    </PropertyGroup>
+
+    <Error Condition="'$(_WbmNumericVersion)' == ''" Text="Version '$(Version)' does not start with Major.Minor.Build (e.g. 1.2.3)." />
+    <Message Importance="high" Text="$(MSBuildProjectName): version $(Version), package $(WbmPackageVersion)" />
+  </Target>
+
+  <UsingTask TaskName="WbmStampManifestVersion" TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Source ParameterType="System.String" Required="true" />
+      <Destination ParameterType="System.String" Required="true" />
+      <Version ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        string text = File.ReadAllText(Source);
+        var identityVersion = new Regex("(<Identity\\b[^>]*?\\bVersion=\")[^\"]*(\")");
+        if (!identityVersion.IsMatch(text))
+        {
+            Log.LogError("Identity Version not found in " + Source);
+            return false;
+        }
+        string stamped = identityVersion.Replace(text, m => m.Groups[1].Value + Version + m.Groups[2].Value, 1);
+        Directory.CreateDirectory(Path.GetDirectoryName(Destination));
+        if (!File.Exists(Destination) || File.ReadAllText(Destination) != stamped)
+            File.WriteAllText(Destination, stamped);
+        Log.LogMessage(MessageImportance.High, "Package version " + Version + " -> " + Destination);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <!--
+    Packaged builds: a copy of Package.appxmanifest in obj\ with Identity Version = WbmPackageVersion
+    replaces the AppxManifest item, so the checked-in manifest never changes.
+  -->
+  <Target Name="WbmStampAppxManifestVersion"
+          DependsOnTargets="WbmComputeVersion"
+          BeforeTargets="PrepareForBuild"
+          Condition="'$(WindowsPackageType)' != 'None' and '@(AppxManifest)' != ''">
+    <PropertyGroup>
+      <_WbmManifestStamped>$(MSBuildProjectDirectory)\$(BaseIntermediateOutputPath)versioned\$(Platform)\Package.appxmanifest</_WbmManifestStamped>
+    </PropertyGroup>
+    <WbmStampManifestVersion Source="@(AppxManifest->'%(FullPath)')" Destination="$(_WbmManifestStamped)" Version="$(WbmPackageVersion)" />
+    <ItemGroup>
+      <AppxManifest Remove="@(AppxManifest)" />
+      <AppxManifest Include="$(_WbmManifestStamped)" />
+      <FileWrites Include="$(_WbmManifestStamped)" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using System.Text;
 using Microsoft.Win32;
 using Wireless_Battery_Monitor_Widget.Core;
@@ -11,21 +12,22 @@ public sealed class DeviceReportBuilder(BatteryMonitor monitor)
 {
     private const int FirstWindows11Build = 22000;
 
-    public static string AppVersion
+    /// <summary>The release version, e.g. "1.2.3", or "1.2.3-dev.4" for a build 4 commits after v1.2.3
+    /// (build/Versioning.targets). Packaged and portable builds show the same text.</summary>
+    public static string AppVersion { get; } = ReadAppVersion();
+
+    private static string ReadAppVersion()
     {
-        get
+        var assembly = typeof(DeviceReportBuilder).Assembly;
+        string? informational = assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (!string.IsNullOrEmpty(informational))
         {
-            try
-            {
-                var v = Windows.ApplicationModel.Package.Current.Id.Version;
-                return $"{v.Major}.{v.Minor}.{v.Build}.{v.Revision}";
-            }
-            catch (InvalidOperationException)
-            {
-                // No package identity (unpackaged run).
-                return System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "?";
-            }
+            // "1.2.3+abcdef0": drop the commit the SDK appends.
+            int plus = informational.IndexOf('+', StringComparison.Ordinal);
+            return plus < 0 ? informational : informational[..plus];
         }
+        return assembly.GetName().Version?.ToString(3) ?? "?";
     }
 
     public Task<DeviceReport> BuildAsync() => BuildAsync(testQueries: false);

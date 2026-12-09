@@ -19,6 +19,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the version comes from the latest v* tag (build/Versioning.targets)
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -27,6 +29,19 @@ jobs:
       - name: Build
         shell: pwsh
         run: dotnet build "Wireless Battery Monitor Widget.csproj" -c Debug -p:Platform=x64
+
+      - name: Check the version
+        shell: pwsh
+        run: |
+          # The package version must come from the git tag, not from the placeholder in Package.appxmanifest.
+          $describe = git describe --tags --long --match "v[0-9]*"
+          if ($describe -notmatch '^v(\d+\.\d+\.\d+)-(\d+)-g') { throw "git describe gave '$describe'" }
+          $expected = "$($Matches[1]).$($Matches[2])"
+          $manifest = Get-ChildItem bin -Recurse -Filter AppxManifest.xml | Select-Object -First 1
+          if (-not $manifest) { throw 'No AppxManifest.xml under bin' }
+          $actual = ([xml](Get-Content $manifest.FullName -Raw)).Package.Identity.Version
+          Write-Host "git describe: $describe; package version: $actual ($($manifest.FullName))"
+          if ($actual -ne $expected) { throw "Package version $actual, expected $expected" }
 
       - name: Test
         shell: pwsh

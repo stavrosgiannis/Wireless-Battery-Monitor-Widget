@@ -324,6 +324,14 @@ Builds (`Wireless Battery Monitor Widget.csproj`):
   -p:AppxPackageSigningEnabled=false`, then `signtool sign` with the PFX (self-contained, so installing
   needs no framework packages). The manifest's `Publisher` must equal the certificate subject.
 
+Version: `build/Versioning.targets` (imported by the csproj) takes `-p:Version` when given, otherwise
+`git describe` of the latest `v*` tag: `1.2.3` on the tag, `1.2.3-dev.4` four commits later, `0.0.0-dev`
+without git or tag. It sets AssemblyVersion/FileVersion/InformationalVersion and stamps the MSIX package
+version (`1.2.3.0`, dev builds `1.2.3.4`) into a copy of `Package.appxmanifest` in `obj\versioned\`; the
+checked-in manifest keeps a placeholder. The app shows InformationalVersion without the commit
+(`DeviceReportBuilder.AppVersion`, settings footer and device report). `build.yml` checks out the full history
+so the tag is found and fails when the built package version does not match `git describe`.
+
 `release.yml` (tag `v1.2.3` or "Run workflow" with a version): per architecture (x64, arm64) a portable
 ZIP (`WirelessBatteryMonitor-<version>-win-<arch>.zip` with LICENSE.txt and README.txt) and, when the
 secrets `MSIX_CERT_PFX_BASE64` / `MSIX_CERT_PASSWORD` exist, a signed `.msix` (package version
