@@ -113,4 +113,8 @@ public class SteelSeriesStatusTests
         Assert.Equal(SteelSeriesStatus.ToDevice(NovaProPath, Status(6, 4, 8)),
             SteelSeriesStatus.ToDevice(NovaProPath, Status(6, 4, 8)));
     }
+
+    [Fact]
+    public void Stations_are_polled_often_enough_to_notice_a_headset_switched_off_within_seconds() =>
+        Assert.True(SteelSeriesDevices.PollInterval <= TimeSpan.FromSeconds(5));
 }

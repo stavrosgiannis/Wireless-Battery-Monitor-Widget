@@ -13,6 +13,13 @@ internal static class SteelSeriesDevices
 {
     public const ushort VendorId = 0x1038;
 
+    /// <summary>
+    /// How often the stations are asked. Short, because the Nova Pro base station pushes nothing: a headset
+    /// switched off or on (with the station still plugged in) only shows up at the next poll. One status
+    /// request per station, the same SteelSeries GG sends all the time.
+    /// </summary>
+    public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
+
     /// <summary>Vendor-defined status collection of the Nova generation (Nova Pro, Nova 7/5/3P, Arctis 7+, GameBuds).</summary>
     private const ushort NovaUsagePage = 0xFFC0;
     private const ushort NovaUsage = 0x0001;

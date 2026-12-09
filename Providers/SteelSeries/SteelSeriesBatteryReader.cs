@@ -11,4 +11,4 @@ namespace Wireless_Battery_Monitor_Widget.Providers.SteelSeries;
 internal sealed class SteelSeriesBatteryReader() : HidProtocolReader(
     new ProviderInfo("steelseries", "SteelSeries", ProviderCapabilities.ChargingState | ProviderCapabilities.ExtraBatteries),
     SteelSeriesDevices.Table, SteelSeriesDevices.Protocols, WindowsHidTransport.Instance,
-    safetyPollInterval: TimeSpan.FromSeconds(30)); // short: the Nova Pro base pushes no changes
+    safetyPollInterval: SteelSeriesDevices.PollInterval);
