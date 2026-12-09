@@ -1,1 +1,111 @@
+<div align="center">
+
+<img src="docs/images/pill.png" alt="Battery pill on the Windows 11 taskbar" width="420" />
+
 # Wireless Battery Monitor Widget
+
+**The battery level of your wireless mouse, headset and keyboard, right on the Windows 11 taskbar.**
+
+![Windows 11](https://img.shields.io/badge/Windows%2011-0078D4?style=for-the-badge&logo=windows11&logoColor=white)
+![.NET 10](https://img.shields.io/badge/.NET%2010-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)
+![WinUI 3](https://img.shields.io/badge/WinUI%203-0063B1?style=for-the-badge&logo=windows&logoColor=white)
+![C#](https://img.shields.io/badge/C%23-239120?style=for-the-badge&logo=csharp&logoColor=white)
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge)](LICENSE)
+
+[Features](#-features) · [Supported devices](#-supported-devices) · [Screenshots](#-screenshots) · [Build](#-build--run) · [Architecture](#-architecture) · [Request a device](#-your-device-is-missing)
+
+</div>
+
+---
+
+## ✨ Features
+
+| | |
+|---|---|
+| 🔋 **Taskbar pill** | A compact pill on the taskbar shows every connected device with its icon, a battery icon and the percentage. Hover for the device name. |
+| ⚡ **Charging state** | A green battery with a bolt inside while a device charges. Orange and red when the battery runs low. |
+| 🔄 **Live updates** | Event-driven: plugging in, unplugging, switching between cable and wireless, battery and charging changes show up immediately. No busy polling. |
+| 🖱️ **Drag it anywhere** | Drag the pill along the taskbar, also onto the taskbars of other monitors. It only goes into free gaps and moves aside when new app buttons need room. |
+| 🪟 **App window** | Click the pill or the tray icon for a small window with the tabs *Devices*, *General* and *Appearance*. |
+| 🔔 **Notifications** | Windows notifications for low battery, connect / disconnect and "fully charged". The pill can pulse while a battery is low. |
+| 🎨 **Appearance** | Light / dark / system theme, framed, frameless or capsule style, one row or a 2×2 grid, horizontal or vertical battery, background opacity, icon size, connect effects and sounds, your own battery colors. |
+| 🌍 **German & English** | Follows the Windows language or can be set manually. |
+| 🔒 **Offline** | Works completely offline and collects no data. |
+
+## 🎧 Supported devices
+
+| Source | How | Devices |
+|---|---|---|
+| **Bluetooth** | Windows battery property, GATT Battery Service as fallback | Every Bluetooth device that reports its battery level to Windows |
+| **Logitech** | HID++ 2.0 via the receiver or the USB cable | LIGHTSPEED, Bolt and Unifying devices, e.g. G502 X PLUS |
+| **SteelSeries** | Status query on the base station | Arctis Nova Pro Wireless (incl. the spare battery in the base) |
+
+New vendors are added as self-contained providers, see [How to add a provider](ARCHITECTURE.md#how-to-add-a-new-provider).
+
+## 📸 Screenshots
+
+<div align="center">
+
+| Devices | General | Appearance |
+|:---:|:---:|:---:|
+| <img src="docs/images/window-devices.png" width="260" alt="Devices tab" /> | <img src="docs/images/window-general.png" width="260" alt="General tab" /> | <img src="docs/images/window-appearance.png" width="260" alt="Appearance tab" /> |
+
+</div>
+
+## 🛠️ Build & run
+
+**Requirements**
+
+- Windows 11
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- Visual Studio with the *WinUI application development* workload (optional, for F5 debugging)
+
+**Run from the command line**
+
+```powershell
+git clone https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget.git
+cd Wireless-Battery-Monitor-Widget
+dotnet run -p:Platform=x64 -p:WinAppRunDevTools=off
+```
+
+The app is a packaged (MSIX) WinUI 3 app. `dotnet run` registers it with a development identity, after which it can also be started from the Start menu. Starting the `.exe` from `bin\` directly does not work, because the app needs its package identity.
+
+> [!TIP]
+> `-p:WinAppRunDevTools=off` hides the developer tools button that would otherwise sit on top of the pill.
+
+**Visual Studio:** open `Wireless Battery Monitor Widget.slnx`, choose `x64` and press <kbd>F5</kbd>.
+
+## 🧭 Usage
+
+- **Click** the pill or the tray icon to open the app window, click again or press <kbd>Esc</kbd> to close it.
+- **Drag** the pill with the left mouse button to move it along the taskbar or to another monitor.
+- **Right-click** the tray icon for *Open window*, *Refresh now*, *Start with Windows*, *Reset position* and *Quit*.
+
+## 🏗️ Architecture
+
+```
+Core/            model + provider contract (no UI, no vendor code)
+Providers/       Bluetooth/, Logitech/, SteelSeries/ – one folder per source
+Infrastructure/  shared HID transport, device watchers, input listeners
+Composition/     the only place that registers concrete providers (DI)
+UI/              taskbar pill, app window, views, controls
+Interop/         Win32: taskbars, UI Automation, tray icon, theme
+Services/        settings, notifications, autostart, language, diagnostics
+```
+
+Providers deliver devices, `BatteryMonitor` merges them, and the UI only ever sees the merged list. Details, data flow and the per-provider event table are in **[ARCHITECTURE.md](ARCHITECTURE.md)**.
+
+## 🙋 Your device is missing?
+
+Open the app window → *General* → **Request compatibility** → *Create request on GitHub*. The app opens a pre-filled issue with the technical data needed to add your device (VID/PID, HID usages, Bluetooth class). No serial numbers, paths or names are included, and nothing is sent without you clicking *Submit* on GitHub.
+
+You can also [open a device request](../../issues/new?template=device-request.yml) by hand.
+
+## 🙏 Credits
+
+- [HeadsetControl](https://github.com/Sapd/HeadsetControl) and [Linux-Arctis-Manager](https://github.com/elegos/Linux-Arctis-Manager) for documenting the SteelSeries base station protocol
+- [WinUIEx](https://github.com/dotMorten/WinUIEx) for the transparent window backdrop
+
+## 📄 License
+
+This project is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE) for the full text.
