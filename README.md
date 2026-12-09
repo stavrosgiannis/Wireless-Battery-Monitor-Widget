@@ -10,16 +10,19 @@
 ![.NET 10](https://img.shields.io/badge/.NET%2010-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)
 ![WinUI 3](https://img.shields.io/badge/WinUI%203-0063B1?style=for-the-badge&logo=windows&logoColor=white)
 ![C#](https://img.shields.io/badge/C%23-239120?style=for-the-badge&logo=csharp&logoColor=white)
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge)](LICENSE)
 
-[Features](#-features) · [Supported devices](#-supported-devices) · [Screenshots](#-screenshots) · [Build](#-build--run) · [Architecture](#-architecture) · [Request a device](#-your-device-is-missing)
+[Features](#features) · [Supported devices](#supported-devices) · [Screenshots](#screenshots) · [Build](#build) · [Architecture](#architecture) · [Request a device](#request-a-device)
 
 </div>
 
 ---
 
+<a id="features"></a>
+
 ## ✨ Features
 
-| | |
+| Feature | What it does |
 |---|---|
 | 🔋 **Taskbar pill** | A compact pill on the taskbar shows every connected device with its icon, a battery icon and the percentage. Hover for the device name. |
 | ⚡ **Charging state** | A green battery with a bolt inside while a device charges. Orange and red when the battery runs low. |
@@ -31,6 +34,8 @@
 | 🌍 **German & English** | Follows the Windows language or can be set manually. |
 | 🔒 **Offline** | Works completely offline and collects no data. |
 
+<a id="supported-devices"></a>
+
 ## 🎧 Supported devices
 
 | Source | How | Devices |
@@ -41,6 +46,8 @@
 
 New vendors are added as self-contained providers, see [How to add a provider](ARCHITECTURE.md#how-to-add-a-new-provider).
 
+<a id="screenshots"></a>
+
 ## 📸 Screenshots
 
 <div align="center">
@@ -50,6 +57,8 @@ New vendors are added as self-contained providers, see [How to add a provider](A
 | <img src="docs/images/window-devices.png" width="260" alt="Devices tab" /> | <img src="docs/images/window-general.png" width="260" alt="General tab" /> | <img src="docs/images/window-appearance.png" width="260" alt="Appearance tab" /> |
 
 </div>
+
+<a id="build"></a>
 
 ## 🛠️ Build & run
 
@@ -74,11 +83,15 @@ The app is a packaged (MSIX) WinUI 3 app. `dotnet run` registers it with a devel
 
 **Visual Studio:** open `Wireless Battery Monitor Widget.slnx`, choose `x64` and press <kbd>F5</kbd>.
 
+<a id="usage"></a>
+
 ## 🧭 Usage
 
 - **Click** the pill or the tray icon to open the app window, click again or press <kbd>Esc</kbd> to close it.
 - **Drag** the pill with the left mouse button to move it along the taskbar or to another monitor.
 - **Right-click** the tray icon for *Open window*, *Refresh now*, *Start with Windows*, *Reset position* and *Quit*.
+
+<a id="architecture"></a>
 
 ## 🏗️ Architecture
 
@@ -94,13 +107,23 @@ Services/        settings, notifications, autostart, language, diagnostics
 
 Providers deliver devices, `BatteryMonitor` merges them, and the UI only ever sees the merged list. Details, data flow and the per-provider event table are in **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 
+<a id="request-a-device"></a>
+
 ## 🙋 Your device is missing?
 
 Open the app window → *General* → **Request compatibility** → *Create request on GitHub*. The app opens a pre-filled issue with the technical data needed to add your device (VID/PID, HID usages, Bluetooth class). No serial numbers, paths or names are included, and nothing is sent without you clicking *Submit* on GitHub.
 
 You can also [open a device request](../../issues/new?template=device-request.yml) by hand.
 
+<a id="credits"></a>
+
 ## 🙏 Credits
 
 - [HeadsetControl](https://github.com/Sapd/HeadsetControl) and [Linux-Arctis-Manager](https://github.com/elegos/Linux-Arctis-Manager) for documenting the SteelSeries base station protocol
 - [WinUIEx](https://github.com/dotMorten/WinUIEx) for the transparent window backdrop
+
+<a id="license"></a>
+
+## 📄 License
+
+This project is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE) for the full text.
