@@ -90,6 +90,21 @@
     <value>Lädt</value>
     <comment>Device card</comment>
   </data>
+  <data name="DeviceUnconfirmed" xml:space="preserve">
+    <value>Modell noch nicht bestätigt</value>
+  </data>
+  <data name="DeviceUnconfirmedTooltip" xml:space="preserve">
+    <value>Dieses Modell wurde noch nicht mit der App getestet. Wenn der Akkustand nicht stimmt, melde es bitte unter Allgemein → Kompatibilität anfragen.</value>
+  </data>
+  <data name="QueryTestButton.Content" xml:space="preserve">
+    <value>Akku-Abfrage testen</value>
+  </data>
+  <data name="QueryTestRunning" xml:space="preserve">
+    <value>Frage die bekannten Geräte ab …</value>
+  </data>
+  <data name="QueryTestButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Fragt jedes erkannte Gerät einmal nach seinem Akkustand (nur Leseabfragen) und hängt die Antworten an den Bericht an.</value>
+  </data>
   <data name="DeviceNoLevel" xml:space="preserve">
     <value>Kein Akkuwert verfügbar</value>
     <comment>Tooltip</comment>

@@ -287,6 +287,7 @@
                         IsTextSelectionEnabled="True"
                         TextWrapping="Wrap" />
                     <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button x:Name="QueryTestButton" x:Uid="QueryTestButton" Click="QueryTestButton_Click" />
                         <Button x:Name="CopyReportButton" x:Uid="CopyReportButton" Click="CopyReportButton_Click" />
                         <TextBlock x:Name="CopyStatus" VerticalAlignment="Center" Style="{StaticResource DescriptionStyle}" />
                     </StackPanel>

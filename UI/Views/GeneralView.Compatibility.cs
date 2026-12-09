@@ -16,6 +16,8 @@ public sealed partial class GeneralView
 {
     private const int MaxModelsShown = 4;
     private DeviceReport? _report;
+    /// <summary>Set by "Akku-Abfrage testen": later reports (and the issue) include the query test too.</summary>
+    private bool _testQueries;
 
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
@@ -94,10 +96,11 @@ public sealed partial class GeneralView
     /// <summary>Collects the report afresh (devices may have changed) and shows it in the expander.</summary>
     private async Task<DeviceReport?> LoadReportAsync()
     {
-        ReportText.Text = Strings.Get("ReportCollecting");
+        ReportText.Text = Strings.Get(_testQueries ? "QueryTestRunning" : "ReportCollecting");
         try
         {
-            _report = await Task.Run(_services!.Reports.BuildAsync);
+            bool testQueries = _testQueries;
+            _report = await Task.Run(() => _services!.Reports.BuildAsync(testQueries));
             ReportText.Text = _report.ToText();
             return _report;
         }
@@ -106,6 +109,22 @@ public sealed partial class GeneralView
             Debug.WriteLine($"[Compatibility] Report failed: {ex}");
             ReportText.Text = Strings.Get("ReportFailed");
             return null;
+        }
+    }
+
+    private async void QueryTestButton_Click(object sender, RoutedEventArgs e)
+    {
+        QueryTestButton.IsEnabled = false;
+        try
+        {
+            _testQueries = true;
+            CopyStatus.Text = Strings.Get("QueryTestRunning");
+            await LoadReportAsync();
+            CopyStatus.Text = "";
+        }
+        finally
+        {
+            QueryTestButton.IsEnabled = true;
         }
     }
 

@@ -41,6 +41,7 @@ internal static class DeviceCard
         text.Children.Add(CreateDetailLine(device, styles));
         foreach (var extra in device.ExtraBatteries)
             text.Children.Add(CreateExtraBatteryLine(extra, styles));
+        if (device.Unconfirmed) text.Children.Add(CreateUnconfirmedLine(styles));
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
 
@@ -76,6 +77,16 @@ internal static class DeviceCard
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 2, 0, 0) };
         line.Children.Add(BatteryIcon.Create(percent, isCharging, ExtraIconSize, styles.Look));
         line.Children.Add(Secondary(ExtraBatteryText(extra), styles));
+        return line;
+    }
+
+    /// <summary>"ⓘ Modell noch nicht bestätigt", with a tooltip that asks for a report if the value looks wrong.</summary>
+    private static FrameworkElement CreateUnconfirmedLine(Styles styles)
+    {
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 2, 0, 0) };
+        line.Children.Add(new FontIcon { Glyph = Glyphs.Info, FontSize = ExtraIconSize, Opacity = 0.8 });
+        line.Children.Add(Secondary(Strings.Get("DeviceUnconfirmed"), styles));
+        ToolTipService.SetToolTip(line, Strings.Get("DeviceUnconfirmedTooltip"));
         return line;
     }
 
@@ -136,6 +147,7 @@ internal static class DeviceCard
             if (battery.IsCharging == true) parts.Add(Strings.Get("DeviceCharging"));
         }
         parts.AddRange(device.ExtraBatteries.Select(ExtraBatteryText));
+        if (device.Unconfirmed) parts.Add(Strings.Get("DeviceUnconfirmed"));
         return string.Join(", ", parts);
     }
 

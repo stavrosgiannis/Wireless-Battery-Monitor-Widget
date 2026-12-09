@@ -107,6 +107,7 @@ internal partial class HidProtocolReader : IWatchingBatteryReader
             }
             RememberReplies(path, protocol, device, replies);
             var read = protocol.ToDevice(device, path, replies);
+            if (read is not null && device.Support == SupportLevel.Untested) read = read with { Unconfirmed = true };
             if (protocol.KeepLastWhenSilent)
             {
                 if (read is null) _lastDevices.TryRemove(path, out _);
