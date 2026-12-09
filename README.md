@@ -10,7 +10,6 @@
 ![.NET 10](https://img.shields.io/badge/.NET%2010-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)
 ![WinUI 3](https://img.shields.io/badge/WinUI%203-0063B1?style=for-the-badge&logo=windows&logoColor=white)
 ![C#](https://img.shields.io/badge/C%23-239120?style=for-the-badge&logo=csharp&logoColor=white)
-[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge)](LICENSE)
 
 [Features](#-features) · [Supported devices](#-supported-devices) · [Screenshots](#-screenshots) · [Build](#-build--run) · [Architecture](#-architecture) · [Request a device](#-your-device-is-missing)
 
@@ -105,7 +104,3 @@ You can also [open a device request](../../issues/new?template=device-request.ym
 
 - [HeadsetControl](https://github.com/Sapd/HeadsetControl) and [Linux-Arctis-Manager](https://github.com/elegos/Linux-Arctis-Manager) for documenting the SteelSeries base station protocol
 - [WinUIEx](https://github.com/dotMorten/WinUIEx) for the transparent window backdrop
-
-## 📄 License
-
-This project is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE) for the full text.
