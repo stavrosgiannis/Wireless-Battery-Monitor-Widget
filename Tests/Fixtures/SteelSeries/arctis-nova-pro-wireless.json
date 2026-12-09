@@ -1,0 +1,55 @@
+{
+  "model": "Arctis Nova Pro Wireless",
+  "vendorId": "1038",
+  "productId": "12E0",
+  "usagePage": "FFC0",
+  "usage": "0001",
+  "reportLength": 64,
+  "source": "Status reply layout as documented by HeadsetControl and Linux-Arctis-Manager; no capture from a user yet",
+  "cases": [
+    {
+      "name": "online, full, no spare battery",
+      "request": "06B0",
+      "reply": "06B00000000008000000000000000008",
+      "percent": 100,
+      "charging": false
+    },
+    {
+      "name": "online, 6 of 8, spare 4 of 8 charging in the slot",
+      "reply": "06B00000000006040000000000000008",
+      "percent": 75,
+      "charging": false,
+      "extra": [ { "kind": "ChargingSlot", "percent": 50, "charging": true } ]
+    },
+    {
+      "name": "charging by cable, 2 of 8, spare full",
+      "reply": "06B00000000002080000000000000002",
+      "percent": 25,
+      "charging": true,
+      "extra": [ { "kind": "ChargingSlot", "percent": 100, "charging": false } ]
+    },
+    {
+      "name": "empty headset",
+      "reply": "06B00000000000000000000000000008",
+      "percent": 0,
+      "charging": false
+    },
+    {
+      "name": "unknown headset state: charging unknown",
+      "reply": "06B00000000005000000000000000005",
+      "percent": 62,
+      "charging": null
+    },
+    {
+      "name": "level above 8 counts as full, garbage slot level hidden",
+      "reply": "06B00000000009FF0000000000000008",
+      "percent": 100,
+      "charging": false
+    },
+    {
+      "name": "headset switched off",
+      "reply": "06B00000000008000000000000000001",
+      "offline": true
+    }
+  ]
+}

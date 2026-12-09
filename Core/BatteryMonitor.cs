@@ -47,7 +47,7 @@ public sealed class BatteryMonitor : IDisposable
         // Subscribers only enqueue work on their dispatcher, so this cannot deadlock.
         lock (_gate)
         {
-            var merged = Merge(_providers.SelectMany(p => p.Devices));
+            var merged = Merge(_providers.SelectMany((p, index) => p.Devices.Select(d => (index, d))));
             LastUpdated = DateTime.Now;
             // A change hidden by the merge (e.g. a duplicate) would only make the UI rebuild for nothing.
             if (merged.SequenceEqual(_devices)) return;
@@ -56,12 +56,44 @@ public sealed class BatteryMonitor : IDisposable
         }
     }
 
-    /// <summary>Drops duplicates (same id from two providers, first one wins) and sorts mouse, keyboard, headset, …</summary>
-    private static List<WirelessDevice> Merge(IEnumerable<WirelessDevice> devices) => devices
-        .DistinctBy(d => d.Id, StringComparer.OrdinalIgnoreCase)
-        .OrderBy(d => d.Kind == DeviceKind.Unknown ? int.MaxValue : (int)d.Kind)
-        .ThenBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase)
-        .ToList();
+    /// <summary>
+    /// Drops duplicates and sorts mouse, keyboard, headset, … then by name. A duplicate is the same id from two
+    /// providers (the first provider wins), or one physical device that two providers see under different ids,
+    /// e.g. a headset paired over Bluetooth that is also on its 2.4 GHz base station. Those are recognized by
+    /// kind and name; the reading that tells more (a level, then a charging state) stays, ties go to the first
+    /// provider. Devices of one provider are never merged with each other (two identical headsets stay two).
+    /// </summary>
+    /// <param name="devices">Every device with the index of the provider that reported it.</param>
+    internal static List<WirelessDevice> Merge(IEnumerable<(int Provider, WirelessDevice Device)> devices)
+    {
+        var unique = devices.DistinctBy(t => t.Device.Id, StringComparer.OrdinalIgnoreCase).ToList();
+        var dropped = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var group in unique.Where(t => SameDeviceKey(t.Device) is not null).GroupBy(t => SameDeviceKey(t.Device)))
+        {
+            if (group.Select(t => t.Provider).Distinct().Count() < 2) continue;
+            int keep = group.OrderByDescending(t => Information(t.Device)).ThenBy(t => t.Provider).First().Provider;
+            foreach (var (provider, device) in group)
+                if (provider != keep) dropped.Add(device.Id);
+        }
+
+        return unique
+            .Select(t => t.Device)
+            .Where(d => !dropped.Contains(d.Id))
+            .OrderBy(d => d.Kind == DeviceKind.Unknown ? int.MaxValue : (int)d.Kind)
+            .ThenBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>Kind plus the name's letters and digits ("Arctis Nova Pro Wireless" → "arctisnovaprowireless"); null: never merged.</summary>
+    private static (DeviceKind, string)? SameDeviceKey(WirelessDevice device)
+    {
+        if (device.Kind == DeviceKind.Unknown) return null;
+        string name = string.Concat(device.Name.Where(char.IsLetterOrDigit)).ToLowerInvariant();
+        return name.Length == 0 ? null : (device.Kind, name);
+    }
+
+    private static int Information(WirelessDevice device) =>
+        device.Battery is null ? 0 : device.Battery.IsCharging is null ? 1 : 2;
 
     /// <summary>Unsubscribes only; the providers belong to the DI container, which disposes them.</summary>
     public void Dispose()

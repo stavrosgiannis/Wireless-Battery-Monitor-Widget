@@ -107,7 +107,8 @@ dotnet test --project Tests/WirelessBatteryMonitor.Tests.csproj
 
 ```
 Core/            model + provider contract (no UI, no vendor code)
-Providers/       Bluetooth/, Logitech/, SteelSeries/ – one folder per source
+Providers/       Bluetooth/, Logitech/, SteelSeries/ – one folder per source;
+                 HidProtocols/ – shared table-driven HID reader (device table + protocol per vendor)
 Infrastructure/  shared HID transport, device watchers, input listeners
 Composition/     the only place that registers concrete providers (DI)
 UI/              taskbar pill, app window, views, controls

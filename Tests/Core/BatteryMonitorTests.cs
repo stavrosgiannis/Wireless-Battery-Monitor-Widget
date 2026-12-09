@@ -123,4 +123,120 @@ public class BatteryMonitorTests
         Assert.Empty(events);
         Assert.Empty(monitor.Devices);
     }
+
+    // ---- one physical device seen by two providers ----
+
+    private static WirelessDevice Bluetooth(string id, string name, DeviceKind kind = DeviceKind.Headphones, int? percent = 70) =>
+        new(id, name, kind, ConnectionType.BluetoothClassic, percent is { } p ? new BatteryState(p, null) : null);
+
+    [Fact]
+    public void Same_device_over_bluetooth_and_vendor_protocol_shows_once_with_charging_state()
+    {
+        var bluetooth = new FakeProvider("bluetooth");
+        var vendor = new FakeProvider("vendor");
+        var (monitor, _) = Create(bluetooth, vendor);
+        bluetooth.Set(Bluetooth("bt", "Arctis Nova Pro Wireless"));
+        vendor.Set(Device("hid", percent: 75, charging: true, kind: DeviceKind.Headphones, name: "Arctis Nova Pro Wireless"));
+
+        var device = Assert.Single(monitor.Devices);
+        Assert.Equal("hid", device.Id);
+        Assert.Equal(new BatteryState(75, true), device.Battery);
+    }
+
+    [Fact]
+    public void Names_match_ignoring_case_spaces_and_punctuation()
+    {
+        var bluetooth = new FakeProvider("bluetooth");
+        var vendor = new FakeProvider("vendor");
+        var (monitor, _) = Create(bluetooth, vendor);
+        bluetooth.Set(Bluetooth("bt", "ARCTIS NOVA PRO-WIRELESS"));
+        vendor.Set(Device("hid", kind: DeviceKind.Headphones, name: "Arctis Nova Pro Wireless"));
+
+        Assert.Equal("hid", Assert.Single(monitor.Devices).Id);
+    }
+
+    [Fact]
+    public void Reading_with_a_level_wins_over_one_without()
+    {
+        var bluetooth = new FakeProvider("bluetooth");
+        var vendor = new FakeProvider("vendor");
+        var (monitor, _) = Create(bluetooth, vendor);
+        bluetooth.Set(Bluetooth("bt", "MX Master 3S", DeviceKind.Mouse));
+        vendor.Set(Device("hid", percent: null, name: "MX Master 3S"));
+
+        Assert.Equal("bt", Assert.Single(monitor.Devices).Id);
+    }
+
+    [Fact]
+    public void Equal_information_keeps_the_first_provider()
+    {
+        var a = new FakeProvider("a");
+        var b = new FakeProvider("b");
+        var (monitor, _) = Create(a, b);
+        a.Set(Device("1", name: "Same"));
+        b.Set(Device("2", name: "Same"));
+
+        Assert.Equal("1", Assert.Single(monitor.Devices).Id);
+    }
+
+    [Fact]
+    public void Different_kind_or_name_is_not_merged()
+    {
+        var bluetooth = new FakeProvider("bluetooth");
+        var vendor = new FakeProvider("vendor");
+        var (monitor, _) = Create(bluetooth, vendor);
+        bluetooth.Set(Bluetooth("bt1", "G502 X", DeviceKind.Headphones), Bluetooth("bt2", "G502"));
+        vendor.Set(Device("hid", name: "G502 X"));
+
+        Assert.Equal(3, monitor.Devices.Count);
+    }
+
+    [Fact]
+    public void Two_identical_devices_of_one_provider_both_stay()
+    {
+        var vendor = new FakeProvider("vendor");
+        var (monitor, _) = Create(vendor);
+        vendor.Set(Device("base1", kind: DeviceKind.Headphones, name: "Arctis Nova Pro Wireless"),
+            Device("base2", kind: DeviceKind.Headphones, name: "Arctis Nova Pro Wireless"));
+
+        Assert.Equal(2, monitor.Devices.Count);
+    }
+
+    [Fact]
+    public void Two_identical_headsets_on_bases_and_one_over_bluetooth_drop_only_the_bluetooth_one()
+    {
+        var bluetooth = new FakeProvider("bluetooth");
+        var vendor = new FakeProvider("vendor");
+        var (monitor, _) = Create(bluetooth, vendor);
+        bluetooth.Set(Bluetooth("bt", "Arctis Nova Pro Wireless"));
+        vendor.Set(Device("base1", kind: DeviceKind.Headphones, name: "Arctis Nova Pro Wireless"),
+            Device("base2", kind: DeviceKind.Headphones, name: "Arctis Nova Pro Wireless"));
+
+        Assert.Equal(["base1", "base2"], monitor.Devices.Select(d => d.Id).Order());
+    }
+
+    [Fact]
+    public void Unknown_kind_is_never_merged()
+    {
+        var a = new FakeProvider("a");
+        var b = new FakeProvider("b");
+        var (monitor, _) = Create(a, b);
+        a.Set(Device("1", kind: DeviceKind.Unknown, name: "Thing"));
+        b.Set(Device("2", kind: DeviceKind.Unknown, name: "Thing"));
+
+        Assert.Equal(2, monitor.Devices.Count);
+    }
+
+    [Fact]
+    public void When_the_vendor_device_goes_the_bluetooth_one_comes_back()
+    {
+        var bluetooth = new FakeProvider("bluetooth");
+        var vendor = new FakeProvider("vendor");
+        var (monitor, _) = Create(bluetooth, vendor);
+        bluetooth.Set(Bluetooth("bt", "Arctis Nova Pro Wireless"));
+        vendor.Set(Device("hid", kind: DeviceKind.Headphones, name: "Arctis Nova Pro Wireless"));
+        vendor.Set();
+
+        Assert.Equal("bt", Assert.Single(monitor.Devices).Id);
+    }
 }
