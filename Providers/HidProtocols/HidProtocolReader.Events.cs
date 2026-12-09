@@ -18,7 +18,8 @@ internal partial class HidProtocolReader
 
     private readonly Lock _watchGate = new();
     private readonly ConcurrentDictionary<string, IDisposable> _listeners = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<string, byte[]> _lastStatus = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Per path: the fingerprint of the last reply to each query, by query index.</summary>
+    private readonly ConcurrentDictionary<string, byte[][]> _lastReplies = new(StringComparer.OrdinalIgnoreCase);
     private IDisposable? _arrivals;
 
     public TimeSpan SafetyPollInterval { get; }
@@ -46,7 +47,8 @@ internal partial class HidProtocolReader
         }
     }
 
-    private void RememberStatus(string path, byte[] fingerprint) => _lastStatus[path] = fingerprint;
+    private void RememberReplies(string path, IHidBatteryProtocol protocol, DeviceDescriptor device, IReadOnlyList<byte[]> replies) =>
+        _lastReplies[path] = [.. replies.Select(r => protocol.Fingerprint(device, r))];
 
     /// <summary>Opens a listener for every newly present collection and closes the ones that went away.</summary>
     private void SyncListeners(IReadOnlyList<(string Path, DeviceDescriptor Device)> present)
@@ -60,7 +62,7 @@ internal partial class HidProtocolReader
                 listener = _transport.Listen(path, report => OnReport(path, device, report), () =>
                 {
                     if (listener is not null) _listeners.TryRemove(new KeyValuePair<string, IDisposable>(path, listener));
-                    _lastStatus.TryRemove(path, out _);
+                    _lastReplies.TryRemove(path, out _);
                     Raise(new ReaderEvent.RefreshRequested("collection lost", HidChangeDelay)); // ~2 s before PnP
                 });
                 if (listener is not null) _listeners[path] = listener;
@@ -70,21 +72,25 @@ internal partial class HidProtocolReader
         }
     }
 
-    private void OnReport(string path, DeviceDescriptor device, byte[] report)
+    private void OnReport(string path, DeviceDescriptor device, byte[] raw)
     {
         var protocol = _protocols[device.Protocol];
-        if (protocol.IsStatusReply(device, report))
+        var report = HidReport.Normalize(raw);
+        var queries = protocol.Queries(device);
+        int index = Enumerable.Range(0, queries.Count).FirstOrDefault(i => queries[i].IsReply(report), -1);
+        if (index >= 0)
         {
             // Usually the answer to our own query, already known; the vendor software's queries may bring news.
-            if (_lastStatus.TryGetValue(path, out var last) && last.SequenceEqual(protocol.Fingerprint(device, report)))
+            if (_lastReplies.TryGetValue(path, out var last) && index < last.Length
+                && last[index].SequenceEqual(protocol.Fingerprint(device, report)))
                 return;
-            Raise(new ReaderEvent.RefreshRequested("status reply with new values", ReportDelay));
+            Raise(new ReaderEvent.RefreshRequested("reply with new values", ReportDelay));
             return;
         }
 
         if (protocol.IsOtherReply(device, report)) return;
         Raise(new ReaderEvent.RefreshRequested(
-            $"unsolicited report {Convert.ToHexString(report, 0, Math.Min(report.Length, 16))}", ReportDelay));
+            $"unsolicited report {Convert.ToHexString(raw, 0, Math.Min(raw.Length, 16))}", ReportDelay));
     }
 
     private void Raise(ReaderEvent e)

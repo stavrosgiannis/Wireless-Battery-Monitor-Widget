@@ -1,0 +1,40 @@
+{
+  "model": "HyperX Cloud Alpha 2 Wireless",
+  "vendorId": "03F0",
+  "productId": "08BE",
+  "usagePage": "FF13",
+  "usage": "FF00",
+  "reportLength": 64,
+  "source": "HeadsetControl tests/test_hyperx_cloud_alpha_2_wireless.cpp",
+  "cases": [
+    {
+      "name": "connected, 93 percent",
+      "requests": [
+        "5201",
+        "5002"
+      ],
+      "replies": [
+        "530101",
+        "51025D001900611001010A"
+      ],
+      "percent": 93,
+      "charging": false
+    },
+    {
+      "name": "charging, 91 percent",
+      "replies": [
+        "530101",
+        "51025B011C00EA1001010A"
+      ],
+      "percent": 91,
+      "charging": true
+    },
+    {
+      "name": "headset not connected: battery not asked",
+      "replies": [
+        "530100"
+      ],
+      "offline": true
+    }
+  ]
+}

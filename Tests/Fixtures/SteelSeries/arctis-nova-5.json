@@ -1,0 +1,29 @@
+{
+  "model": "Arctis Nova 5",
+  "vendorId": "1038",
+  "productId": "2232",
+  "usagePage": "FFC0",
+  "usage": "0001",
+  "reportLength": 16,
+  "source": "HeadsetControl lib/devices/steelseries_arctis_nova_5.hpp",
+  "cases": [
+    {
+      "name": "80 percent",
+      "request": "00B0",
+      "reply": "B003005000",
+      "percent": 80,
+      "charging": false
+    },
+    {
+      "name": "charging",
+      "reply": "B003002301",
+      "percent": 35,
+      "charging": true
+    },
+    {
+      "name": "offline",
+      "reply": "B002000000",
+      "offline": true
+    }
+  ]
+}

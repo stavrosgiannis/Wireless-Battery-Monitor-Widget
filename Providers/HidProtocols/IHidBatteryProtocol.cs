@@ -3,28 +3,58 @@ using Wireless_Battery_Monitor_Widget.Core.Devices;
 namespace Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 
 /// <summary>
-/// The bytes of one vendor protocol: the status request and how to read its reply. Pure functions, no I/O
-/// and no state, so a protocol is tested with recorded reports alone; <see cref="HidProtocolReader"/> does the
-/// talking. A protocol only ever sends queries: never a command that changes a device setting.
+/// The bytes of one vendor protocol: the queries to send and how to read their replies. Pure functions, no
+/// I/O and no state, so a protocol is tested with recorded reports alone; <see cref="HidProtocolReader"/> does
+/// the talking. A protocol only ever sends queries: never a command that changes a device setting.
 /// </summary>
+/// <remarks>
+/// Reports reach a protocol the way hidapi (and so HeadsetControl) hands them out: a device without numbered
+/// reports gets no leading zero report id (see <see cref="HidReport.Normalize"/>). Requests are written as given,
+/// the first byte being the report id (0 for a device without numbered reports).
+/// </remarks>
 internal interface IHidBatteryProtocol
 {
     /// <summary>Stable id that device table entries name in <see cref="DeviceDescriptor.Protocol"/>.</summary>
     string Id { get; }
 
-    /// <summary>The output report that asks for the battery status (starts with the report id).</summary>
-    byte[] StatusRequest(DeviceDescriptor device);
+    /// <summary>The queries for one reading, sent in this order; each waits for its reply.</summary>
+    IReadOnlyList<HidQuery> Queries(DeviceDescriptor device);
 
-    /// <summary>True when <paramref name="report"/> is the answer to <see cref="StatusRequest"/>.</summary>
-    bool IsStatusReply(DeviceDescriptor device, byte[] report);
-
-    /// <summary>The wireless device described by a status reply; null when it is switched off or out of range.</summary>
+    /// <summary>The wireless device described by the replies; null when it is switched off or out of range.</summary>
     /// <param name="path">HID path of the collection; used as the device id.</param>
-    WirelessDevice? ToDevice(DeviceDescriptor device, string path, byte[] reply);
+    /// <param name="replies">One reply per query, in the order of <see cref="Queries"/>; fewer when a query's
+    /// <see cref="HidQuery.StopIf"/> ended the reading early.</param>
+    WirelessDevice? ToDevice(DeviceDescriptor device, string path, IReadOnlyList<byte[]> replies);
 
-    /// <summary>The bytes of a status reply that matter, to tell whether a reply seen by a listener brings news.</summary>
+    /// <summary>The bytes of one reply that matter, to tell whether a reply seen by a listener brings news.</summary>
     byte[] Fingerprint(DeviceDescriptor device, byte[] reply);
 
-    /// <summary>True for an answer to another query (e.g. from the vendor's own software), which carries no news.</summary>
+    /// <summary>True for a report that carries no news (an answer to another program's other query, a keep-alive).</summary>
     bool IsOtherReply(DeviceDescriptor device, byte[] report);
+}
+
+/// <summary>One query: the output report to send and how to recognize its reply among other input reports.</summary>
+/// <param name="StopIf">True for a reply after which the remaining queries are pointless (e.g. "headset offline");
+/// <see cref="IHidBatteryProtocol.ToDevice"/> then gets only the replies so far.</param>
+internal sealed record HidQuery(byte[] Request, Func<byte[], bool> IsReply, Func<byte[], bool>? StopIf = null);
+
+internal static class HidReport
+{
+    /// <summary>
+    /// Drops the leading zero report id that Windows puts before the data of a device without numbered reports,
+    /// so offsets are the same as in hidapi-based projects.
+    /// </summary>
+    public static byte[] Normalize(byte[] report) => report is [0, ..] ? report[1..] : report;
+
+    /// <summary>True when <paramref name="report"/> is at least <paramref name="minLength"/> long and starts with <paramref name="prefix"/>.</summary>
+    public static bool StartsWith(byte[] report, ReadOnlySpan<byte> prefix, int minLength = 0) =>
+        report.Length >= Math.Max(minLength, prefix.Length) && report.AsSpan(0, prefix.Length).SequenceEqual(prefix);
+
+    /// <summary>The bytes at <paramref name="offsets"/> (0 past the end).</summary>
+    public static byte[] Pick(byte[] report, params int[] offsets) =>
+        [.. offsets.Select(o => o >= 0 && o < report.Length ? report[o] : (byte)0)];
+
+    /// <summary><paramref name="raw"/> scaled from min..max to 0..100, clamped.</summary>
+    public static int Percent(int raw, int min, int max) =>
+        max <= min ? 0 : Math.Clamp((raw - min) * 100 / (max - min), 0, 100);
 }

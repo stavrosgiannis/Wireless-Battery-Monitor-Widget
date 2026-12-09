@@ -1,0 +1,35 @@
+{
+  "model": "Arctis Nova Pro Omni",
+  "vendorId": "1038",
+  "productId": "2290",
+  "usagePage": "FFC0",
+  "usage": "0001",
+  "reportLength": 64,
+  "source": "HeadsetControl tests/test_protocols.cpp testSteelSeriesNovaProOmniBattery (captured on Linux)",
+  "cases": [
+    {
+      "name": "48 percent, online",
+      "request": "01B0",
+      "reply": "01B000000401303C0801000A0500080803",
+      "percent": 48,
+      "charging": false
+    },
+    {
+      "name": "charging by cable",
+      "reply": "01B000000401303C0801000A0500080203",
+      "percent": 48,
+      "charging": true
+    },
+    {
+      "name": "full",
+      "reply": "01B000000401643C0801000A0500080803",
+      "percent": 100,
+      "charging": false
+    },
+    {
+      "name": "offline",
+      "reply": "01B000000401303C0801000A0500080103",
+      "offline": true
+    }
+  ]
+}

@@ -3,6 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Wireless_Battery_Monitor_Widget.Core;
 using Wireless_Battery_Monitor_Widget.Core.Providers;
 using Wireless_Battery_Monitor_Widget.Providers.Bluetooth;
+using Wireless_Battery_Monitor_Widget.Providers.Corsair;
+using Wireless_Battery_Monitor_Widget.Providers.HyperX;
 using Wireless_Battery_Monitor_Widget.Providers.Logitech;
 using Wireless_Battery_Monitor_Widget.Providers.SteelSeries;
 
@@ -17,7 +19,10 @@ internal static class ProviderRegistration
     public static IServiceCollection AddBatteryProviders(this IServiceCollection services) => services
         .AddProvider<BluetoothBatteryProvider>()
         .AddReader<LogitechBatteryReader>()
+        .AddReader<LogitechHeadsetReader>()
         .AddReader<SteelSeriesBatteryReader>()
+        .AddReader<HyperXBatteryReader>()
+        .AddReader<CorsairBatteryReader>()
         .AddSingleton<BatteryMonitor>();
 
     /// <summary>Registers a provider that schedules itself (watchers, push notifications).</summary>

@@ -24,6 +24,9 @@ internal sealed record DeviceDescriptor(
 {
     /// <summary>Protocol-specific variant (a report layout, a transaction id, …); 0 when the protocol has none.</summary>
     public int Variant { get; init; }
+
+    /// <summary>How the wireless device reaches the collection: a USB receiver (default) or a base station.</summary>
+    public ConnectionType Connection { get; init; } = ConnectionType.UsbReceiver;
 }
 
 /// <summary>How well a table entry is confirmed.</summary>

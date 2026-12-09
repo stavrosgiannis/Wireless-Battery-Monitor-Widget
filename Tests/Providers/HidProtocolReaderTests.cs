@@ -2,6 +2,7 @@ using Microsoft.Extensions.Time.Testing;
 using Wireless_Battery_Monitor_Widget.Core.Devices;
 using Wireless_Battery_Monitor_Widget.Core.Providers;
 using Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
+using Wireless_Battery_Monitor_Widget.Providers.HyperX;
 using Wireless_Battery_Monitor_Widget.Providers.SteelSeries;
 using Wireless_Battery_Monitor_Widget.Tests.Fakes;
 
@@ -286,5 +287,74 @@ public class HidProtocolReaderTests
         reader.StopWatching();
         Assert.Equal(0, _transport.WatchCount);
         Assert.True(Assert.Single(_transport.Listeners).Disposed);
+    }
+
+    // ---- several queries, Windows report ids ----
+
+    private const string Nova7 = @"\\?\HID#VID_1038&PID_22A1&MI_03#7&fff&0&0000#{x}";
+    private const string Alpha2 = @"\\?\HID#VID_03F0&PID_08BE&MI_02#7&ggg&0&0000#{x}";
+
+    [Fact]
+    public async Task Leading_zero_report_id_from_windows_is_dropped_before_decoding()
+    {
+        var headset = _transport.Add(Nova7, UsagePage, Usage);
+        headset.Answer = request => request is [0x00, 0xB0] ? [[0x00, 0xB0, 0x00, 0x3F, 0x03]] : [];
+        var device = Assert.Single(await Read(CreateReader()));
+        Assert.Equal(new BatteryState(63, false), device.Battery);
+    }
+
+    private HidProtocolReader HyperXReader()
+    {
+        var reader = new HidProtocolReader(new ProviderInfo("hyperx", "HyperX", ProviderCapabilities.None),
+            HyperXDevices.Table, HyperXDevices.Protocols, _transport, TimeSpan.FromSeconds(60), time: _time);
+        reader.Changed += (_, e) => _events.Add(e);
+        return reader;
+    }
+
+    [Fact]
+    public async Task Queries_are_sent_in_order_and_all_replies_decoded()
+    {
+        var station = _transport.Add(Alpha2, 0xFF13, 0xFF00);
+        station.Answer = request => request switch
+        {
+            [0x52, 0x01, ..] => [[0xFF, 0x00], [0x53, 0x01, 0x01]], // an acknowledgement first
+            [0x50, 0x02, ..] => [[0x51, 0x02, 0x5B, 0x01]],
+            _ => [],
+        };
+        var device = Assert.Single(await Read(HyperXReader()));
+
+        Assert.Equal(new BatteryState(91, true), device.Battery);
+        Assert.Equal([[0x52, 0x01], [0x50, 0x02]], station.Requests);
+    }
+
+    [Fact]
+    public async Task A_stopping_reply_skips_the_remaining_queries()
+    {
+        var station = _transport.Add(Alpha2, 0xFF13, 0xFF00);
+        station.Answer = request => request is [0x52, 0x01, ..] ? [[0x53, 0x01, 0x00]] : [];
+        Assert.Empty(await Read(HyperXReader()));
+        Assert.Single(station.Requests);
+    }
+
+    [Fact]
+    public async Task Listener_compares_each_reply_with_the_one_to_the_same_query()
+    {
+        var station = _transport.Add(Alpha2, 0xFF13, 0xFF00);
+        station.Answer = request => request switch
+        {
+            [0x52, 0x01, ..] => [[0x53, 0x01, 0x01]],
+            [0x50, 0x02, ..] => [[0x51, 0x02, 0x40, 0x00]],
+            _ => [],
+        };
+        var reader = HyperXReader();
+        reader.StartWatching();
+        await Read(reader);
+
+        _transport.Push(Alpha2, [0x53, 0x01, 0x01]);
+        _transport.Push(Alpha2, [0x51, 0x02, 0x40, 0x00]);
+        _transport.Push(Alpha2, [0xFF, 0x01]); // acknowledgement: no news
+        Assert.Empty(_events);
+        _transport.Push(Alpha2, [0x51, 0x02, 0x3F, 0x00]);
+        Assert.Single(_events);
     }
 }

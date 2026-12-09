@@ -1,0 +1,34 @@
+{
+  "model": "G733",
+  "vendorId": "046D",
+  "productId": "0AB5",
+  "usagePage": "FF43",
+  "usage": "0202",
+  "reportLength": 20,
+  "source": "HeadsetControl lib/devices/logitech_g633_g933_935.hpp, protocols/logitech_calibrations.hpp (G633 curve)",
+  "cases": [
+    {
+      "name": "3900 mV, discharging",
+      "request": "11FF080A",
+      "reply": "11FF080A0F3C0100000000000000000000000000",
+      "percent": 70,
+      "charging": false
+    },
+    {
+      "name": "full voltage, charging",
+      "reply": "11FF080A10360300000000000000000000000000",
+      "percent": 100,
+      "charging": true
+    },
+    {
+      "name": "HID++ error: headset off",
+      "reply": "11FFFF080A050000000000000000000000000000",
+      "offline": true
+    },
+    {
+      "name": "implausible voltage: off",
+      "reply": "11FF080A04B00100000000000000000000000000",
+      "offline": true
+    }
+  ]
+}

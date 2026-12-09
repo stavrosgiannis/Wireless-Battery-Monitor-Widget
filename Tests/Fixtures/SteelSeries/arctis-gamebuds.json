@@ -1,0 +1,29 @@
+{
+  "model": "Arctis GameBuds",
+  "vendorId": "1038",
+  "productId": "230A",
+  "usagePage": "FFC0",
+  "usage": "0001",
+  "reportLength": 0,
+  "source": "HeadsetControl lib/devices/steelseries_arctis_gamebuds.hpp",
+  "cases": [
+    {
+      "name": "both out, lower level wins",
+      "request": "00B0",
+      "reply": "B0000003034640",
+      "percent": 64,
+      "charging": false
+    },
+    {
+      "name": "only left out",
+      "reply": "B000000302460A",
+      "percent": 70,
+      "charging": false
+    },
+    {
+      "name": "both in the case",
+      "reply": "B0000002024640",
+      "offline": true
+    }
+  ]
+}
