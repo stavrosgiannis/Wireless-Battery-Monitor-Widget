@@ -1,6 +1,6 @@
 # App icon sources
 
-The logo is a light-blue rounded tile (`#86C4EC`) with a dark battery drawn like the app's own battery icon (`UI/Controls/BatteryGeometry.cs`): one color, the level touching the outline, square terminal nub, about 70 % charged.
+The logo is a light-blue rounded tile (`#86C4EC`) with a dark battery drawn like the app's own battery icon (`UI/Controls/BatteryGeometry.cs`): one color, the level touching the outline, square terminal nub, about 70 % charged. From 49 px up a wireless signal sits above the battery; the small icons (<= 48 px, tray) show the battery alone so it stays readable.
 
 | File | Used for |
 |---|---|
