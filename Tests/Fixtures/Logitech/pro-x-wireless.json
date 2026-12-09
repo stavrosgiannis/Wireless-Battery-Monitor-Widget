@@ -1,0 +1,24 @@
+{
+  "model": "PRO X Wireless",
+  "vendorId": "046D",
+  "productId": "0AAA",
+  "usagePage": "FF43",
+  "usage": "0202",
+  "reportLength": 20,
+  "source": "HeadsetControl lib/devices/logitech_gpro.hpp (GPRO curve)",
+  "cases": [
+    {
+      "name": "3830 mV is 50 percent",
+      "request": "11FF060D",
+      "reply": "11FF060D0EF60100000000000000000000000000",
+      "percent": 50,
+      "charging": false
+    },
+    {
+      "name": "between points",
+      "reply": "11FF060D0F960100000000000000000000000000",
+      "percent": 75,
+      "charging": false
+    }
+  ]
+}

@@ -22,13 +22,17 @@ Core/                            no WinUI, no vendor knowledge
   ValueList.cs                   immutable list with value equality (keeps records comparable)
 Providers/                       one self-contained folder per source
   HidProtocols/                  shared table-driven HID reader: DeviceDescriptor (one table entry, SupportLevel),
-                                 IHidBatteryProtocol (request / reply bytes, pure), HidProtocolReader (find, query,
-                                 timeout; .Events.cs: arrivals + listeners) on IHidTransport
+                                 IHidBatteryProtocol (queries + reply decoding, pure; HidQuery, HidReport),
+                                 StatusQueryProtocol (one query, values at fixed offsets: StatusLayout), VoltageCurve,
+                                 HidProtocolReader (find, query, timeout; .Events.cs: arrivals + listeners)
   Bluetooth/                     endpoint watcher, PnP battery property watch / GATT notifications
   Logitech/                      HID++ 2.0 channel, notification parser + listeners, battery reader
                                  (.Events.cs: watchers), decoder, receiver table
-  SteelSeries/                   device table + protocols (SteelSeriesDevices), Nova Pro protocol and its status
-                                 reply decoder (SteelSeriesStatus), reader = HidProtocolReader over the table
+  SteelSeries/                   device table + protocols (SteelSeriesDevices: Arctis / Nova layouts), Nova Pro
+                                 protocol and its reply decoder (SteelSeriesStatus), GameBuds protocol, reader
+  HyperX/, Corsair/              device table, protocols, reader (same pattern)
+  Logitech/ (headsets)           LogitechHeadsetDevices + LogitechHeadsetProtocol (HID++ at a fixed feature index,
+                                 voltage curve per model), LogitechHeadsetReader
 Infrastructure/Hid/              shared HID transport: IHidTransport / IHidConnection (the seam tests fake),
                                  WindowsHidTransport (the real one), HidDevice (overlapped I/O), HidDeviceFilter
                                  (VID / usage / PIDs), HidPath (id parsing), HidDeviceWatcher (arrival /
@@ -349,11 +353,14 @@ This is the table-driven path; the shared `HidProtocolReader` does the finding, 
 events.
 
 1. Create `Providers/<Vendor>/`.
-2. Write the protocol (`<Vendor><Family>Protocol.cs`, implementing `IHidBatteryProtocol`): the status request
-   bytes, how to recognize its reply, the reply → `WirelessDevice` (null when the device is off), the bytes that
-   matter (fingerprint) and which other answers to ignore. Pure functions, no I/O: only queries, never a
-   command that changes a device setting. Model differences go into `DeviceDescriptor.Variant`, not into
-   separate classes.
+2. Write the protocol. When one query returns level / charging / online at fixed offsets, a
+   `StatusQueryProtocol` with a `StatusLayout` is enough (no class; see `SteelSeriesDevices`). Otherwise
+   implement `IHidBatteryProtocol` (`<Vendor><Family>Protocol.cs`): the queries in order (`HidQuery`: request,
+   how to recognize its reply, optionally `StopIf` to skip the rest, e.g. when the headset is off), the replies →
+   `WirelessDevice` (null when the device is off), the bytes of a reply that matter (fingerprint) and which other
+   reports to ignore. Pure functions, no I/O: only queries, never a command that changes a device setting.
+   Replies arrive as hidapi gives them (`HidReport.Normalize`: no leading zero report id), so offsets from
+   hidapi-based projects such as HeadsetControl can be used as they are.
 3. Add the device table (`<Vendor>Devices.cs`): `Table` (one `DeviceDescriptor` per product id and
    collection: name, kind, protocol id, usage page / usage, `SupportLevel`) and `Protocols`.
 4. Add the reader: `internal sealed class <Vendor>BatteryReader() : HidProtocolReader(info, Table, Protocols,

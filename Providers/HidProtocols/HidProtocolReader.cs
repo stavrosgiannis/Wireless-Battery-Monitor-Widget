@@ -76,10 +76,16 @@ internal partial class HidProtocolReader : IWatchingBatteryReader
             using var connection = _transport.TryOpen(path);
             if (connection is null) return null;
 
-            var reply = await QueryAsync(connection, protocol, device, token).ConfigureAwait(false);
-            if (reply is null) return null;
-            RememberStatus(path, protocol.Fingerprint(device, reply));
-            return protocol.ToDevice(device, path, reply);
+            var replies = new List<byte[]>();
+            foreach (var query in protocol.Queries(device))
+            {
+                var reply = await QueryAsync(connection, query, token).ConfigureAwait(false);
+                if (reply is null) return null;
+                replies.Add(reply);
+                if (query.StopIf?.Invoke(reply) == true) break;
+            }
+            RememberReplies(path, protocol, device, replies);
+            return protocol.ToDevice(device, path, replies);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
         {
@@ -88,19 +94,18 @@ internal partial class HidProtocolReader : IWatchingBatteryReader
         }
     }
 
-    /// <summary>Sends the status request and waits for its reply; null when none comes in time.</summary>
-    private async Task<byte[]?> QueryAsync(IHidConnection connection, IHidBatteryProtocol protocol,
-        DeviceDescriptor device, CancellationToken token)
+    /// <summary>Sends one query and waits for its reply (normalized); null when none comes in time.</summary>
+    private async Task<byte[]?> QueryAsync(IHidConnection connection, HidQuery query, CancellationToken token)
     {
         using var timeout = new CancellationTokenSource(_replyTimeout, _time);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, timeout.Token);
         try
         {
-            await connection.WriteAsync(protocol.StatusRequest(device), linked.Token).ConfigureAwait(false);
+            await connection.WriteAsync(query.Request, linked.Token).ConfigureAwait(false);
             while (true)
             {
-                var report = await connection.ReadAsync(linked.Token).ConfigureAwait(false);
-                if (protocol.IsStatusReply(device, report)) return report;
+                var report = HidReport.Normalize(await connection.ReadAsync(linked.Token).ConfigureAwait(false));
+                if (query.IsReply(report)) return report;
             }
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)

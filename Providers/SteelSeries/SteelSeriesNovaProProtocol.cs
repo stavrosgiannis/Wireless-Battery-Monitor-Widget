@@ -14,12 +14,11 @@ internal sealed class SteelSeriesNovaProProtocol : IHidBatteryProtocol
 
     public string Id => ProtocolId;
 
-    public byte[] StatusRequest(DeviceDescriptor device) => [SteelSeriesStatus.RequestId, SteelSeriesStatus.Command];
+    public IReadOnlyList<HidQuery> Queries(DeviceDescriptor device) =>
+        [new([SteelSeriesStatus.RequestId, SteelSeriesStatus.Command], SteelSeriesStatus.IsStatusReply)];
 
-    public bool IsStatusReply(DeviceDescriptor device, byte[] report) => SteelSeriesStatus.IsStatusReply(report);
-
-    public WirelessDevice? ToDevice(DeviceDescriptor device, string path, byte[] reply) =>
-        SteelSeriesStatus.IsOffline(reply) ? null : SteelSeriesStatus.ToDevice(path, device.Name, reply);
+    public WirelessDevice? ToDevice(DeviceDescriptor device, string path, IReadOnlyList<byte[]> replies) =>
+        SteelSeriesStatus.IsOffline(replies[0]) ? null : SteelSeriesStatus.ToDevice(path, device.Name, replies[0]);
 
     public byte[] Fingerprint(DeviceDescriptor device, byte[] reply) => SteelSeriesStatus.Fingerprint(reply);
 

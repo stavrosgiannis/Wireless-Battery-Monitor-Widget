@@ -1,0 +1,23 @@
+{
+  "model": "Arctis Nova 3P Wireless",
+  "vendorId": "1038",
+  "productId": "2269",
+  "usagePage": "FFC0",
+  "usage": "0001",
+  "reportLength": 0,
+  "source": "HeadsetControl lib/devices/steelseries_arctis_nova_3p_wireless.hpp",
+  "cases": [
+    {
+      "name": "55 percent",
+      "request": "00B0",
+      "reply": "B003003700",
+      "percent": 55,
+      "charging": false
+    },
+    {
+      "name": "offline",
+      "reply": "B002000000",
+      "offline": true
+    }
+  ]
+}

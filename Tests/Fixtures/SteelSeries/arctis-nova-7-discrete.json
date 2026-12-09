@@ -1,0 +1,35 @@
+{
+  "model": "Arctis Nova 7",
+  "vendorId": "1038",
+  "productId": "2202",
+  "usagePage": "FFC0",
+  "usage": "0001",
+  "reportLength": 0,
+  "source": "HeadsetControl lib/devices/steelseries_arctis_nova_7.hpp (reply as hidapi returns it: no leading report id)",
+  "cases": [
+    {
+      "name": "3 of 4, online",
+      "request": "00B0",
+      "reply": "B0000303",
+      "percent": 75,
+      "charging": false
+    },
+    {
+      "name": "charging",
+      "reply": "B0000201",
+      "percent": 50,
+      "charging": true
+    },
+    {
+      "name": "charging (02)",
+      "reply": "B0000402",
+      "percent": 100,
+      "charging": true
+    },
+    {
+      "name": "offline",
+      "reply": "B0000400",
+      "offline": true
+    }
+  ]
+}

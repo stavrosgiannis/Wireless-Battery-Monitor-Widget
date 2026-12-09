@@ -1,4 +1,6 @@
+using Wireless_Battery_Monitor_Widget.Providers.Corsair;
 using Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
+using Wireless_Battery_Monitor_Widget.Providers.HyperX;
 using Wireless_Battery_Monitor_Widget.Providers.Logitech;
 using Wireless_Battery_Monitor_Widget.Providers.SteelSeries;
 
@@ -38,6 +40,9 @@ public static class DeviceCatalog
     internal static IReadOnlyList<(string Vendor, IReadOnlyList<DeviceDescriptor> Devices, IReadOnlyList<IHidBatteryProtocol> Protocols)> HidTables { get; } =
     [
         ("steelseries", SteelSeriesDevices.Table, SteelSeriesDevices.Protocols),
+        ("hyperx", HyperXDevices.Table, HyperXDevices.Protocols),
+        ("corsair", CorsairDevices.Table, CorsairDevices.Protocols),
+        ("logitech", LogitechHeadsetDevices.Table, LogitechHeadsetDevices.Protocols),
     ];
 
     public static SupportedFamily[] Families { get; } =
@@ -46,11 +51,17 @@ public static class DeviceCatalog
             ["G502 X PLUS", "G502 X LIGHTSPEED", "G502 LIGHTSPEED", "PRO X SUPERLIGHT", "PRO X SUPERLIGHT 2", "PRO Wireless",
              "G305", "G309", "G703", "G903", "G604", "G705", "G915", "G915 TKL", "G915 X", "G515",
              "MX Master 3S", "MX Master 3", "MX Anywhere 3S", "MX Keys S", "MX Keys Mini", "MX Mechanical", "MX Ergo",
-             "Lift", "Signature M650", "POP Mouse", "POP Keys", "M720 Triathlon", "K850"],
+             "Lift", "Signature M650", "POP Mouse", "POP Keys", "M720 Triathlon", "K850", .. ModelsOf("logitech")],
             ["logitech", "logi", "lightspeed", "unifying", "bolt", "hid++", .. LogitechDevices.ReceiverFamilyNames]),
         new("steelseries",
             [.. ModelsOf("steelseries")],
-            ["steelseries", "arctis", "nova pro"]),
+            ["steelseries", "arctis", "nova", "gamebuds"]),
+        new("hyperx",
+            [.. ModelsOf("hyperx")],
+            ["hyperx", "cloud"]),
+        new("corsair",
+            [.. ModelsOf("corsair")],
+            ["corsair", "void", "hs70"]),
         new("bluetooth",
             [],
             ["bluetooth", "airpods", "buds", "jabra", "sony", "bose", "sennheiser", "xbox", "dualsense", "dualshock", "controller",

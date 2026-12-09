@@ -1,0 +1,23 @@
+{
+  "model": "Arctis 1 Wireless",
+  "vendorId": "1038",
+  "productId": "12B3",
+  "usagePage": "FF43",
+  "usage": "0202",
+  "reportLength": 8,
+  "source": "HeadsetControl lib/devices/steelseries_arctis_1.hpp",
+  "cases": [
+    {
+      "name": "90 percent",
+      "request": "0612",
+      "reply": "0612035A",
+      "percent": 90,
+      "charging": null
+    },
+    {
+      "name": "offline",
+      "reply": "06120100",
+      "offline": true
+    }
+  ]
+}

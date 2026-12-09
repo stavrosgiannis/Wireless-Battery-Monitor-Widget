@@ -1,0 +1,18 @@
+{
+  "model": "G533",
+  "vendorId": "046D",
+  "productId": "0A66",
+  "usagePage": "FF43",
+  "usage": "0202",
+  "reportLength": 20,
+  "source": "HeadsetControl lib/devices/logitech_g533.hpp (G533 curve)",
+  "cases": [
+    {
+      "name": "3790 mV is 30 percent",
+      "request": "11FF0701",
+      "reply": "11FF07010ECE0100000000000000000000000000",
+      "percent": 30,
+      "charging": false
+    }
+  ]
+}

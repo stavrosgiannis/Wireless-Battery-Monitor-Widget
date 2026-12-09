@@ -13,7 +13,22 @@ public class DeviceTableTests
     /// </summary>
     private static readonly Dictionary<string, string[]> KnownQueries = new()
     {
-        ["steelseries-novapro"] = ["06B0"], // status (HeadsetControl: get battery / headset state)
+        // HeadsetControl names each of these a "get" / status request.
+        ["steelseries-novapro"] = ["06B0"],
+        ["steelseries-novaproomni"] = ["01B0"],
+        ["steelseries-gamebuds"] = ["00B0"],
+        ["steelseries-nova7-discrete"] = ["00B0"],
+        ["steelseries-nova7"] = ["00B0"],
+        ["steelseries-arctis7plus"] = ["00B0"],
+        ["steelseries-nova5"] = ["00B0"],
+        ["steelseries-arctis7"] = ["0618"],
+        ["steelseries-arctis1"] = ["0612"],
+        ["hyperx-cloud2"] = ["06FFBB02", "06FFBB03"], // CMD_GET_BATTERY_LEVEL, CMD_GET_BATTERY_CHARGING
+        ["hyperx-alpha2"] = ["5201", "5002"],         // connection, battery
+        ["corsair-void"] = ["C964"],                  // status request (Linux corsair-void: STATUS_REQUEST)
+        ["logitech-headset-g633"] = ["11FF080A"],     // HID++ battery voltage, getBatteryInfo
+        ["logitech-headset-gpro"] = ["11FF060D"],
+        ["logitech-headset-g533"] = ["11FF0701"],
     };
 
     private static IEnumerable<(string Vendor, DeviceDescriptor Device, IReadOnlyList<IHidBatteryProtocol> Protocols)> All() =>
@@ -71,8 +86,19 @@ public class DeviceTableTests
         {
             var protocol = protocols.Single(p => p.Id == device.Protocol);
             Assert.True(KnownQueries.TryGetValue(protocol.Id, out var allowed), $"{protocol.Id}: no reviewed queries");
-            string request = Convert.ToHexString(protocol.StatusRequest(device));
-            Assert.Contains(request, allowed);
+            foreach (var query in protocol.Queries(device))
+                Assert.Contains(Convert.ToHexString(query.Request), allowed);
+        }
+    }
+
+    [Fact]
+    public void Status_layouts_read_only_inside_their_minimum_length()
+    {
+        foreach (var layout in DeviceCatalog.HidTables.SelectMany(t => t.Protocols).OfType<StatusQueryProtocol>().Select(p => p.Layout))
+        {
+            int last = new[] { layout.LevelOffset, layout.OfflineOffset, layout.ChargingOffset, layout.ReplyPrefix.Length - 1 }.Max();
+            Assert.True(layout.MinLength > last, $"{Convert.ToHexString(layout.Request)}: min length {layout.MinLength} ≤ offset {last}");
+            Assert.True(layout.LevelMax > layout.LevelMin);
         }
     }
 

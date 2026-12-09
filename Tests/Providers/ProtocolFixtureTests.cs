@@ -54,14 +54,28 @@ public class ProtocolFixtureTests
         var c = fixture.Cases.Single(x => x.Name == caseName);
         var (device, protocol) = Find(fixture) ?? throw new InvalidOperationException("no table entry");
 
-        if (c.Request is { } request)
-            Assert.Equal(Convert.FromHexString(request), protocol.StatusRequest(device));
+        var queries = protocol.Queries(device);
+        var requests = c.Requests ?? (c.Request is { } one ? [one] : null);
+        if (requests is not null)
+            Assert.Equal(requests.Select(Convert.FromHexString), queries.Take(requests.Count).Select(q => q.Request));
 
-        var reply = Convert.FromHexString(c.Reply);
-        if (fixture.ReportLength > reply.Length) Array.Resize(ref reply, fixture.ReportLength);
-        Assert.True(protocol.IsStatusReply(device, reply), "not recognized as the status reply");
+        var replies = (c.Replies ?? [c.Reply ?? throw new InvalidOperationException("no reply")]).Select(hex =>
+        {
+            var reply = Convert.FromHexString(hex);
+            if (fixture.ReportLength > reply.Length) Array.Resize(ref reply, fixture.ReportLength);
+            return reply;
+        }).ToList();
+        Assert.True(replies.Count <= queries.Count, "more replies than queries");
+        for (int i = 0; i < replies.Count; i++)
+        {
+            Assert.True(queries[i].IsReply(replies[i]), $"reply {i} not recognized as the answer to query {i}");
+            bool stops = queries[i].StopIf?.Invoke(replies[i]) == true;
+            Assert.True(!stops || i == replies.Count - 1, $"reply {i} ends the reading, yet more replies follow");
+        }
+        Assert.True(replies.Count == queries.Count || queries[replies.Count - 1].StopIf?.Invoke(replies[^1]) == true,
+            "a reply per query is needed unless the reading stops early");
 
-        var result = protocol.ToDevice(device, Path, reply);
+        var result = protocol.ToDevice(device, Path, replies);
         if (c.Offline)
         {
             Assert.Null(result);
@@ -102,8 +116,8 @@ public class ProtocolFixtureTests
     private sealed record Fixture(string Model, string VendorId, string ProductId, string UsagePage, string Usage,
         int ReportLength, string Source, List<FixtureCase> Cases);
 
-    private sealed record FixtureCase(string Name, string? Request, string Reply, bool Offline, int? Percent,
-        bool? Charging, List<FixtureExtra>? Extra);
+    private sealed record FixtureCase(string Name, string? Request, List<string>? Requests, string? Reply, List<string>? Replies,
+        bool Offline, int? Percent, bool? Charging, List<FixtureExtra>? Extra);
 
     private sealed record FixtureExtra(string Kind, int Percent, bool? Charging);
 }

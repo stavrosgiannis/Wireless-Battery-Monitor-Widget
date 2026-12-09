@@ -1,0 +1,18 @@
+{
+  "model": "Arctis 7",
+  "vendorId": "1038",
+  "productId": "1260",
+  "usagePage": "FF43",
+  "usage": "0202",
+  "reportLength": 8,
+  "source": "HeadsetControl lib/devices/steelseries_arctis_7.hpp",
+  "cases": [
+    {
+      "name": "72 percent, no charging state",
+      "request": "0618",
+      "reply": "061848",
+      "percent": 72,
+      "charging": null
+    }
+  ]
+}

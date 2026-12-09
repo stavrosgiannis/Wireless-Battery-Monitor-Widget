@@ -1,0 +1,41 @@
+{
+  "model": "Corsair Void Wireless",
+  "vendorId": "1B1C",
+  "productId": "0A14",
+  "usagePage": "FFC5",
+  "usage": "0001",
+  "reportLength": 0,
+  "source": "HeadsetControl tests/test_protocols.cpp testCorsairBatteryResponseParsing",
+  "cases": [
+    {
+      "name": "75 percent, normal",
+      "request": "C964",
+      "reply": "64004BB101",
+      "percent": 75,
+      "charging": false
+    },
+    {
+      "name": "low",
+      "reply": "640009B102",
+      "percent": 9,
+      "charging": false
+    },
+    {
+      "name": "charging",
+      "reply": "640032B104",
+      "percent": 50,
+      "charging": true
+    },
+    {
+      "name": "microphone up flag is not part of the level",
+      "reply": "6400C1B101",
+      "percent": 65,
+      "charging": false
+    },
+    {
+      "name": "disconnected",
+      "reply": "640000B100",
+      "offline": true
+    }
+  ]
+}

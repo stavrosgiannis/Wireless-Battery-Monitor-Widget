@@ -29,6 +29,10 @@ new model is tested by adding its file, without new test code.
 
 - Ids and usages are hex. `reply` is hex and is padded with zeros to `reportLength`.
 - `request` (optional) is the status request the protocol must send, compared byte for byte.
+- A protocol with several queries uses `requests` and `replies` (lists, one per query, in order). Fewer replies
+  than queries are allowed only when the last one ends the reading early (`HidQuery.StopIf`, e.g. "headset off").
+- Replies are written as hidapi returns them, i.e. without the leading zero report id Windows adds for devices
+  without numbered reports (the reader drops it before decoding, see `HidReport.Normalize`).
 - `offline: true` means the protocol must report no device; `percent`, `charging` and `extra` are then left out.
 - `charging` may be `null` when the device can't tell. `extra` lists every extra battery (empty or left out: none).
 - Captures from users must not contain serial numbers: keep only the report bytes.

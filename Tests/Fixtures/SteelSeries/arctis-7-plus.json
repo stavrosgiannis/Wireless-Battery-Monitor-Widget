@@ -1,0 +1,29 @@
+{
+  "model": "Arctis 7+",
+  "vendorId": "1038",
+  "productId": "220E",
+  "usagePage": "FFC0",
+  "usage": "0001",
+  "reportLength": 0,
+  "source": "HeadsetControl lib/devices/steelseries_arctis_7_plus.hpp",
+  "cases": [
+    {
+      "name": "2 of 4, not charging",
+      "request": "00B0",
+      "reply": "B0030200",
+      "percent": 50,
+      "charging": false
+    },
+    {
+      "name": "4 of 4, charging",
+      "reply": "B0030401",
+      "percent": 100,
+      "charging": true
+    },
+    {
+      "name": "offline",
+      "reply": "B0010000",
+      "offline": true
+    }
+  ]
+}
