@@ -257,6 +257,10 @@ namespace Wireless_Battery_Monitor_Widget.UI
                     Text = $"{percent}%",
                     FontSize = isGrid ? GridFontSize : RowFontSize,
                     FontWeight = FontWeights.SemiBold,
+                    // The default line box includes the font's tall ascent and its descent, so centering it
+                    // put the digits about 1.5 px below the icons. Tight spans cap height to baseline, which is
+                    // exactly the digits, so they center on the same line as the device glyph and the battery.
+                    TextLineBounds = TextLineBounds.Tight,
                     VerticalAlignment = VerticalAlignment.Center,
                 });
             }
