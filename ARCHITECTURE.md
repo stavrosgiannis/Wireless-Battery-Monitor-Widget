@@ -5,6 +5,7 @@ flyout with the tabs "Geräte", "Allgemein" and "Aussehen").
 Battery data comes from independent **providers** (one per technology or vendor protocol);
 the UI only ever sees the merged device list.
 
+
 ```
 Program.cs, App.xaml(.cs)        entry point, composition, tray menu, app lifetime
 Composition/
