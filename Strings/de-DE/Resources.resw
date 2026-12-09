@@ -328,7 +328,7 @@
     <value>Corsair – unterstützt (noch nicht bestätigt)</value>
   </data>
   <data name="Catalog_corsair_Detail" xml:space="preserve">
-    <value>Void-, Void-Pro- und HS70-Headsets über den USB-Empfänger, mit Ladestatus.</value>
+    <value>Void-, Void-Pro- und HS70-Headsets über den USB-Empfänger; Bragi-Mäuse und -Tastaturen (Dark Core RGB SE / Pro SE, Ironclaw RGB Wireless, Harpoon RGB Wireless, M65 RGB Ultra Wireless, M75 Wireless, K70 PRO MINI Wireless) über Slipstream oder Kabel; jeweils mit Ladestatus.</value>
   </data>
   <data name="Catalog_razer_Title" xml:space="preserve">
     <value>Razer – unterstützt (noch nicht bestätigt)</value>

@@ -328,7 +328,7 @@
     <value>Corsair – supported (not confirmed yet)</value>
   </data>
   <data name="Catalog_corsair_Detail" xml:space="preserve">
-    <value>Void, Void Pro and HS70 headsets via the USB receiver, with charging state.</value>
+    <value>Void, Void Pro and HS70 headsets via the USB receiver; Bragi mice and keyboards (Dark Core RGB SE / Pro SE, Ironclaw RGB Wireless, Harpoon RGB Wireless, M65 RGB Ultra Wireless, M75 Wireless, K70 PRO MINI Wireless) via Slipstream or cable; all with charging state.</value>
   </data>
   <data name="Catalog_razer_Title" xml:space="preserve">
     <value>Razer – supported (not confirmed yet)</value>

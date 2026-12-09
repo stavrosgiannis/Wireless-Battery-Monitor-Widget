@@ -1,0 +1,33 @@
+{
+  "model": "Corsair Ironclaw RGB Wireless (cable)",
+  "vendorId": "1B1C",
+  "productId": "1B4C",
+  "usagePage": "FF42",
+  "usage": "0001",
+  "reportLength": 64,
+  "source": "Built from the reply layout in ckb-next (bragi_common.c) and OpenRGB; not a capture yet",
+  "cases": [
+    {
+      "name": "on the cable, charging",
+      "requests": [
+        "0008020F",
+        "00080210"
+      ],
+      "replies": [
+        "0802003002",
+        "0802000100"
+      ],
+      "percent": 56,
+      "charging": true
+    },
+    {
+      "name": "status not supported",
+      "replies": [
+        "0802002C01",
+        "0802050000"
+      ],
+      "percent": 30,
+      "charging": null
+    }
+  ]
+}

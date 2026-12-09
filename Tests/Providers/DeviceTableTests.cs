@@ -26,6 +26,8 @@ public class DeviceTableTests
         ["hyperx-cloud2"] = ["06FFBB02", "06FFBB03"], // CMD_GET_BATTERY_LEVEL, CMD_GET_BATTERY_CHARGING
         ["hyperx-alpha2"] = ["5201", "5002"],         // connection, battery
         ["corsair-void"] = ["C964"],                  // status request (Linux corsair-void: STATUS_REQUEST)
+        // ckb-next BRAGI_GET of BRAGI_BATTERY_LEVEL / BRAGI_BATTERY_STATUS / BRAGI_PID, on the device (08) or behind a receiver (09).
+        ["corsair-bragi"] = ["0008020F", "00080210", "0009020F", "00090210", "00090212"],
         ["logitech-headset-g633"] = ["11FF080A"],     // HID++ battery voltage, getBatteryInfo
         ["logitech-headset-gpro"] = ["11FF060D"],
         ["logitech-headset-g533"] = ["11FF0701"],

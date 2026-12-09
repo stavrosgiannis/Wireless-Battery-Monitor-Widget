@@ -63,7 +63,7 @@ public static class DeviceCatalog
             ["hyperx", "cloud"]),
         new("corsair",
             [.. ModelsOf("corsair")],
-            ["corsair", "void", "hs70"]),
+            ["corsair", "void", "hs70", "slipstream", "bragi", "ironclaw", "dark core", "harpoon", "m65", "m75", "k70"]),
         new("razer",
             [.. ModelsOf("razer")],
             ["razer", "deathadder", "viper", "basilisk", "naga", "cobra", "hyperspeed", "pro click"]),
