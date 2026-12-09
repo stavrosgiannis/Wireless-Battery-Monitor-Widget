@@ -57,8 +57,8 @@ internal partial class HidProtocolReader
         {
             if (_arrivals is null) return; // not watching
             // Feature-only devices (mice, keyboards) can't be listened to: Windows keeps their input reports.
-            foreach (var (path, device) in present.Where(p => !_listeners.ContainsKey(p.Path)
-                && OpenModeOf(_protocols[p.Device.Protocol].Queries(p.Device)) == HidOpenMode.ReadWrite))
+            // Streaming devices (game controllers) would wake a listener hundreds of times a second: they are polled.
+            foreach (var (path, device) in present.Where(p => !_listeners.ContainsKey(p.Path) && NeedsListener(p.Device)))
             {
                 IDisposable? listener = null;
                 listener = _transport.Listen(path, report => OnReport(path, device, report), () =>
@@ -72,6 +72,12 @@ internal partial class HidProtocolReader
             foreach (string gone in _listeners.Keys.Where(k => !present.Any(p => string.Equals(p.Path, k, StringComparison.OrdinalIgnoreCase))).ToList())
                 if (_listeners.TryRemove(gone, out var listener)) listener.Dispose();
         }
+    }
+
+    private bool NeedsListener(DeviceDescriptor device)
+    {
+        var queries = _protocols[device.Protocol].Queries(device);
+        return OpenModeOf(queries) == HidOpenMode.ReadWrite && !queries.All(q => q.Kind == HidQueryKind.Input);
     }
 
     private void OnReport(string path, DeviceDescriptor device, byte[] raw)

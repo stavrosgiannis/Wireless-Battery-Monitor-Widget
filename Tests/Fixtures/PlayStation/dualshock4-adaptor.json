@@ -1,0 +1,23 @@
+{
+  "model": "DUALSHOCK 4 Wireless Controller (USB Wireless Adaptor)",
+  "vendorId": "054C",
+  "productId": "0BA0",
+  "usagePage": "0001",
+  "usage": "0005",
+  "reportLength": 64,
+  "source": "Built from the DUALSHOCK 4 input report layout in Linux hid-playstation (dualshock4_parse_report) and SDL (PS4StatePacket_t); not a capture yet; the adaptor's \"no controller\" bit from hid-sony",
+  "cases": [
+    {
+      "name": "controller connected, level 5",
+      "reply": "01000000000000000000000000000000000000000000000000000000000005",
+      "percent": 55,
+      "charging": false,
+      "connection": "UsbReceiver"
+    },
+    {
+      "name": "no controller connected",
+      "reply": "0100000000000000000000000000000000000000000000000000000000000004",
+      "offline": true
+    }
+  ]
+}

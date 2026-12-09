@@ -375,6 +375,18 @@
   <data name="Catalog_jabra_Detail" xml:space="preserve">
     <value>Headsets an den Link-380- und Link-390-Empfängern, Evolve2 65 Flex und Evolve3 75 am USB-Kabel, mit Ladestatus. Andere Jabra-Geräte über Bluetooth.</value>
   </data>
+  <data name="Catalog_playstation_Title" xml:space="preserve">
+    <value>PlayStation-Controller – unterstützt (noch nicht bestätigt)</value>
+  </data>
+  <data name="Catalog_playstation_Detail" xml:space="preserve">
+    <value>DUALSHOCK 4 und DualSense (auch Edge) per USB, über den DUALSHOCK 4 USB Wireless Adaptor und per Bluetooth, mit Ladestatus. Per Bluetooth zeigen sie den Akkustand nur, wenn ein Programm wie Steam oder DS4Windows sie in den vollen Modus geschaltet hat, sonst erscheinen sie ohne Wert. Der DUALSHOCK 3 sendet unter Windows nur mit einem Treiber wie DsHidMini etwas.</value>
+  </data>
+  <data name="Catalog_xbox_Title" xml:space="preserve">
+    <value>Xbox-Controller – unterstützt (noch nicht bestätigt)</value>
+  </data>
+  <data name="Catalog_xbox_Detail" xml:space="preserve">
+    <value>Xbox 360 Wireless Controller über den Xbox 360 Wireless Receiver, Xbox One, Series X|S, Elite und Adaptive über den Xbox Wireless Adapter oder Bluetooth. Windows meldet nur vier Stufen (leer, niedrig, mittel, voll) und keinen Ladestatus; am USB-Kabel gibt es keinen Akkustand.</value>
+  </data>
   <data name="Catalog_bluetooth_Title" xml:space="preserve">
     <value>Bluetooth – meist unterstützt</value>
   </data>

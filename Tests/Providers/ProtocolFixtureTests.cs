@@ -13,6 +13,7 @@ namespace Wireless_Battery_Monitor_Widget.Tests.Providers;
 public class ProtocolFixtureTests
 {
     private const string Path = @"\\?\HID#VID_FFFF&PID_FFFF#fixture";
+    private const string BluetoothPath = @"\\?\HID#{00001124-0000-1000-8000-00805f9b34fb}_VID&0002ffff_PID&ffff#fixture";
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
@@ -75,7 +76,8 @@ public class ProtocolFixtureTests
         Assert.True(replies.Count == queries.Count || queries[replies.Count - 1].StopIf?.Invoke(replies[^1]) == true,
             "a reply per query is needed unless the reading stops early");
 
-        var result = protocol.ToDevice(device, Path, replies);
+        string path = c.Bluetooth ? BluetoothPath : Path;
+        var result = protocol.ToDevice(device, path, replies);
         if (c.Offline)
         {
             Assert.Null(result);
@@ -83,10 +85,12 @@ public class ProtocolFixtureTests
         }
 
         Assert.NotNull(result);
-        Assert.Equal(Path, result.Id);
-        Assert.Equal(device.Name, result.Name);
+        Assert.Equal(path, result.Id);
+        Assert.Equal(c.DeviceName ?? device.Name, result.Name);
         Assert.Equal(device.Kind, result.Kind);
-        Assert.Equal(new BatteryState(c.Percent ?? -1, c.Charging), result.Battery);
+        if (c.Connection is not null) Assert.Equal(Enum.Parse<ConnectionType>(c.Connection), result.Connection);
+        if (c.NoLevel) Assert.Null(result.Battery);
+        else Assert.Equal(new BatteryState(c.Percent ?? -1, c.Charging), result.Battery);
         var extras = (c.Extra ?? []).Select(e => new ExtraBattery(Enum.Parse<ExtraBatteryKind>(e.Kind), new BatteryState(e.Percent, e.Charging)));
         Assert.Equal(extras, result.ExtraBatteries);
     }
@@ -117,7 +121,8 @@ public class ProtocolFixtureTests
         int ReportLength, string Source, List<FixtureCase> Cases);
 
     private sealed record FixtureCase(string Name, string? Request, List<string>? Requests, string? Reply, List<string>? Replies,
-        bool Offline, int? Percent, bool? Charging, List<FixtureExtra>? Extra);
+        bool Offline, int? Percent, bool? Charging, List<FixtureExtra>? Extra,
+        bool Bluetooth = false, string? DeviceName = null, string? Connection = null, bool NoLevel = false);
 
     private sealed record FixtureExtra(string Kind, int Percent, bool? Charging);
 }

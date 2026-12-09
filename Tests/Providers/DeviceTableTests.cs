@@ -84,8 +84,11 @@ public class DeviceTableTests
             Assert.False(string.IsNullOrWhiteSpace(device.Name));
             Assert.NotEqual(Wireless_Battery_Monitor_Widget.Core.Devices.DeviceKind.Unknown, device.Kind);
             // Only feature reports may go to a standard (mouse / keyboard) collection: they don't disturb its input.
-            bool featuresOnly = protocols.Single(p => p.Id == device.Protocol).Queries(device).All(q => q.Kind == HidQueryKind.Feature);
-            Assert.True(device.UsagePage >= 0xFF00 || featuresOnly, $"{device.Name}: usage page {device.UsagePage:X4} is not vendor-defined");
+            // Streamed reports (game controllers) are only read: nothing reaches the collection at all.
+            var queries = protocols.Single(p => p.Id == device.Protocol).Queries(device);
+            bool featuresOnly = queries.All(q => q.Kind == HidQueryKind.Feature);
+            bool readOnly = queries.All(q => q.Kind == HidQueryKind.Input);
+            Assert.True(device.UsagePage >= 0xFF00 || featuresOnly || readOnly, $"{device.Name}: usage page {device.UsagePage:X4} is not vendor-defined");
         }
     }
 
@@ -102,8 +105,10 @@ public class DeviceTableTests
         foreach (var (_, device, protocols) in All())
         {
             var protocol = protocols.Single(p => p.Id == device.Protocol);
+            var sent = protocol.Queries(device).Where(q => q.Kind != HidQueryKind.Input).ToList(); // Input sends nothing
+            if (sent.Count == 0) continue;
             Assert.True(KnownQueries.TryGetValue(protocol.Id, out var allowed), $"{protocol.Id}: no reviewed queries");
-            foreach (var query in protocol.Queries(device))
+            foreach (var query in sent)
                 Assert.Contains(Convert.ToHexString(query.Request), allowed);
         }
     }

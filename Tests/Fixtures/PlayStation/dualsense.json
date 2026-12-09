@@ -1,0 +1,45 @@
+{
+  "model": "DualSense Wireless Controller",
+  "vendorId": "054C",
+  "productId": "0CE6",
+  "usagePage": "0001",
+  "usage": "0005",
+  "reportLength": 64,
+  "source": "Built from the DualSense input report layout in Linux hid-playstation (dualsense_parse_report) and SDL (PS5StatePacket_t); not a capture yet",
+  "cases": [
+    {
+      "name": "USB, charging, level 7",
+      "reply": "010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000017",
+      "percent": 75,
+      "charging": true,
+      "connection": "UsbCable"
+    },
+    {
+      "name": "USB, fully charged",
+      "reply": "010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000020",
+      "percent": 100,
+      "charging": false,
+      "connection": "UsbCable"
+    },
+    {
+      "name": "USB, temperature error",
+      "reply": "0100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000B0",
+      "noLevel": true
+    },
+    {
+      "name": "Bluetooth full mode (report 31), level 4",
+      "reply": "31000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004",
+      "percent": 45,
+      "charging": false,
+      "bluetooth": true,
+      "connection": "BluetoothClassic"
+    },
+    {
+      "name": "Bluetooth basic mode (report 01): no battery byte",
+      "reply": "018080808008",
+      "noLevel": true,
+      "bluetooth": true,
+      "connection": "BluetoothClassic"
+    }
+  ]
+}

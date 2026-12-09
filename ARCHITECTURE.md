@@ -37,6 +37,10 @@ Providers/                       one self-contained folder per source
   Epos/, Audeze/, Jabra/         device table, protocol, reader (EPOS: CRC-8 frames; Audeze: polled input reports,
                                  HidQueryKind.PolledInput; Jabra: GN protocol with a fixed sequence number)
   Sony/                          SonyDevices + SonyInzoneProtocol (vendor HCI over HID, fixed transaction id), reader
+  PlayStation/                   PlayStationDevices + PlayStationControllerProtocol: the battery byte of the streamed
+                                 gamepad reports (HidQueryKind.Input: nothing sent, no listener, polled every 30 s)
+  Xbox/                          XboxBatteryReader over IXInput (XInputNative: xinput1_4.dll, ordinal 108 for VID/PID);
+                                 plain reader, polled every 60 s
   Razer/                         RazerDevices (model list: transaction id, reply delay, charging query) +
                                  RazerProtocol (90-byte feature reports on the mouse collection), reader
   Logitech/ (headsets)           LogitechHeadsetDevices + LogitechHeadsetProtocol (HID++ at a fixed feature index,

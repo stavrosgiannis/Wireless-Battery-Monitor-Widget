@@ -1,0 +1,32 @@
+{
+  "model": "DUALSHOCK 3 Wireless Controller",
+  "vendorId": "054C",
+  "productId": "0268",
+  "usagePage": "0001",
+  "usage": "0004",
+  "reportLength": 49,
+  "source": "Built from the Sixaxis input report layout in Linux hid-sony (sixaxis_parse_report); not a capture yet",
+  "cases": [
+    {
+      "name": "on battery, level 3",
+      "reply": "01000000000000000000000000000000000000000000000000000000000003",
+      "percent": 50,
+      "charging": false,
+      "connection": "BluetoothClassic"
+    },
+    {
+      "name": "on the cable, charging",
+      "reply": "010000000000000000000000000000000000000000000000000000000000EE",
+      "percent": 100,
+      "charging": true,
+      "connection": "UsbCable"
+    },
+    {
+      "name": "on the cable, charged",
+      "reply": "010000000000000000000000000000000000000000000000000000000000EF",
+      "percent": 100,
+      "charging": false,
+      "connection": "UsbCable"
+    }
+  ]
+}

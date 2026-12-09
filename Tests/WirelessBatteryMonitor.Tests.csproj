@@ -55,6 +55,8 @@
     <Compile Include="..\Providers\Epos\*.cs" Exclude="..\Providers\Epos\*Reader.cs" LinkBase="App\Providers\Epos" />
     <Compile Include="..\Providers\Audeze\*.cs" Exclude="..\Providers\Audeze\*Reader.cs" LinkBase="App\Providers\Audeze" />
     <Compile Include="..\Providers\Jabra\*.cs" Exclude="..\Providers\Jabra\*Reader.cs" LinkBase="App\Providers\Jabra" />
+    <Compile Include="..\Providers\PlayStation\*.cs" Exclude="..\Providers\PlayStation\*Reader.cs" LinkBase="App\Providers\PlayStation" />
+    <Compile Include="..\Providers\Xbox\*.cs" Exclude="..\Providers\Xbox\*Native.cs" LinkBase="App\Providers\Xbox" />
     <Compile Include="..\Providers\SteelSeries\SteelSeriesStatus.cs" LinkBase="App\Providers" />
     <Compile Include="..\Services\Autostart\IAutostartService.cs" LinkBase="App\Services" />
     <Compile Include="..\Services\Diagnostics\BluetoothInventory.cs" LinkBase="App\Services" />

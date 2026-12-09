@@ -1,0 +1,47 @@
+{
+  "model": "DUALSHOCK 4 Wireless Controller",
+  "vendorId": "054C",
+  "productId": "09CC",
+  "usagePage": "0001",
+  "usage": "0005",
+  "reportLength": 64,
+  "source": "Built from the DUALSHOCK 4 input report layout in Linux hid-playstation (dualshock4_parse_report) and SDL (PS4StatePacket_t); not a capture yet",
+  "cases": [
+    {
+      "name": "USB, charging, level 5",
+      "reply": "01000000000000000000000000000000000000000000000000000000000015",
+      "percent": 55,
+      "charging": true,
+      "connection": "UsbCable"
+    },
+    {
+      "name": "USB, full",
+      "reply": "0100000000000000000000000000000000000000000000000000000000001B",
+      "percent": 100,
+      "charging": false,
+      "connection": "UsbCable"
+    },
+    {
+      "name": "USB, charging error",
+      "reply": "0100000000000000000000000000000000000000000000000000000000001E",
+      "noLevel": true
+    },
+    {
+      "name": "Bluetooth full mode (report 11), level 8",
+      "reply": "110000000000000000000000000000000000000000000000000000000000000008",
+      "percent": 85,
+      "charging": false,
+      "bluetooth": true,
+      "deviceName": "Wireless Controller",
+      "connection": "BluetoothClassic"
+    },
+    {
+      "name": "Bluetooth basic mode (report 01): no battery byte",
+      "reply": "018080808008",
+      "noLevel": true,
+      "bluetooth": true,
+      "deviceName": "Wireless Controller",
+      "connection": "BluetoothClassic"
+    }
+  ]
+}

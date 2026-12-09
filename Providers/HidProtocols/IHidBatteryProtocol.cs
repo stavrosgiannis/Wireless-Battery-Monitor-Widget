@@ -74,6 +74,12 @@ internal enum HidQueryKind
     /// the reply: for devices that hand out answers only on request (Audeze).
     /// </summary>
     PolledInput,
+    /// <summary>
+    /// Nothing is sent: the reply is the next input report <see cref="HidQuery.IsReply"/> accepts, for devices that
+    /// stream their state on their own (game controllers). <see cref="HidQuery.Request"/> only names the report id.
+    /// Such collections get no listener: they report hundreds of times a second.
+    /// </summary>
+    Input,
 }
 
 internal static class HidReport
