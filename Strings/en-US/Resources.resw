@@ -90,6 +90,21 @@
     <value>Charging</value>
     <comment>Device card</comment>
   </data>
+  <data name="DeviceUnconfirmed" xml:space="preserve">
+    <value>Model not confirmed yet</value>
+  </data>
+  <data name="DeviceUnconfirmedTooltip" xml:space="preserve">
+    <value>This model has not been tested with the app yet. If the battery level is wrong, please report it under General → Request compatibility.</value>
+  </data>
+  <data name="QueryTestButton.Content" xml:space="preserve">
+    <value>Test battery query</value>
+  </data>
+  <data name="QueryTestRunning" xml:space="preserve">
+    <value>Querying the known devices …</value>
+  </data>
+  <data name="QueryTestButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Asks every recognized device once for its battery level (read-only queries) and adds the answers to the report.</value>
+  </data>
   <data name="DeviceNoLevel" xml:space="preserve">
     <value>No battery level available</value>
     <comment>Tooltip</comment>

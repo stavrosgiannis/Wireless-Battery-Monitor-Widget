@@ -17,4 +17,5 @@ internal static class Glyphs
 
     public const string Refresh = "";
     public const string Lightning = ""; // "lädt" text line; the battery icon draws its own bolt
+    public const string Info = ""; // "Modell noch nicht bestätigt"
 }

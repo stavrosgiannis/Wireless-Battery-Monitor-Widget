@@ -72,7 +72,8 @@ Services/                        app services: AppIdentity (packaged?), SingleIn
                                  settings, defaults, Changed event, reset), SettingTypes; registered in DI by App
   Notifications/                 NotificationService (AppNotificationManager), BatteryAlertPolicy (when to
                                  notify, no UI), BatteryAlerts (applies the switches, shows them, sounds)
-  Diagnostics/                   HidInventory, BluetoothInventory, DeviceReport, DeviceReportBuilder, IssueLink
+  Diagnostics/                   HidInventory, BluetoothInventory, DeviceReport, DeviceReportBuilder, IssueLink,
+                                 BatteryQueryTest (one-off recorded read of every device table, on button press)
 Tests/                           unit tests of the logic above (see "Tests"); Fixtures/: recorded reports per model
 .github/ISSUE_TEMPLATE/          device-request.yml (issue form the app's GitHub link fills)
 .github/workflows/               build.yml (compile check + unit tests), release.yml (ZIPs + MSIX on a v* tag)
@@ -199,6 +200,16 @@ user or machine names; a person's name in a Bluetooth name becomes "‹Name›".
 as "could not be read" instead of failing the report. `IssueLink` builds
 `issues/new?template=device-request.yml` with the form's field ids plus title/body (fallback), cut at a
 line end so the URL stays under 7000 characters. Nothing is sent by the app; the browser opens.
+
+**Akku-Abfrage testen** (button in the report expander): only on that press, `BatteryQueryTest` runs every
+table in `DeviceCatalog.HidTables` once through a recording wrapper around the HID transport and adds, per
+present device, its model and support level, the queries sent and reports received (hex, first 24 bytes)
+and the decoded result. Only the protocols' reviewed read-only queries go out; no listeners, no paths. It sits
+right after the recognized devices, so it survives when the issue link cuts the report.
+
+Models whose table entry is `SupportLevel.Untested` come out of `HidProtocolReader` with
+`WirelessDevice.Unconfirmed`; `DeviceCard` then shows "Modell noch nicht bestätigt" with a tooltip that points
+to the device request.
 
 ## Settings
 

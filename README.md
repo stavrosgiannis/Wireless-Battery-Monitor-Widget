@@ -134,7 +134,7 @@ Providers deliver devices, `BatteryMonitor` merges them, and the UI only ever se
 
 ## 🙋 Your device is missing?
 
-Open the app window → *General* → **Request compatibility** → *Create request on GitHub*. The app opens a pre-filled issue with the technical data needed to add your device (VID/PID, HID usages, Bluetooth class). No serial numbers, paths or names are included, and nothing is sent without you clicking *Submit* on GitHub.
+Open the app window → *General* → **Request compatibility** → *Create request on GitHub*. The app opens a pre-filled issue with the technical data needed to add your device (VID/PID, HID usages, Bluetooth class). No serial numbers, paths or names are included, and nothing is sent without you clicking *Submit* on GitHub. If your device is listed but its level looks wrong (cards of models nobody has confirmed yet say *Model not confirmed yet*), press **Test battery query** in the report first: the app then asks each known device once for its battery (read-only) and adds the raw answers to the report.
 
 You can also [open a device request](../../issues/new?template=device-request.yml) by hand.
 

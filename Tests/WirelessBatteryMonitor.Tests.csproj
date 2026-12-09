@@ -55,6 +55,7 @@
     <Compile Include="..\Services\Diagnostics\BluetoothInventory.cs" LinkBase="App\Services" />
     <Compile Include="..\Services\Diagnostics\DeviceReport.cs" LinkBase="App\Services" />
     <Compile Include="..\Services\Diagnostics\IssueLink.cs" LinkBase="App\Services" />
+    <Compile Include="..\Services\Diagnostics\BatteryQueryTest.cs" LinkBase="App\Services" />
     <Compile Include="..\Services\Notifications\BatteryAlertPolicy.cs" LinkBase="App\Services" />
     <Compile Include="..\Services\Settings\AppSettings*.cs" LinkBase="App\Services" />
     <Compile Include="..\Services\Settings\ISettingsStore.cs" LinkBase="App\Services" />

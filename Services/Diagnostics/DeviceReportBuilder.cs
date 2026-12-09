@@ -28,16 +28,36 @@ public sealed class DeviceReportBuilder(BatteryMonitor monitor)
         }
     }
 
-    public async Task<DeviceReport> BuildAsync()
+    public Task<DeviceReport> BuildAsync() => BuildAsync(testQueries: false);
+
+    /// <param name="testQueries">Also send every known device its read-only battery queries and add the answers
+    /// (<see cref="BatteryQueryTest"/>); only when the user pressed "Akku-Abfrage testen".</param>
+    public async Task<DeviceReport> BuildAsync(bool testQueries)
     {
         var hid = await TryFindAsync(HidInventory.FindAsync).ConfigureAwait(false);
         var bluetooth = await TryFindAsync(BluetoothInventory.FindAsync).ConfigureAwait(false);
 
         var text = new StringBuilder();
         AppendRecognized(text, monitor.Devices);
+        if (testQueries) await AppendQueryTestAsync(text).ConfigureAwait(false);
         AppendHid(text, hid);
         AppendBluetooth(text, bluetooth);
         return new DeviceReport(AppVersion, WindowsVersion(), text.ToString().TrimEnd());
+    }
+
+    /// <summary>Right after the recognized devices: when the issue link has to cut the report, this stays.</summary>
+    private static async Task AppendQueryTestAsync(StringBuilder text)
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            text.AppendLine(await BatteryQueryTest.RunAsync(Infrastructure.Hid.WindowsHidTransport.Instance, timeout.Token).ConfigureAwait(false));
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[DeviceReport] query test: {ex}");
+            text.AppendLine("Battery query test: failed").AppendLine();
+        }
     }
 
     /// <summary>One failing part (e.g. Bluetooth off) must not cost the rest of the report; null = "could not be read".</summary>
@@ -74,7 +94,8 @@ public sealed class DeviceReportBuilder(BatteryMonitor monitor)
         {
             string connection = d.ReceiverName is { } receiver ? $"{d.Connection} ({receiver})" : d.Connection.ToString();
             string battery = d.Battery is { } b ? $"{b.Percent}%" + (b.IsCharging == true ? ", charging" : "") : "no level";
-            text.AppendLine($"- {BluetoothInventory.RedactPersonalName(d.Name)} · {d.Kind} · {connection} · {battery}");
+            string unconfirmed = d.Unconfirmed ? " · not confirmed" : "";
+            text.AppendLine($"- {BluetoothInventory.RedactPersonalName(d.Name)} · {d.Kind} · {connection} · {battery}{unconfirmed}");
         }
         text.AppendLine();
     }
