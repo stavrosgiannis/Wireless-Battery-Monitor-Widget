@@ -3,6 +3,7 @@ using Wireless_Battery_Monitor_Widget.Providers.Corsair;
 using Wireless_Battery_Monitor_Widget.Providers.Epos;
 using Wireless_Battery_Monitor_Widget.Providers.Razer;
 using Wireless_Battery_Monitor_Widget.Providers.Sony;
+using Wireless_Battery_Monitor_Widget.Providers.PlayStation;
 using Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 using Wireless_Battery_Monitor_Widget.Providers.HyperX;
 using Wireless_Battery_Monitor_Widget.Providers.Jabra;
@@ -53,6 +54,7 @@ public static class DeviceCatalog
         ("epos", EposDevices.Table, EposDevices.Protocols),
         ("audeze", AudezeDevices.Table, AudezeDevices.Protocols),
         ("jabra", JabraDevices.Table, JabraDevices.Protocols),
+        ("playstation", PlayStationDevices.Table, PlayStationDevices.Protocols),
     ];
 
     public static SupportedFamily[] Families { get; } =
@@ -87,10 +89,17 @@ public static class DeviceCatalog
         new("jabra",
             [.. ModelsOf("jabra")],
             ["jabra", "evolve", "link 380", "link 390"]),
+        new("playstation",
+            [.. ModelsOf("playstation")],
+            ["playstation", "ps3", "ps4", "ps5", "dualshock", "dualsense", "sixaxis", "wireless adaptor", "controller", "gamepad"]),
+        // XInput, no HID table: the models are the names the reader gives.
+        new("xbox",
+            ["Xbox 360 Wireless Controller", "Xbox Wireless Controller", "Xbox Elite Wireless Controller",
+             "Xbox Elite Wireless Controller Series 2", "Xbox Adaptive Controller"],
+            ["xbox", "xinput", "360", "xbox one", "series x", "series s", "elite", "wireless adapter", "controller", "gamepad"]),
         new("bluetooth",
             [],
-            ["bluetooth", "airpods", "buds", "sony", "bose", "sennheiser", "xbox", "dualsense", "dualshock", "controller",
-             "headset", "kopfhörer", "earbuds", "smartphone"]),
+            ["bluetooth", "airpods", "buds", "sony", "bose", "sennheiser", "headset", "kopfhörer", "earbuds", "smartphone"]),
     ];
 
     /// <summary>The distinct model names of one vendor's device table.</summary>

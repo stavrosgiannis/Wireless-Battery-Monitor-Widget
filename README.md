@@ -50,6 +50,8 @@
 | **EPOS** | Status query on the dongle or the cable | H3PRO Hybrid ¹ |
 | **Audeze** | Status query on the dongle (polled reply) | Maxwell, Maxwell 2 ¹ |
 | **Jabra** | GN protocol query on the Link dongle or the cable | Headsets on Link 380 / Link 390, Evolve2 65 Flex, Evolve3 75 ¹ |
+| **PlayStation** | Battery byte in the controller's own input reports (nothing is sent) | DUALSHOCK 4, DualSense, DualSense Edge over USB, the DUALSHOCK 4 USB Wireless Adaptor or Bluetooth; DUALSHOCK 3 with a driver ⁵ |
+| **Xbox** | XInput (part of Windows) | Xbox 360 Wireless Controller on the Xbox 360 receiver; Xbox One, Series X\|S, Elite, Adaptive on the Xbox Wireless Adapter or Bluetooth ⁶ |
 
 ¹ Protocols as documented by [HeadsetControl](https://github.com/Sapd/HeadsetControl); not yet confirmed with this app. If yours works (or doesn't), please say so in a [device request](../../issues/new?template=device-request.yml).
 
@@ -58,6 +60,10 @@
 ³ Through the HID++ collection that Logitech devices offer over Bluetooth LE (usage page FF43, as documented by [Solaar](https://github.com/pwr-Solaar/Solaar)); not yet confirmed with this app.
 
 ⁴ Bragi layout as documented by [ckb-next](https://github.com/ckb-next/ckb-next) and [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB); not yet confirmed with this app. Only the first device behind a Slipstream receiver is read.
+
+⁵ Report layouts from the Linux drivers hid-playstation / hid-sony and [SDL](https://github.com/libsdl-org/SDL); not yet confirmed with this app. Over Bluetooth, DUALSHOCK 4 and DualSense only report their battery once a program like Steam or DS4Windows has switched them to their full reports; the app never switches them itself (that breaks games that use the basic report), so until then they appear without a level. Windows starts a DUALSHOCK 3 only with a driver such as [DsHidMini](https://github.com/nefarius/DsHidMini) (SXS mode; in its DS4Windows mode it shows up as a DUALSHOCK 4).
+
+⁶ Not yet confirmed with this app. XInput only knows four levels (empty, low, medium, full, shown as 5 / 25 / 60 / 100 %) and no charging state; a controller on its USB cable reports "wired" and is not shown. Over Bluetooth, Series X|S controllers also report an exact level to Windows, which the Bluetooth provider shows instead (both are merged by name).
 
 New vendors are added as self-contained providers, see [How to add a provider](ARCHITECTURE.md#how-to-add-a-new-provider).
 

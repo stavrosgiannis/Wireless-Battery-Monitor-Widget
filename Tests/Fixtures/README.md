@@ -35,4 +35,8 @@ new model is tested by adding its file, without new test code.
   without numbered reports (the reader drops it before decoding, see `HidReport.Normalize`).
 - `offline: true` means the protocol must report no device; `percent`, `charging` and `extra` are then left out.
 - `charging` may be `null` when the device can't tell. `extra` lists every extra battery (empty or left out: none).
+- Optional checks: `bluetooth: true` decodes the reply as if the collection were on a classic Bluetooth HID path;
+  `deviceName` is the expected name when it differs from the table's; `connection` the expected `ConnectionType`;
+  `noLevel: true` means the device is reported without a battery level.
+- Protocols that send nothing (`HidQueryKind.Input`, game controllers) have no `request`; `reply` is a streamed report.
 - Captures from users must not contain serial numbers: keep only the report bytes.

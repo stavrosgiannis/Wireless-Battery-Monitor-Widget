@@ -78,9 +78,16 @@ internal sealed class FakeHidTransport : IHidTransport
         public void Dispose() => dispose();
     }
 
-    private sealed class FakeConnection(FakeHidCollection collection) : IHidConnection
+    private sealed class FakeConnection : IHidConnection
     {
+        private readonly FakeHidCollection collection;
         private readonly Channel<byte[]> _input = Channel.CreateUnbounded<byte[]>();
+
+        public FakeConnection(FakeHidCollection collection)
+        {
+            this.collection = collection;
+            foreach (var report in collection.Stream) _input.Writer.TryWrite(report);
+        }
 
         public string Path => collection.Path;
 
@@ -133,6 +140,9 @@ internal sealed class FakeHidCollection(string path, ushort usagePage, ushort us
 
     /// <summary>Input reports sent back for a request; none: the device never answers.</summary>
     public Func<byte[], IEnumerable<byte[]>> Answer { get; set; } = _ => [];
+
+    /// <summary>Input reports the device sends on its own, queued on every new connection (a streaming game controller).</summary>
+    public List<byte[]> Stream { get; } = [];
 
     /// <summary>Feature report fetched after a set feature request (report id first); null: an all-zero report.</summary>
     public Func<byte[], byte[]?> FeatureAnswer { get; set; } = _ => null;

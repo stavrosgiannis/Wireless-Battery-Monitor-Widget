@@ -146,14 +146,17 @@ internal partial class HidProtocolReader : IWatchingBatteryReader
     private static HidOpenMode OpenModeOf(IReadOnlyList<HidQuery> queries) =>
         queries.Count > 0 && queries.All(q => q.Kind == HidQueryKind.Feature) ? HidOpenMode.FeaturesOnly : HidOpenMode.ReadWrite;
 
-    /// <summary>Sends one output-report query and waits for its reply (normalized); null when none comes in time.</summary>
+    /// <summary>
+    /// Sends one output-report query (nothing for <see cref="HidQueryKind.Input"/>) and waits for its reply
+    /// (normalized); null when none comes in time.
+    /// </summary>
     private async Task<byte[]?> QueryAsync(IHidConnection connection, HidQuery query, CancellationToken token)
     {
         using var timeout = new CancellationTokenSource(_replyTimeout, _time);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, timeout.Token);
         try
         {
-            await connection.WriteAsync(query.Request, linked.Token).ConfigureAwait(false);
+            if (query.Kind != HidQueryKind.Input) await connection.WriteAsync(query.Request, linked.Token).ConfigureAwait(false);
             while (true)
             {
                 var report = HidReport.Normalize(await connection.ReadAsync(linked.Token).ConfigureAwait(false));
