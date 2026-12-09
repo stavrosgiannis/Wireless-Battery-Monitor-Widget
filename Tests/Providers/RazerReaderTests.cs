@@ -36,7 +36,7 @@ public class RazerReaderTests
         return mouse;
     }
 
-    private static Task<IReadOnlyList<WirelessDevice>> Read(HidProtocolReader reader) => reader.ReadAllAsync(CancellationToken.None);
+    private static Task<IReadOnlyList<WirelessDevice>> Read(HidProtocolReader reader) => reader.ReadAllAsync(TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task Reads_level_and_charging_through_feature_reports_only()
