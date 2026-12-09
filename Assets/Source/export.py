@@ -23,6 +23,7 @@ for t in [16,20,24,30,32,36,40,48,60,64,72,80,96,256]:
     svg("glyph-small-dark.svg" if small else "glyph-dark.svg",t).save(f"{A}/Square44x44Logo.targetsize-{t}_altform-unplated.png")
     svg("glyph-small-light.svg" if small else "glyph-light.svg",t).save(f"{A}/Square44x44Logo.targetsize-{t}_altform-lightunplated.png")
 tile(100).save(f"{A}/StoreLogo.png")  # unqualified name, so no scale-* variants
+svg("logo-small.svg",108).save(f"{A}/AppLogo.png")  # app window header (36 px, sharp up to 300 %)
 ico=[16,20,24,32,40,48,64,256]
 imgs=[tile(s) for s in ico]
 imgs[-1].save(f"{A}/AppIcon.ico",format="ICO",sizes=[(s,s) for s in ico],append_images=imgs[:-1])
