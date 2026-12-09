@@ -9,6 +9,7 @@ the UI only ever sees the merged device list.
 Program.cs, App.xaml(.cs)        entry point, composition, tray menu, app lifetime
 Composition/
   ProviderRegistration.cs        DI registration of all providers + BatteryMonitor
+  PackagingRegistration.cs       settings store + autostart for packaged / unpackaged (see "Packaging")
   DeviceCatalog.cs               supported device families for the compatibility search (from the
                                  providers' product tables)
 Core/                            no WinUI, no vendor knowledge
@@ -47,13 +48,16 @@ Strings/                         de-DE/Resources.resw (default language) and en-
 Interop/                         Win32: Native (+ .Monitors.cs, .DisplayConfig.cs: monitor names), Taskbars (all taskbars + monitor ids),
                                  TaskbarButtonScanner (UI Automation via vtable calls), TrayIcon, SystemTheme
                                  (system / light / dark), SystemSounds (Windows connect / disconnect sounds)
-Services/                        app services: AutostartService, SingleInstance, LanguageService
-  Settings/                      ISettingsStore + LocalSettingsStore (ApplicationData LocalSettings,
-                                 in memory when unpackaged), AppSettings (+ .Values.cs, .Appearance.cs: typed
+Services/                        app services: AppIdentity (packaged?), SingleInstance, LanguageService
+  Autostart/                     IAutostartService: StartupTaskAutostart (MSIX), RegistryAutostart (HKCU Run)
+  Settings/                      ISettingsStore: LocalSettingsStore (ApplicationData LocalSettings, packaged),
+                                 JsonFileSettingsStore (JSON file, unpackaged), AppSettings (+ .Values.cs, .Appearance.cs: typed
                                  settings, defaults, Changed event, reset), SettingTypes; registered in DI by App
   Notifications/                 NotificationService (AppNotificationManager), BatteryAlerts (when to notify)
   Diagnostics/                   HidInventory, BluetoothInventory, DeviceReport(+Builder), IssueLink
 .github/ISSUE_TEMPLATE/          device-request.yml (issue form the app's GitHub link fills)
+.github/workflows/               build.yml (compile check), release.yml (ZIPs + MSIX on a v* tag)
+.github/release-files/           README.txt (into the ZIP), notes.md (top of the GitHub release text)
 ```
 
 ## Layers and rules
@@ -164,7 +168,7 @@ line end so the URL stays under 7000 characters. Nothing is sent by the app; the
   windows listen and update live (the pill re-places itself when `PillPosition` changes elsewhere).
 - `ResetToDefaults()` puts every stored setting back to its default, raising `Changed` for each.
 - Settings owned by Windows are mirrored, not stored: "Mit Windows starten" is the MSIX startup task
-  (`AutostartService`); `LoadAutostartAsync` / `SetStartWithWindowsAsync` read and change it, and the
+  or the Run key (`IAutostartService`, see "Packaging"); `LoadAutostartAsync` / `SetStartWithWindowsAsync` read and change it, and the
   reset leaves it alone.
 
 | Setting | Key(s) | Default |
@@ -239,6 +243,37 @@ never touched it.
   A device that goes stays as a ghost at its place until its exit animation ends. Nothing plays on the
   first render or while devices come and go after start / resume (`BatteryAlerts.IsQuiet`), which also
   gates the connect / disconnect sounds (one per change).
+
+## Packaging
+
+The same build runs packaged or unpackaged; `AppIdentity.IsPackaged` (GetCurrentPackageFullName) decides
+at start, and `PackagingRegistration` picks the implementations:
+
+| | Packaged (MSIX, `dotnet run` / VS dev registration) | Unpackaged (portable ZIP) |
+|---|---|---|
+| Settings | `LocalSettingsStore` (ApplicationData.LocalSettings) | `JsonFileSettingsStore`: `%LOCALAPPDATA%\WirelessBatteryMonitor\settings.json`, written atomically (temp + replace); an unreadable file is kept as `.bad` |
+| Autostart | `StartupTaskAutostart` (manifest startup task) | `RegistryAutostart`: `HKCU\…\CurrentVersion\Run` value `WirelessBatteryMonitor` = quoted exe path (rewritten when the folder moved); a switch-off in Windows Settings (`StartupApproved\Run`) reads as `DisabledByUser` |
+| Notifications | `AppNotificationManager.Register()`, activator in the manifest | `Register(displayName, icon)`: the Windows App SDK registers the activator under HKCU for the running exe |
+| Version (footer, report) | package version | assembly version (`-p:Version`) |
+
+Language override, single instance (`AppInstance`), restart and the `.pri` strings work the same in both
+(unpackaged, `Wireless Battery Monitor Widget.pri` and `Assets\` sit next to the exe).
+
+Builds (`Wireless Battery Monitor Widget.csproj`):
+
+- default: packaged (`EnableMsixTooling`), as Visual Studio and `dotnet run` use it.
+- `-p:Portable=true`: `WindowsPackageType=None`, self-contained .NET and Windows App SDK, `Assets\` copied
+  next to the exe. `dotnet publish -c Release -p:Platform=x64 -p:Portable=true -p:Version=1.2.3`.
+  Release builds are trimmed and ReadyToRun (as before; the portable build was tested trimmed).
+- MSIX for a release: `-p:GenerateAppxPackageOnBuild=true -p:WindowsAppSDKSelfContained=true
+  -p:AppxPackageSigningEnabled=false`, then `signtool sign` with the PFX (self-contained, so installing
+  needs no framework packages). The manifest's `Publisher` must equal the certificate subject.
+
+`release.yml` (tag `v1.2.3` or "Run workflow" with a version): per architecture (x64, arm64) a portable
+ZIP (`WirelessBatteryMonitor-<version>-win-<arch>.zip` with LICENSE.txt and README.txt) and, when the
+secrets `MSIX_CERT_PFX_BASE64` / `MSIX_CERT_PASSWORD` exist, a signed `.msix` (package version
+`<version>.0`) plus the public `WirelessBatteryMonitor.cer`; then one GitHub release with all files and
+generated notes below `.github/release-files/notes.md`.
 
 ## Data flow
 

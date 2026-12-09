@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Wireless_Battery_Monitor_Widget.Core;
 using Wireless_Battery_Monitor_Widget.Core.Providers;
@@ -20,7 +21,8 @@ internal static class ProviderRegistration
         .AddSingleton<BatteryMonitor>();
 
     /// <summary>Registers a provider that schedules itself (watchers, push notifications).</summary>
-    private static IServiceCollection AddProvider<TProvider>(this IServiceCollection services)
+    private static IServiceCollection AddProvider<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TProvider>(
+        this IServiceCollection services)
         where TProvider : class, IBatteryProvider =>
         services.AddSingleton<IBatteryProvider, TProvider>();
 

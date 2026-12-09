@@ -1,13 +1,16 @@
 using System.Diagnostics;
 using Microsoft.Windows.AppNotifications;
 using Microsoft.Windows.AppNotifications.Builder;
+using Wireless_Battery_Monitor_Widget.UI;
 
 namespace Wireless_Battery_Monitor_Widget.Services.Notifications;
 
 /// <summary>
 /// Windows notifications (toasts) through the Windows App SDK. Registered once at start; a click on a
 /// notification raises <see cref="Invoked"/> in the running app (or starts it, see the COM activator in
-/// Package.appxmanifest). Without package identity or with notifications blocked nothing is shown.
+/// Package.appxmanifest). Unpackaged (portable), the Windows App SDK registers the activator itself
+/// (under HKCU, pointing to the running exe) with the name and icon given here. With notifications
+/// blocked nothing is shown.
 /// </summary>
 public sealed class NotificationService : IDisposable
 {
@@ -25,7 +28,8 @@ public sealed class NotificationService : IDisposable
         try
         {
             AppNotificationManager.Default.NotificationInvoked += OnInvoked;
-            AppNotificationManager.Default.Register();
+            if (AppIdentity.IsPackaged) AppNotificationManager.Default.Register();
+            else AppNotificationManager.Default.Register(Strings.Get("AppDisplayName"), UnpackagedIconUri());
             _isRegistered = true;
         }
         catch (Exception ex)
@@ -54,6 +58,10 @@ public sealed class NotificationService : IDisposable
             return false;
         }
     }
+
+    /// <summary>The icon shown in the notification's header (the manifest's logo when packaged).</summary>
+    private static Uri UnpackagedIconUri() =>
+        new(Path.Combine(AppContext.BaseDirectory, "Assets", "Square44x44Logo.scale-200.png"));
 
     private void OnInvoked(AppNotificationManager sender, AppNotificationActivatedEventArgs args) =>
         Invoked?.Invoke(this, EventArgs.Empty);

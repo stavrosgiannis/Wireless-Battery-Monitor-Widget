@@ -22,6 +22,19 @@
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
   </PropertyGroup>
 
+  <!--
+    Portable build (the ZIP of a GitHub release): unpackaged and self-contained, so it runs from any
+    folder without installing .NET, the Windows App SDK runtime or an MSIX. Settings, autostart and
+    notifications switch to their unpackaged implementations at runtime (Services/AppIdentity.cs).
+      dotnet publish -c Release -p:Platform=x64 -p:Portable=true -p:Version=1.2.3
+    Without Portable the project stays packaged (dotnet run / Visual Studio register it as an MSIX).
+  -->
+  <PropertyGroup Condition="'$(Portable)' == 'true'">
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+  </PropertyGroup>
+
   <ItemGroup>
     <Content Include="Assets\SplashScreen.scale-200.png" />
     <Content Include="Assets\LockScreenLogo.scale-200.png" />
@@ -32,6 +45,10 @@
     <Content Include="Assets\StoreLogo.png" />
     <Content Include="Assets\AppIcon.ico" />
     <Content Include="Assets\Wide310x150Logo.scale-200.png" />
+  </ItemGroup>
+  <!-- After the Content items: unpackaged, the tray and notification icons are read from Assets\ next to the exe. -->
+  <ItemGroup Condition="'$(Portable)' == 'true'">
+    <Content Update="Assets\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

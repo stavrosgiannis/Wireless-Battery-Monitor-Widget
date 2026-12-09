@@ -40,7 +40,7 @@ namespace Wireless_Battery_Monitor_Widget
             InitializeComponent();
             _services = new ServiceCollection()
                 .AddBatteryProviders()
-                .AddSingleton<ISettingsStore, LocalSettingsStore>()
+                .AddAppIdentityServices()
                 .AddSingleton<AppSettings>()
                 .AddSingleton<NotificationService>()
                 .AddSingleton<DeviceReportBuilder>()

@@ -1,0 +1,216 @@
+# Builds the downloads of a release and publishes them on GitHub:
+#   - portable ZIP per architecture (unpackaged, self-contained: unzip and run)
+#   - signed MSIX per architecture plus the public certificate, when the signing secrets exist
+#
+# Start a release:   git tag v1.0.0 && git push origin v1.0.0
+# Or by hand:        Actions → Release → Run workflow → version 1.0.0 (tags the chosen commit as v1.0.0)
+#
+# MSIX signing secrets (Settings → Secrets and variables → Actions):
+#   MSIX_CERT_PFX_BASE64  the code-signing PFX, base64; its subject must equal Publisher in Package.appxmanifest
+#   MSIX_CERT_PASSWORD    the PFX password
+# Without them the MSIX job is skipped with a warning and the release has the ZIPs only.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version without "v", e.g. 1.0.0'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PROJECT: Wireless Battery Monitor Widget.csproj
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - id: version
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then v="$INPUT_VERSION"; else v="${REF_NAME#v}"; fi
+          # MSIX needs a numeric Major.Minor.Build (the package version becomes Major.Minor.Build.0).
+          if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version '$v' is not Major.Minor.Build (e.g. 1.0.0)"; exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+  portable:
+    needs: version
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            platform: x64
+          - arch: arm64
+            platform: ARM64
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish (unpackaged, self-contained)
+        shell: pwsh
+        run: |
+          dotnet publish "$env:PROJECT" -c Release `
+            -p:Platform=${{ matrix.platform }} -p:RuntimeIdentifier=win-${{ matrix.arch }} `
+            -p:Portable=true -p:Version=$env:VERSION `
+            -o out/app
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Zip
+        shell: pwsh
+        run: |
+          Copy-Item LICENSE out/app/LICENSE.txt
+          Copy-Item .github/release-files/README.txt out/app/README.txt
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path out/app/* -DestinationPath "dist/WirelessBatteryMonitor-$env:VERSION-win-${{ matrix.arch }}.zip"
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zip-${{ matrix.arch }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+  msix:
+    needs: version
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            platform: x64
+          - arch: arm64
+            platform: ARM64
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      HAS_CERT: ${{ secrets.MSIX_CERT_PFX_BASE64 != '' && secrets.MSIX_CERT_PASSWORD != '' }}
+    steps:
+      - name: Check signing secrets
+        if: env.HAS_CERT != 'true'
+        run: echo "::warning::MSIX_CERT_PFX_BASE64 / MSIX_CERT_PASSWORD are not set; no MSIX in this release (ZIPs only)."
+
+      - uses: actions/checkout@v4
+        if: env.HAS_CERT == 'true'
+
+      - uses: actions/setup-dotnet@v4
+        if: env.HAS_CERT == 'true'
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Set package version
+        if: env.HAS_CERT == 'true'
+        shell: pwsh
+        run: |
+          $path = 'Package.appxmanifest'
+          $text = Get-Content $path -Raw
+          $new = [regex]::Replace($text, '(<Identity\b[^>]*?\bVersion=")[^"]*(")', "`${1}$env:VERSION.0`${2}")
+          if ($new -eq $text) { throw 'Identity Version not found in Package.appxmanifest' }
+          Set-Content $path $new -NoNewline -Encoding utf8
+
+      - name: Build MSIX (unsigned)
+        if: env.HAS_CERT == 'true'
+        shell: pwsh
+        # Self-contained: the package carries .NET and the Windows App SDK, so installing it needs no
+        # framework packages. Signed in the next step (signtool with the PFX file works on a clean runner).
+        run: |
+          $packageDir = (Join-Path $env:RUNNER_TEMP 'msix') + '/'
+          dotnet publish "$env:PROJECT" -c Release `
+            -p:Platform=${{ matrix.platform }} -p:RuntimeIdentifier=win-${{ matrix.arch }} `
+            -p:Version=$env:VERSION -p:WindowsAppSDKSelfContained=true `
+            -p:GenerateAppxPackageOnBuild=true -p:AppxBundle=Never -p:UapAppxPackageBuildMode=SideloadOnly `
+            -p:AppxPackageSigningEnabled=false "-p:AppxPackageDir=$packageDir"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Sign MSIX
+        if: env.HAS_CERT == 'true'
+        shell: pwsh
+        env:
+          PFX_BASE64: ${{ secrets.MSIX_CERT_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.MSIX_CERT_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
+
+          $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe' |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { throw 'signtool.exe not found' }
+
+          $msix = Get-ChildItem "$env:RUNNER_TEMP\msix" -Recurse -Filter *.msix | Select-Object -First 1
+          if (-not $msix) { throw 'No .msix was built' }
+          & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:PFX_PASSWORD $msix.FullName
+          if ($LASTEXITCODE -ne 0) { throw "signtool failed ($LASTEXITCODE)" }
+
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item $msix.FullName "dist/WirelessBatteryMonitor-$env:VERSION-win-${{ matrix.arch }}.msix"
+
+          # The public part only, for "Vertrauenswürdige Personen" on the user's PC.
+          $cert = [Security.Cryptography.X509Certificates.X509Certificate2]::new($pfx, $env:PFX_PASSWORD)
+          [IO.File]::WriteAllBytes('dist/WirelessBatteryMonitor.cer', $cert.Export('Cert'))
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Remove the PFX
+        if: always()
+        shell: pwsh
+        run: Remove-Item (Join-Path $env:RUNNER_TEMP 'signing.pfx') -Force -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v4
+        if: env.HAS_CERT == 'true'
+        with:
+          name: msix-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: [version, portable, msix]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/release-files
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: List files
+        run: ls -l dist
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          name: Wireless Battery Monitor ${{ env.VERSION }}
+          body_path: .github/release-files/notes.md
+          generate_release_notes: true
+          files: dist/*
+          fail_on_unmatched_files: true

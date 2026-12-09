@@ -1,4 +1,5 @@
 using StartupTaskState = Windows.ApplicationModel.StartupTaskState;
+using Wireless_Battery_Monitor_Widget.Services.Autostart;
 using Wireless_Battery_Monitor_Widget.UI;
 using Wireless_Battery_Monitor_Widget.UI.Controls;
 
@@ -15,10 +16,10 @@ public sealed class SettingChangedEventArgs(string key) : EventArgs
 /// ("not set"); what is read is validated and anything invalid reads as the default.
 /// Setters only store and raise <see cref="Changed"/> when the value really changes, so windows can
 /// listen and update live without loops. Used on the UI thread; <see cref="Changed"/> is raised there.
-/// "Start with Windows" is owned by Windows (MSIX startup task, see <see cref="AutostartService"/>):
+/// "Start with Windows" is owned by Windows (MSIX startup task or the Run key, see <see cref="IAutostartService"/>):
 /// it is mirrored here so the UI has one place to read and change it, but never stored or reset.
 /// </summary>
-public sealed partial class AppSettings(ISettingsStore store)
+public sealed partial class AppSettings(ISettingsStore store, IAutostartService autostart)
 {
     /// <summary>Keys reported by <see cref="Changed"/>; stored keys follow <c>&lt;Area&gt;.&lt;Name&gt;</c>.</summary>
     public static class Keys
@@ -119,26 +120,26 @@ public sealed partial class AppSettings(ISettingsStore store)
     public BatteryLevels BatteryLevels => new(LowBatteryThreshold);
 
     /// <summary>The startup task is enabled (by the user or by policy). False until <see cref="LoadAutostartAsync"/>.</summary>
-    public bool StartWithWindows => AutostartService.IsOn(_autostartState);
+    public bool StartWithWindows => IAutostartService.IsOn(_autostartState);
 
     /// <summary>The user turned autostart off in Windows Settings; only they can turn it back on there.</summary>
     public bool IsStartWithWindowsBlockedByUser => _autostartState == StartupTaskState.DisabledByUser;
 
-    /// <summary>Reads the startup task's state (none without package identity).</summary>
+    /// <summary>Reads the autostart state from Windows.</summary>
     public async Task LoadAutostartAsync()
     {
-        _autostartState = await AutostartService.GetStateAsync();
+        _autostartState = await autostart.GetStateAsync();
         Raise(Keys.StartWithWindows);
     }
 
     /// <summary>
     /// Turns autostart on or off. Returns false when Windows did not allow it (disabled by the user in
-    /// Settings, by policy, or no package identity); <see cref="StartWithWindows"/> then keeps the real state.
+    /// Settings, by policy, or not available); <see cref="StartWithWindows"/> then keeps the real state.
     /// </summary>
     public async Task<bool> SetStartWithWindowsAsync(bool enable)
     {
         bool before = StartWithWindows;
-        _autostartState = await AutostartService.SetAsync(enable);
+        _autostartState = await autostart.SetAsync(enable);
         if (StartWithWindows != before) Raise(Keys.StartWithWindows);
         return StartWithWindows == enable;
     }

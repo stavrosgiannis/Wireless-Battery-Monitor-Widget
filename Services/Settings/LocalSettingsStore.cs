@@ -5,8 +5,9 @@ namespace Wireless_Battery_Monitor_Widget.Services.Settings;
 
 /// <summary>
 /// <see cref="ISettingsStore"/> on the package's ApplicationData.LocalSettings, which survives app
-/// restarts and updates and is removed with the app. Without package identity (unpackaged run)
-/// LocalSettings is unavailable; the values are then only kept in memory for this run.
+/// restarts and updates and is removed with the app. Only used with package identity; the unpackaged
+/// (portable) app uses <see cref="JsonFileSettingsStore"/>. Should LocalSettings still be unavailable,
+/// the values are only kept in memory for this run.
 /// </summary>
 public sealed class LocalSettingsStore : ISettingsStore
 {
