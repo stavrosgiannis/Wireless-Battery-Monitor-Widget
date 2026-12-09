@@ -27,7 +27,8 @@ Providers/                       one self-contained folder per source
                                  HidProtocolReader (find, query, timeout; .Events.cs: arrivals + listeners)
   Bluetooth/                     endpoint watcher, PnP battery property watch / GATT notifications
   Logitech/                      HID++ 2.0 channel, notification parser + listeners, battery reader
-                                 (.Events.cs: watchers), decoder, receiver table
+                                 (.Events.cs: watchers), decoder, receiver table; Bluetooth LE devices through
+                                 their HID++ collection FF43 / 0202 (LogitechDevices.BleReports, Bluetooth paths only)
   SteelSeries/                   device table + protocols (SteelSeriesDevices: Arctis / Nova layouts), Nova Pro
                                  protocol and its reply decoder (SteelSeriesStatus), GameBuds protocol, reader
   HyperX/, Corsair/              device table, protocols, reader (same pattern)
@@ -38,7 +39,7 @@ Providers/                       one self-contained folder per source
 Infrastructure/Hid/              shared HID transport: IHidTransport / IHidConnection (the seam tests fake),
                                  WindowsHidTransport (the real one), HidDevice (overlapped I/O; features-only handles
                                  for mouse / keyboard collections), HidDeviceFilter
-                                 (VID / usage / PIDs), HidPath (id parsing), HidDeviceWatcher (arrival /
+                                 (VID / usage / PIDs), HidPath (id parsing, USB and Bluetooth paths), HidDeviceWatcher (arrival /
                                  removal), HidInputListener (own handle, pushes input reports)
 UI/                              TaskbarWindow (.Placement.cs: which taskbar and where, .Drag.cs: click
                                  vs. drag across taskbars), TaskbarPillPosition (+ Settings: monitor id,

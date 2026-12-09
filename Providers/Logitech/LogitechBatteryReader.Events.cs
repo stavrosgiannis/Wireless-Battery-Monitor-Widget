@@ -39,7 +39,7 @@ internal sealed partial class LogitechBatteryReader
             if (_hidWatcher is not null) return;
             _listeners = new HidppListeners(OnNotification, path => Raise(new ReaderEvent.RefreshRequested(
                 $"HID++ endpoint lost {HidPath.ProductId(path):X4}", HidChangeDelay)));
-            _hidWatcher = new HidDeviceWatcher(LogitechDevices.LongReports);
+            _hidWatcher = new HidDeviceWatcher(LogitechDevices.LongReports, LogitechDevices.BleReports);
             _hidWatcher.Changed += (_, change) => Raise(new ReaderEvent.RefreshRequested(
                 $"HID {(change.Arrived ? "arrival" : "removal")} {HidPath.ProductId(change.Path):X4}", HidChangeDelay));
             _hidWatcher.Start();

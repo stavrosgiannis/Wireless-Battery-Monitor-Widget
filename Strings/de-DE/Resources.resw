@@ -310,7 +310,7 @@
     <value>Logitech – unterstützt</value>
   </data>
   <data name="Catalog_logitech_Detail" xml:space="preserve">
-    <value>Mäuse und Tastaturen mit HID++ 2.0 über LIGHTSPEED-, Unifying- oder Bolt-Empfänger und per USB-Kabel; dazu G-Headsets (G533, G633, G733, G933, G935, PRO X).</value>
+    <value>Mäuse und Tastaturen mit HID++ 2.0 über LIGHTSPEED-, Unifying- oder Bolt-Empfänger, per USB-Kabel oder Bluetooth; dazu G-Headsets (G533, G633, G733, G933, G935, PRO X).</value>
   </data>
   <data name="Catalog_steelseries_Title" xml:space="preserve">
     <value>SteelSeries – unterstützt</value>

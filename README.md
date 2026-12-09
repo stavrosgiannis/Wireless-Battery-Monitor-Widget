@@ -41,7 +41,7 @@
 | Source | How | Devices |
 |---|---|---|
 | **Bluetooth** | Windows battery property, GATT Battery Service as fallback | Every Bluetooth device that reports its battery level to Windows |
-| **Logitech** | HID++ 2.0 via the receiver or the USB cable | LIGHTSPEED, Bolt and Unifying devices, e.g. G502 X PLUS; G headsets G533, G633, G635, G733, G933, G935, PRO X / PRO X 2 ¹ |
+| **Logitech** | HID++ 2.0 via the receiver, the USB cable or Bluetooth LE | LIGHTSPEED, Bolt and Unifying devices, e.g. G502 X PLUS; MX / POP / Lift devices paired directly over Bluetooth ³; G headsets G533, G633, G635, G733, G933, G935, PRO X / PRO X 2 ¹ |
 | **SteelSeries** | Status query on the receiver or base station | Arctis Nova Pro Wireless (incl. the spare battery in the base); Arctis Nova Pro Omni, Nova 7 / 7X / 7P, Nova 5 / 5X, Nova 3P / 3X, Arctis 7+, GameBuds, Arctis 7 / Pro, Arctis 1 / 7X / 7P ¹ |
 | **HyperX** | Status query on the receiver | Cloud II Wireless, Cloud Alpha 2 Wireless ¹ |
 | **Corsair** | Status query on the receiver | Void / Void Pro / Void Elite / HS70 Wireless ¹ |
@@ -50,6 +50,8 @@
 ¹ Protocols as documented by [HeadsetControl](https://github.com/Sapd/HeadsetControl); not yet confirmed with this app. If yours works (or doesn't), please say so in a [device request](../../issues/new?template=device-request.yml).
 
 ² Product ids and reply timings from [razer-battery-report](https://github.com/xzeldon/razer-battery-report) (which lists every battery mouse of openrazer); not yet confirmed with this app. Basilisk V4 Pro, Viper V4 Pro and the Naga V3 Pro dongle, Razer keyboards and headsets are not read yet.
+
+³ Through the HID++ collection that Logitech devices offer over Bluetooth LE (usage page FF43, as documented by [Solaar](https://github.com/pwr-Solaar/Solaar)); not yet confirmed with this app.
 
 New vendors are added as self-contained providers, see [How to add a provider](ARCHITECTURE.md#how-to-add-a-new-provider).
 

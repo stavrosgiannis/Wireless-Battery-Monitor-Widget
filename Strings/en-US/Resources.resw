@@ -310,7 +310,7 @@
     <value>Logitech – supported</value>
   </data>
   <data name="Catalog_logitech_Detail" xml:space="preserve">
-    <value>Mice and keyboards with HID++ 2.0 via LIGHTSPEED, Unifying or Bolt receivers and USB cable; plus G headsets (G533, G633, G733, G933, G935, PRO X).</value>
+    <value>Mice and keyboards with HID++ 2.0 via LIGHTSPEED, Unifying or Bolt receivers, USB cable or Bluetooth; plus G headsets (G533, G633, G733, G933, G935, PRO X).</value>
   </data>
   <data name="Catalog_steelseries_Title" xml:space="preserve">
     <value>SteelSeries – supported</value>

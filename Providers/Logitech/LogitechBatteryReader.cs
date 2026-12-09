@@ -37,6 +37,8 @@ internal sealed partial class LogitechBatteryReader : IWatchingBatteryReader
         var result = new List<WirelessDevice>();
         var longPaths = await HidDevice.FindAsync(LogitechDevices.LongReports).ConfigureAwait(false);
         var shortPaths = await HidDevice.FindAsync(LogitechDevices.ShortReports).ConfigureAwait(false);
+        var blePaths = (await HidDevice.FindAsync(LogitechDevices.BleReports).ConfigureAwait(false)).Where(LogitechDevices.IsBluetooth);
+        longPaths = [.. longPaths.Concat(blePaths).Distinct(StringComparer.OrdinalIgnoreCase)];
         var endpoints = longPaths.ToDictionary(p => p, p => shortPaths.FirstOrDefault(s => IsSameInterface(s, p)),
             StringComparer.OrdinalIgnoreCase);
 
@@ -174,8 +176,7 @@ internal sealed partial class LogitechBatteryReader : IWatchingBatteryReader
     /// </summary>
     private static (Link Receiver, Link Direct) ConnectionOf(string path)
     {
-        bool isBluetooth = path.Contains("BTH", StringComparison.OrdinalIgnoreCase)
-            || path.Contains("{00001812-", StringComparison.OrdinalIgnoreCase);
+        bool isBluetooth = LogitechDevices.IsBluetooth(path);
         var direct = new Link(isBluetooth ? ConnectionType.BluetoothLe : ConnectionType.UsbCable, null);
 
         var receiver = new Link(ConnectionType.UsbReceiver, LogitechDevices.ReceiverFamily(HidPath.ProductId(path)));
