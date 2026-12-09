@@ -57,6 +57,7 @@ jobs:
     needs: version
     runs-on: windows-latest
     strategy:
+      fail-fast: false # one architecture failing should not cancel the other
       matrix:
         include:
           - arch: x64
@@ -100,6 +101,7 @@ jobs:
     needs: version
     runs-on: windows-latest
     strategy:
+      fail-fast: false # one architecture failing should not cancel the other
       matrix:
         include:
           - arch: x64
@@ -128,8 +130,10 @@ jobs:
         run: |
           $path = 'Package.appxmanifest'
           $text = Get-Content $path -Raw
-          $new = [regex]::Replace($text, '(<Identity\b[^>]*?\bVersion=")[^"]*(")', "`${1}$env:VERSION.0`${2}")
-          if ($new -eq $text) { throw 'Identity Version not found in Package.appxmanifest' }
+          $pattern = '(<Identity\b[^>]*?\bVersion=")[^"]*(")'
+          # Check for the attribute itself: when the manifest already has this version, the text does not change.
+          if (-not [regex]::IsMatch($text, $pattern)) { throw 'Identity Version not found in Package.appxmanifest' }
+          $new = [regex]::Replace($text, $pattern, "`${1}$env:VERSION.0`${2}")
           Set-Content $path $new -NoNewline -Encoding utf8
 
       - name: Build MSIX (unsigned)
