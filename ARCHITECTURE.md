@@ -34,6 +34,8 @@ Providers/                       one self-contained folder per source
   HyperX/, Corsair/              device table, protocols, reader (same pattern); Corsair holds the Void headsets
                                  and the Bragi mice / keyboards (CorsairBragiProtocol: property queries, receiver
                                  child 1 named by the product id it reports)
+  Epos/, Audeze/, Jabra/         device table, protocol, reader (EPOS: CRC-8 frames; Audeze: polled input reports,
+                                 HidQueryKind.PolledInput; Jabra: GN protocol with a fixed sequence number)
   Sony/                          SonyDevices + SonyInzoneProtocol (vendor HCI over HID, fixed transaction id), reader
   Razer/                         RazerDevices (model list: transaction id, reply delay, charging query) +
                                  RazerProtocol (90-byte feature reports on the mouse collection), reader
@@ -381,7 +383,8 @@ events.
    hidapi-based projects such as HeadsetControl can be used as they are. A device that answers through
    feature reports (Razer) uses `Kind = HidQueryKind.Feature` with a `ReplyDelay` and `Tries`: the reader then
    opens the collection without read / write access (so a mouse or keyboard collection works), sets and gets
-   the feature report, asks again while the reply is not final, and opens no listener. `KeepLastWhenSilent`
+   the feature report, asks again while the reply is not final, and opens no listener. A device that hands out its replies only on request (Audeze) uses
+   `Kind = HidQueryKind.PolledInput` with `ReplyReportId`, `ReplyDelay` and `Tries` (HidD_GetInputReport). `KeepLastWhenSilent`
    keeps a sleeping device's last reading while its collection is present; a `UsbCable` reading hides the
    reading of the same device behind its receiver.
 3. Add the device table (`<Vendor>Devices.cs`): `Table` (one `DeviceDescriptor` per product id and

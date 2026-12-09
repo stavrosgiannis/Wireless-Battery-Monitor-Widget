@@ -1,0 +1,23 @@
+{
+  "model": "Jabra headset (Link 390)",
+  "vendorId": "0B0E",
+  "productId": "2E50",
+  "usagePage": "FF00",
+  "usage": "0005",
+  "reportLength": 64,
+  "source": "Built from the frame layout in HeadsetControl (jabra_gnp_protocol.hpp: makeFrame, getBattery, NACK reasons); not a capture yet",
+  "cases": [
+    {
+      "name": "72 percent, charging",
+      "request": "0504005A461202",
+      "reply": "0500045ACA1202014800",
+      "percent": 72,
+      "charging": true
+    },
+    {
+      "name": "headset off (NACK F3)",
+      "reply": "0500015AC6FEF3",
+      "offline": true
+    }
+  ]
+}

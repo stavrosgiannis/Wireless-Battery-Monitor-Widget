@@ -3,10 +3,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Wireless_Battery_Monitor_Widget.Core;
 using Wireless_Battery_Monitor_Widget.Core.Providers;
 using Wireless_Battery_Monitor_Widget.Providers.Bluetooth;
+using Wireless_Battery_Monitor_Widget.Providers.Audeze;
 using Wireless_Battery_Monitor_Widget.Providers.Corsair;
+using Wireless_Battery_Monitor_Widget.Providers.Epos;
 using Wireless_Battery_Monitor_Widget.Providers.Razer;
 using Wireless_Battery_Monitor_Widget.Providers.Sony;
 using Wireless_Battery_Monitor_Widget.Providers.HyperX;
+using Wireless_Battery_Monitor_Widget.Providers.Jabra;
 using Wireless_Battery_Monitor_Widget.Providers.Logitech;
 using Wireless_Battery_Monitor_Widget.Providers.SteelSeries;
 
@@ -27,6 +30,9 @@ internal static class ProviderRegistration
         .AddReader<CorsairBatteryReader>()
         .AddReader<RazerBatteryReader>()
         .AddReader<SonyBatteryReader>()
+        .AddReader<EposBatteryReader>()
+        .AddReader<AudezeBatteryReader>()
+        .AddReader<JabraBatteryReader>()
         .AddSingleton<BatteryMonitor>();
 
     /// <summary>Registers a provider that schedules itself (watchers, push notifications).</summary>

@@ -1,8 +1,11 @@
+using Wireless_Battery_Monitor_Widget.Providers.Audeze;
 using Wireless_Battery_Monitor_Widget.Providers.Corsair;
+using Wireless_Battery_Monitor_Widget.Providers.Epos;
 using Wireless_Battery_Monitor_Widget.Providers.Razer;
 using Wireless_Battery_Monitor_Widget.Providers.Sony;
 using Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 using Wireless_Battery_Monitor_Widget.Providers.HyperX;
+using Wireless_Battery_Monitor_Widget.Providers.Jabra;
 using Wireless_Battery_Monitor_Widget.Providers.Logitech;
 using Wireless_Battery_Monitor_Widget.Providers.SteelSeries;
 
@@ -47,6 +50,9 @@ public static class DeviceCatalog
         ("logitech", LogitechHeadsetDevices.Table, LogitechHeadsetDevices.Protocols),
         ("razer", RazerDevices.Table, RazerDevices.Protocols),
         ("sony", SonyDevices.Table, SonyDevices.Protocols),
+        ("epos", EposDevices.Table, EposDevices.Protocols),
+        ("audeze", AudezeDevices.Table, AudezeDevices.Protocols),
+        ("jabra", JabraDevices.Table, JabraDevices.Protocols),
     ];
 
     public static SupportedFamily[] Families { get; } =
@@ -72,9 +78,18 @@ public static class DeviceCatalog
         new("sony",
             [.. ModelsOf("sony")],
             ["sony", "inzone"]),
+        new("epos",
+            [.. ModelsOf("epos")],
+            ["epos", "h3pro", "sennheiser"]),
+        new("audeze",
+            [.. ModelsOf("audeze")],
+            ["audeze", "maxwell"]),
+        new("jabra",
+            [.. ModelsOf("jabra")],
+            ["jabra", "evolve", "link 380", "link 390"]),
         new("bluetooth",
             [],
-            ["bluetooth", "airpods", "buds", "jabra", "sony", "bose", "sennheiser", "xbox", "dualsense", "dualshock", "controller",
+            ["bluetooth", "airpods", "buds", "sony", "bose", "sennheiser", "xbox", "dualsense", "dualshock", "controller",
              "headset", "kopfhörer", "earbuds", "smartphone"]),
     ];
 

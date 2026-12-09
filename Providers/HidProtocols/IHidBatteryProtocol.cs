@@ -47,11 +47,15 @@ internal sealed record HidQuery(byte[] Request, Func<byte[], bool> IsReply, Func
     /// <summary>Output / input reports (default) or a feature report exchange.</summary>
     public HidQueryKind Kind { get; init; } = HidQueryKind.Output;
 
-    /// <summary>Feature queries: how long the device needs between the set and the get.</summary>
+    /// <summary>Feature and polled queries: how long the device needs before each get.</summary>
     public TimeSpan ReplyDelay { get; init; }
 
-    /// <summary>Feature queries: how often to ask while the device answers "busy" (a reply <see cref="IsReply"/> rejects).</summary>
+    /// <summary>Feature queries: how often to ask while the device answers "busy" (a reply <see cref="IsReply"/> rejects);
+    /// polled queries: how many input reports to get before giving up.</summary>
     public int Tries { get; init; } = 1;
+
+    /// <summary>Polled queries: the id of the input report to get.</summary>
+    public byte ReplyReportId { get; init; }
 }
 
 /// <summary>How a query reaches the device.</summary>
@@ -64,6 +68,12 @@ internal enum HidQueryKind
     /// report id. Needs no read access, so it also works on the mouse / keyboard collections Windows keeps for itself.
     /// </summary>
     Feature,
+    /// <summary>
+    /// The request is written as an output report, then the device is asked for its input report
+    /// <see cref="HidQuery.ReplyReportId"/> every <see cref="HidQuery.ReplyDelay"/> (HidD_GetInputReport) until one is
+    /// the reply: for devices that hand out answers only on request (Audeze).
+    /// </summary>
+    PolledInput,
 }
 
 internal static class HidReport

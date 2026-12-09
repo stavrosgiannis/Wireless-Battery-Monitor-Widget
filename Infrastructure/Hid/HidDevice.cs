@@ -123,6 +123,18 @@ internal sealed class HidDevice : IHidConnection
         }, token);
     }
 
+    /// <summary>Gets the current input report with this id (including the report id byte).</summary>
+    public Task<byte[]> GetInputReportAsync(byte reportId, CancellationToken token)
+    {
+        var buffer = new byte[InputReportLength];
+        buffer[0] = reportId;
+        return Task.Run(() =>
+        {
+            if (!NativeHid.GetInputReport(_handle, buffer)) throw new IOException($"HidD_GetInputReport failed ({Marshal.GetLastWin32Error()}).");
+            return buffer;
+        }, token);
+    }
+
     public void Dispose()
     {
         if (_stream is not null) _stream.Dispose();
@@ -183,6 +195,12 @@ internal sealed class HidDevice : IHidConnection
         [DllImport("hid.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.U1)]
         private static extern bool HidD_GetFeature(SafeFileHandle device, byte[] buffer, int length);
+
+        [DllImport("hid.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.U1)]
+        private static extern bool HidD_GetInputReport(SafeFileHandle device, byte[] buffer, int length);
+
+        public static bool GetInputReport(SafeFileHandle device, byte[] buffer) => HidD_GetInputReport(device, buffer, buffer.Length);
 
         public static bool SetFeature(SafeFileHandle device, byte[] buffer) => HidD_SetFeature(device, buffer, buffer.Length);
 
