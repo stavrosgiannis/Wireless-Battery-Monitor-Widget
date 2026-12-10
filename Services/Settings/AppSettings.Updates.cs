@@ -5,7 +5,7 @@ namespace Wireless_Battery_Monitor_Widget.Services.Settings;
 
 /// <summary>
 /// The update check: the user's switch, plus what the last check found (kept across restarts so the
-/// app checks at most once a day and shows each new version's notification only once).
+/// settings show the last check and each new version's notification appears only once).
 /// </summary>
 public sealed partial class AppSettings
 {
@@ -14,7 +14,7 @@ public sealed partial class AppSettings
     private const string UpdateLatestKey = "Updates.LatestVersion";
     private const string UpdateNotifiedKey = "Updates.NotifiedVersion";
 
-    /// <summary>Ask GitHub once a day whether a newer release exists (default on).</summary>
+    /// <summary>Ask GitHub at the start of the app whether a newer release exists (default on).</summary>
     public bool CheckForUpdates
     {
         get => GetBool(Keys.CheckForUpdates, true);

@@ -72,8 +72,7 @@ namespace Wireless_Battery_Monitor_Widget
                 _services.GetRequiredService<UpdateChecker>(),
                 _settings,
                 DeviceReportBuilder.AppVersion,
-                TimeProvider.System,
-                action => _dispatcher.TryEnqueue(() => action()));
+                TimeProvider.System);
             _updates.UpdateFound += (_, version) => ShowUpdateNotification(version);
 
             _monitor.DevicesChanged += OnDevicesChanged;
@@ -105,12 +104,13 @@ namespace Wireless_Battery_Monitor_Widget
             // A second start of the app is redirected here (see Program.Main).
             SingleInstance.OnRedirected(() => _dispatcher.TryEnqueue(ShowFlyout));
 
-            _updates.Start();
+            // One check right at the start (when switched on); the window and pill don't wait for it.
+            _ = _updates.StartAsync();
 
             await _settings.LoadAutostartAsync();
         }
 
-        /// <summary>A scheduled check found a new release (once per version); the master switch applies.</summary>
+        /// <summary>The check at the start found a new release (once per version); the master switch applies.</summary>
         private void ShowUpdateNotification(ReleaseVersion version)
         {
             if (!_settings.NotificationsEnabled || _updates is null) return;
@@ -225,7 +225,6 @@ namespace Wireless_Battery_Monitor_Widget
         {
             _monitor.DevicesChanged -= OnDevicesChanged;
             _alerts?.Dispose();
-            _updates?.Dispose();
             _resumeWatcher?.Dispose();
             _trayIcon?.Dispose();
             _flyout?.Close();

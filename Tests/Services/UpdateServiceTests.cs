@@ -6,7 +6,7 @@ using Wireless_Battery_Monitor_Widget.Tests.Fakes;
 
 namespace Wireless_Battery_Monitor_Widget.Tests.Services;
 
-public sealed class UpdateServiceTests : IDisposable
+public class UpdateServiceTests
 {
     private static readonly ReleaseVersion V112 = new(1, 1, 2);
     private static readonly ReleaseVersion V113 = new(1, 1, 3);
@@ -16,130 +16,115 @@ public sealed class UpdateServiceTests : IDisposable
     private readonly InMemorySettingsStore _store = new();
     private readonly AppSettings _settings;
     private readonly List<ReleaseVersion> _found = [];
-    private UpdateService? _service;
 
     public UpdateServiceTests()
     {
         _settings = new AppSettings(_store, new FakeAutostart());
     }
 
-    public void Dispose() => _service?.Dispose();
-
     private UpdateService Service(string current = "1.1.2")
     {
         var client = new HttpClient(_handler);
         UpdateChecker.ConfigureClient(client, current);
-        _service = new UpdateService(new UpdateChecker(client), _settings, current, _time, action => action());
-        _service.UpdateFound += (_, version) => _found.Add(version);
-        return _service;
+        var service = new UpdateService(new UpdateChecker(client), _settings, current, _time);
+        service.UpdateFound += (_, version) => _found.Add(version);
+        return service;
     }
 
     private void Latest(string tag) => _handler.Respond(HttpStatusCode.OK, $$"""{"tag_name":"{{tag}}"}""");
 
-    /// <summary>Moves the clock and waits for a check the timer started.</summary>
-    private async Task AdvanceAsync(TimeSpan by)
-    {
-        _time.Advance(by);
-        for (int i = 0; i < 400 && _service!.IsChecking; i++) await Task.Delay(5);
-        Assert.False(_service!.IsChecking);
-    }
-
     [Fact]
-    public async Task First_check_runs_a_minute_after_the_start()
+    public async Task Checks_once_at_the_start()
     {
         var service = Service();
         Latest("v1.1.3");
-        service.Start();
 
-        await AdvanceAsync(UpdateService.StartupDelay - TimeSpan.FromSeconds(1));
-        Assert.Empty(_handler.Requests);
+        await service.StartAsync();
 
-        await AdvanceAsync(TimeSpan.FromSeconds(1));
         Assert.Single(_handler.Requests);
         Assert.Equal(V113, service.AvailableVersion);
         Assert.Equal(_time.GetUtcNow(), service.LastCheck);
+        Assert.Equal([V113], _found);
     }
 
     [Fact]
-    public async Task Then_once_a_day()
+    public async Task Up_to_date_shows_no_notification()
     {
         var service = Service();
         Latest("v1.1.2");
-        Latest("v1.1.2");
-        service.Start();
 
-        await AdvanceAsync(UpdateService.StartupDelay);
-        await AdvanceAsync(UpdateService.Interval - TimeSpan.FromMinutes(1));
-        Assert.Single(_handler.Requests);
+        await service.StartAsync();
 
-        await AdvanceAsync(TimeSpan.FromMinutes(1));
-        Assert.Equal(2, _handler.Requests.Count);
         Assert.Null(service.AvailableVersion);
         Assert.Equal(UpdateCheckStatus.UpToDate, service.LastStatus);
+        Assert.Empty(_found);
     }
 
     [Fact]
-    public async Task A_restart_within_the_day_does_not_ask_again()
+    public async Task Every_start_asks_again()
     {
-        _settings.UpdateLastCheck = _time.GetUtcNow() - TimeSpan.FromHours(20);
+        _settings.UpdateLastCheck = _time.GetUtcNow() - TimeSpan.FromMinutes(5);
         var service = Service();
         Latest("v1.1.2");
-        service.Start();
 
-        await AdvanceAsync(TimeSpan.FromHours(4) - TimeSpan.FromSeconds(1));
-        Assert.Empty(_handler.Requests);
+        await service.StartAsync();
 
-        await AdvanceAsync(TimeSpan.FromSeconds(1));
         Assert.Single(_handler.Requests);
     }
 
     [Fact]
-    public async Task A_failed_check_is_retried_after_an_hour()
+    public async Task A_failed_check_stays_quiet_and_keeps_what_was_found_before()
     {
+        _settings.UpdateLatestVersion = V113;
+        _settings.UpdateNotifiedVersion = V113;
         var service = Service();
         _handler.Respond(HttpStatusCode.Forbidden);
-        Latest("v1.1.3");
-        service.Start();
 
-        await AdvanceAsync(UpdateService.StartupDelay);
+        await service.StartAsync();
+
         Assert.Equal(UpdateCheckStatus.Failed, service.LastStatus);
         Assert.Null(service.LastCheck);
+        Assert.Equal(V113, service.AvailableVersion);
         Assert.Empty(_found);
-
-        await AdvanceAsync(UpdateService.RetryDelay);
-        Assert.Equal(2, _handler.Requests.Count);
-        Assert.Equal([V113], _found);
+        Assert.Single(_handler.Requests); // no retry
     }
 
     [Fact]
-    public async Task Each_new_version_is_announced_once()
-    {
-        var service = Service();
-        Latest("v1.1.3");
-        Latest("v1.1.3");
-        Latest("v1.2.0");
-        service.Start();
-
-        await AdvanceAsync(UpdateService.StartupDelay);
-        await AdvanceAsync(UpdateService.Interval);
-        Assert.Equal([V113], _found);
-
-        await AdvanceAsync(UpdateService.Interval);
-        Assert.Equal([V113, new ReleaseVersion(1, 2, 0)], _found);
-    }
-
-    [Fact]
-    public async Task A_version_announced_before_a_restart_is_not_announced_again()
+    public async Task A_version_announced_at_an_earlier_start_is_not_announced_again()
     {
         _settings.UpdateNotifiedVersion = V113;
         var service = Service();
         Latest("v1.1.3");
-        service.Start();
 
-        await AdvanceAsync(UpdateService.StartupDelay);
+        await service.StartAsync();
 
         Assert.Empty(_found);
         Assert.Equal(V113, service.AvailableVersion); // the hint in the settings still shows
+    }
+
+    [Fact]
+    public async Task A_newer_version_than_the_announced_one_is_announced()
+    {
+        _settings.UpdateNotifiedVersion = V113;
+        var service = Service();
+        Latest("v1.2.0");
+
+        await service.StartAsync();
+
+        Assert.Equal([new ReleaseVersion(1, 2, 0)], _found);
+        Assert.Equal(new ReleaseVersion(1, 2, 0), _settings.UpdateNotifiedVersion);
+    }
+
+    [Fact]
+    public async Task Switched_off_it_does_not_ask_at_the_start()
+    {
+        _settings.CheckForUpdates = false;
+        var service = Service();
+
+        await service.StartAsync();
+
+        Assert.Empty(_handler.Requests);
+        Assert.Null(service.LastStatus);
     }
 
     [Fact]
@@ -153,7 +138,7 @@ public sealed class UpdateServiceTests : IDisposable
         Assert.Equal(UpdateCheckStatus.UpdateAvailable, result.Status);
         Assert.Equal(V113, service.AvailableVersion);
         Assert.Empty(_found);
-        Assert.Equal(V113, _settings.UpdateNotifiedVersion); // and none later for this version
+        Assert.Equal(V113, _settings.UpdateNotifiedVersion); // and none at the next start for this version
     }
 
     [Fact]
@@ -162,7 +147,6 @@ public sealed class UpdateServiceTests : IDisposable
         _settings.CheckForUpdates = false;
         var service = Service();
         Latest("v1.1.2");
-        service.Start();
 
         var result = await service.CheckNowAsync();
 
@@ -171,40 +155,11 @@ public sealed class UpdateServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Switched_off_it_never_asks()
-    {
-        _settings.CheckForUpdates = false;
-        var service = Service();
-        service.Start();
-
-        await AdvanceAsync(TimeSpan.FromDays(3));
-
-        Assert.Empty(_handler.Requests);
-    }
-
-    [Fact]
-    public async Task Switching_off_stops_the_schedule_and_on_starts_it_again()
-    {
-        var service = Service();
-        Latest("v1.1.2");
-        service.Start();
-
-        _settings.CheckForUpdates = false;
-        await AdvanceAsync(TimeSpan.FromDays(1));
-        Assert.Empty(_handler.Requests);
-
-        _settings.CheckForUpdates = true;
-        await AdvanceAsync(UpdateService.StartupDelay);
-        Assert.Single(_handler.Requests);
-    }
-
-    [Fact]
     public async Task A_build_without_tag_never_asks()
     {
         var service = Service("0.0.0-dev");
-        service.Start();
 
-        await AdvanceAsync(TimeSpan.FromDays(2));
+        await service.StartAsync();
         var result = await service.CheckNowAsync();
 
         Assert.False(service.CanCheck);

@@ -106,8 +106,7 @@ Tests/                           unit tests of the logic above (see "Tests"); Fi
 debounce, merging duplicates), the protocol decoders (HID++, SteelSeries status, Bluetooth kind), the shared
 `HidProtocolReader` against `FakeHidTransport` (no hardware), the device tables, `BatteryAlertPolicy`,
 `AppSettings` and `JsonFileSettingsStore`, pill placement math, the issue link and the update check
-(`ReleaseVersion`, `UpdateChecker` against `FakeHttpHandler` with a recorded GitHub answer, `UpdateService`'s
-schedule with `FakeTimeProvider`). The app is a WinUI exe,
+(`ReleaseVersion`, `UpdateChecker` against `FakeHttpHandler` with a recorded GitHub answer, `UpdateService`). The app is a WinUI exe,
 which a test project can't reference cleanly, so the test project compiles those source files itself
 (linked in its .csproj): a file it links must not use WinUI. Timers and clocks are injected as
 `TimeProvider` (`ReaderBatteryProvider`, `HidProtocolReader`, `BatteryAlertPolicy`), so tests drive time with
@@ -198,10 +197,9 @@ Only finds out whether a newer release exists; downloading and installing stay w
 pre-releases are never "latest"; 60 requests per hour per IP are allowed) with a User-Agent and the ETag of
 the last answer (a 304 does not count against the limit) and compares the tag's Major.Minor.Patch with the
 running version (`ReleaseVersion`: a dev build "1.2.3-dev.4" counts as 1.2.3; "0.0.0-dev" never checks).
-Every failure (offline, timeout, 403 rate limit, unexpected JSON) is just `Failed`. `UpdateService`
-schedules it on a `TimeProvider` timer: one minute after start, then a day after the last answer (stored,
-so restarts don't ask again), an hour after a failure; off when "Automatisch nach Updates suchen" is off
-("Jetzt prüfen" still works). A scheduled check that finds a release newer than any found before raises
+Every failure (offline, timeout, 403 rate limit, unexpected JSON) is just `Failed`. `UpdateService` runs it
+once right at the start of the app (not when "Automatisch nach Updates suchen" is off; "Jetzt prüfen" still
+works), with no timer or retry. The start check that finds a release newer than any found before raises
 `UpdateFound` once per version (stored); the app shows a notification (master switch applies) whose button
 opens `releases/tag/v<version>`, and the tray menu gets "Update auf X herunterladen …" while it is newer.
 

@@ -574,7 +574,7 @@
     <value>Check for updates automatically</value>
   </data>
   <data name="UpdateCheckDescription.Text" xml:space="preserve">
-    <value>Asks GitHub once a day whether a new version exists. No data is sent.</value>
+    <value>Asks GitHub at app start whether a new version exists. No data is sent.</value>
   </data>
   <data name="UpdateCheckNowButton.Content" xml:space="preserve">
     <value>Check now</value>

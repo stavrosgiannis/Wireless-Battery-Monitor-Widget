@@ -32,7 +32,7 @@
 | 🔔 **Notifications** | Windows notifications for low battery, connect / disconnect and "fully charged". The pill can pulse while a battery is low. |
 | 🎨 **Appearance** | Light / dark / system theme, framed, frameless or capsule style, one row or a 2×2 grid, horizontal or vertical battery, background opacity, icon size, connect effects and sounds, your own battery colors. |
 | 🌍 **German & English** | Follows the Windows language or can be set manually. |
-| ⬆️ **Update check** | Asks GitHub once a day whether a new release exists and shows a notification with a link to it. Nothing is downloaded or installed by itself; can be turned off under *General → System*. |
+| ⬆️ **Update check** | Asks GitHub at start whether a new release exists and shows a notification with a link to it. Nothing is downloaded or installed by itself; can be turned off under *General → System*. |
 | 🔒 **Private** | Collects no data. The update check is the only connection the app makes: one request to the GitHub API, nothing is sent along. |
 
 <a id="supported-devices"></a>

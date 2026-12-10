@@ -574,7 +574,7 @@
     <value>Automatisch nach Updates suchen</value>
   </data>
   <data name="UpdateCheckDescription.Text" xml:space="preserve">
-    <value>Fragt einmal am Tag bei GitHub nach, ob es eine neue Version gibt. Es werden keine Daten gesendet.</value>
+    <value>Fragt beim Start der App bei GitHub nach, ob es eine neue Version gibt. Es werden keine Daten gesendet.</value>
   </data>
   <data name="UpdateCheckNowButton.Content" xml:space="preserve">
     <value>Jetzt prüfen</value>
