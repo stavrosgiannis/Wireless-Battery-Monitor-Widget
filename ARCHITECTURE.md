@@ -336,7 +336,8 @@ checked-in manifest keeps a placeholder. The app shows InformationalVersion with
 (`DeviceReportBuilder.AppVersion`, settings footer and device report). `build.yml` checks out the full history
 so the tag is found and fails when the built package version does not match `git describe`.
 
-`release.yml` (tag `v1.2.3` or "Run workflow" with a version): per architecture (x64, arm64) a portable
+`release.yml` ("Run workflow" without input: last `v*` tag + 1 patch, or the chosen `bump` minor/major, or an
+exact `version`; or a pushed tag `v1.2.3`): the run creates the tag itself. Per architecture (x64, arm64) a portable
 ZIP (`WirelessBatteryMonitor-<version>-win-<arch>.zip` with LICENSE.txt and README.txt) and, when the
 secrets `MSIX_CERT_PFX_BASE64` / `MSIX_CERT_PASSWORD` exist, a signed `.msix` (package version
 `<version>.0`) plus the public `WirelessBatteryMonitor.cer`; then one GitHub release with all files and
