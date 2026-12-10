@@ -394,7 +394,7 @@
     <value>Any Bluetooth device that reports its battery level to Windows (visible in Settings › Bluetooth &amp; devices).</value>
   </data>
   <data name="GeneralFooter" xml:space="preserve">
-    <value>Version {0} · Works offline and collects no data.</value>
+    <value>Version {0} · Collects no data. Only asks GitHub for new versions (can be turned off).</value>
   </data>
   <data name="ToastLowTitle" xml:space="preserve">
     <value>{0}: battery low</value>
@@ -569,5 +569,53 @@
   </data>
   <data name="ResetColorsButton.Content" xml:space="preserve">
     <value>Default</value>
+  </data>
+  <data name="UpdateCheckLabel.Text" xml:space="preserve">
+    <value>Check for updates automatically</value>
+  </data>
+  <data name="UpdateCheckDescription.Text" xml:space="preserve">
+    <value>Asks GitHub at app start whether a new version exists. No data is sent.</value>
+  </data>
+  <data name="UpdateCheckNowButton.Content" xml:space="preserve">
+    <value>Check now</value>
+  </data>
+  <data name="UpdateDownloadLink.Content" xml:space="preserve">
+    <value>Go to download page</value>
+  </data>
+  <data name="UpdateAvailableTitle" xml:space="preserve">
+    <value>Version {0} is available</value>
+  </data>
+  <data name="UpdateAvailableMessage" xml:space="preserve">
+    <value>Installed: {0}.</value>
+  </data>
+  <data name="UpdateStatusChecking" xml:space="preserve">
+    <value>Checking for updates …</value>
+  </data>
+  <data name="UpdateStatusFailed" xml:space="preserve">
+    <value>GitHub could not be reached. The app will try again later.</value>
+  </data>
+  <data name="UpdateStatusNever" xml:space="preserve">
+    <value>Not checked yet.</value>
+  </data>
+  <data name="UpdateStatusUpToDate" xml:space="preserve">
+    <value>Up to date · last checked {0}</value>
+  </data>
+  <data name="UpdateStatusLastCheck" xml:space="preserve">
+    <value>Last checked {0}</value>
+  </data>
+  <data name="UpdateStatusDevBuild" xml:space="preserve">
+    <value>Development build without a version number: no update check.</value>
+  </data>
+  <data name="ToastUpdateTitle" xml:space="preserve">
+    <value>New version {0} available</value>
+  </data>
+  <data name="ToastUpdateText" xml:space="preserve">
+    <value>Installed: {0}. The new version is on GitHub.</value>
+  </data>
+  <data name="ToastUpdateButton" xml:space="preserve">
+    <value>Go to download page</value>
+  </data>
+  <data name="TrayUpdateAvailable" xml:space="preserve">
+    <value>Download update to {0} …</value>
   </data>
 </root>

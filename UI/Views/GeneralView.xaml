@@ -215,6 +215,44 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Uid="UpdateCheckLabel" Style="{StaticResource LabelStyle}" />
+                    <TextBlock x:Uid="UpdateCheckDescription" Style="{StaticResource DescriptionStyle}" />
+                </StackPanel>
+                <ToggleSwitch x:Name="UpdateCheckToggle" Style="{StaticResource SwitchStyle}" Toggled="Toggle_Toggled" />
+                <TextBlock
+                    x:Name="UpdateStatusText"
+                    Grid.Row="1"
+                    VerticalAlignment="Center"
+                    Style="{StaticResource DescriptionStyle}" />
+                <Button
+                    x:Name="UpdateCheckNowButton"
+                    x:Uid="UpdateCheckNowButton"
+                    Grid.Row="1"
+                    Grid.Column="1"
+                    Click="UpdateCheckNowButton_Click" />
+                <InfoBar
+                    x:Name="UpdateInfo"
+                    Grid.Row="2"
+                    Grid.ColumnSpan="2"
+                    IsClosable="False"
+                    IsOpen="False"
+                    Severity="Success">
+                    <InfoBar.ActionButton>
+                        <HyperlinkButton x:Name="UpdateDownloadLink" x:Uid="UpdateDownloadLink" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
+            </Grid>
+            <Grid Style="{StaticResource DividedRowStyle}" RowSpacing="8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
