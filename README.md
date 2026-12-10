@@ -99,7 +99,7 @@ New vendors are added as self-contained providers, see [How to add a provider](A
 ```powershell
 git clone https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget.git
 cd Wireless-Battery-Monitor-Widget
-dotnet run -p:Platform=x64 -p:WinAppRunDevTools=off
+dotnet run --project src -p:Platform=x64 -p:WinAppRunDevTools=off
 ```
 
 The app is a packaged (MSIX) WinUI 3 app. `dotnet run` registers it with a development identity, after which it can also be started from the Start menu. Starting the `.exe` from `bin\` directly does not work, because the app needs its package identity.
@@ -112,7 +112,7 @@ The app is a packaged (MSIX) WinUI 3 app. `dotnet run` registers it with a devel
 **Tests**
 
 ```powershell
-dotnet test --project Tests/WirelessBatteryMonitor.Tests.csproj
+dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj
 ```
 
 <a id="usage"></a>
@@ -128,14 +128,17 @@ dotnet test --project Tests/WirelessBatteryMonitor.Tests.csproj
 ## 🏗️ Architecture
 
 ```
-Core/            model + provider contract (no UI, no vendor code)
-Providers/       Bluetooth/, Logitech/, SteelSeries/ – one folder per source;
-                 HidProtocols/ – shared table-driven HID reader (device table + protocol per vendor)
-Infrastructure/  shared HID transport, device watchers, input listeners
-Composition/     the only place that registers concrete providers (DI)
-UI/              taskbar pill, app window, views, controls
-Interop/         Win32: taskbars, UI Automation, tray icon, theme
-Services/        settings, notifications, autostart, language, diagnostics
+src/             the app (project, manifest, assets, all code below)
+  Core/            model + provider contract (no UI, no vendor code)
+  Providers/       Bluetooth/, Logitech/, SteelSeries/ – one folder per source;
+                   HidProtocols/ – shared table-driven HID reader (device table + protocol per vendor)
+  Infrastructure/  shared HID transport, device watchers, input listeners
+  Composition/     the only place that registers concrete providers (DI)
+  UI/              taskbar pill, app window, views, controls
+  Interop/         Win32: taskbars, UI Automation, tray icon, theme
+  Services/        settings, notifications, autostart, language, diagnostics
+tests/           unit tests and recorded device fixtures
+docs/            README images
 ```
 
 Providers deliver devices, `BatteryMonitor` merges them, and the UI only ever sees the merged list. Details, data flow and the per-provider event table are in **[ARCHITECTURE.md](ARCHITECTURE.md)**.

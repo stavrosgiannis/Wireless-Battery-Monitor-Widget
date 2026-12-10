@@ -7,8 +7,8 @@ using Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 namespace Wireless_Battery_Monitor_Widget.Tests.Providers;
 
 /// <summary>
-/// Runs every recorded case in Tests/Fixtures through the protocol its device table names (see
-/// Tests/Fixtures/README.md). A new model is tested by adding its fixture file.
+/// Runs every recorded case in tests/Fixtures through the protocol its device table names (see
+/// tests/Fixtures/README.md). A new model is tested by adding its fixture file.
 /// </summary>
 public class ProtocolFixtureTests
 {
