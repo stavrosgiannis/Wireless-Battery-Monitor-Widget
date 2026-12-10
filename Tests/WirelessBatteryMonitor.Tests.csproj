@@ -29,6 +29,8 @@
   <!-- Recorded device reports, one file per model (see Tests/Fixtures/README.md). -->
   <ItemGroup>
     <None Include="Fixtures\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- A recorded GitHub API answer for the update check (outside Fixtures/, which holds device reports only). -->
+    <None Include="Services\Data\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- The code under test, compiled into this assembly (so internal types are visible too). -->
@@ -68,6 +70,7 @@
     <Compile Include="..\Services\Settings\ISettingsStore.cs" LinkBase="App\Services" />
     <Compile Include="..\Services\Settings\JsonFileSettingsStore.cs" LinkBase="App\Services" />
     <Compile Include="..\Services\Settings\SettingTypes.cs" LinkBase="App\Services" />
+    <Compile Include="..\Services\Updates\*.cs" LinkBase="App\Services\Updates" />
     <Compile Include="..\UI\Controls\BatteryLevels.cs" LinkBase="App\UI" />
     <Compile Include="..\UI\Controls\BatteryLook.cs" LinkBase="App\UI" />
     <Compile Include="..\UI\TaskbarFreeSpace.cs" LinkBase="App\UI" />

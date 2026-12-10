@@ -40,15 +40,22 @@ public sealed class NotificationService : IDisposable
     }
 
     /// <summary>Shows a notification with a title and one line of text. Returns false if it could not be shown.</summary>
-    public bool Show(string title, string text)
+    public bool Show(string title, string text) => Show(title, text, button: null);
+
+    /// <summary>
+    /// Like <see cref="Show(string, string)"/>, with a button that opens <paramref name="button"/>'s link
+    /// in the browser (Windows opens it; the app is not involved). A click elsewhere raises <see cref="Invoked"/>.
+    /// </summary>
+    public bool Show(string title, string text, (string Label, Uri Link)? button)
     {
         if (!_isRegistered) return false;
         try
         {
-            var notification = new AppNotificationBuilder()
+            var builder = new AppNotificationBuilder()
                 .AddText(title)
-                .AddText(text)
-                .BuildNotification();
+                .AddText(text);
+            if (button is { } b) builder.AddButton(new AppNotificationButton(b.Label).SetInvokeUri(b.Link));
+            var notification = builder.BuildNotification();
             AppNotificationManager.Default.Show(notification);
             return notification.Id != 0;
         }

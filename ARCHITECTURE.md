@@ -105,7 +105,9 @@ Tests/                           unit tests of the logic above (see "Tests"); Fi
 `global.json`) tests the logic that needs no WinUI: Core (merge, change detection, read scheduling and
 debounce, merging duplicates), the protocol decoders (HID++, SteelSeries status, Bluetooth kind), the shared
 `HidProtocolReader` against `FakeHidTransport` (no hardware), the device tables, `BatteryAlertPolicy`,
-`AppSettings` and `JsonFileSettingsStore`, pill placement math and the issue link. The app is a WinUI exe,
+`AppSettings` and `JsonFileSettingsStore`, pill placement math, the issue link and the update check
+(`ReleaseVersion`, `UpdateChecker` against `FakeHttpHandler` with a recorded GitHub answer, `UpdateService`'s
+schedule with `FakeTimeProvider`). The app is a WinUI exe,
 which a test project can't reference cleanly, so the test project compiles those source files itself
 (linked in its .csproj): a file it links must not use WinUI. Timers and clocks are injected as
 `TimeProvider` (`ReaderBatteryProvider`, `HidProtocolReader`, `BatteryAlertPolicy`), so tests drive time with
@@ -146,15 +148,16 @@ Live updates keep the card of every
 unchanged device (records compare by value) and only move, insert or remove cards, so nothing flickers.
 
 `GeneralView` ("Allgemein") has five cards, each control writing its `AppSettings` property directly
-(live, no save button), and a footer "Version X · Funktioniert offline und sammelt keine Daten":
+(live, no save button), and a footer "Version X · Sammelt keine Daten. Fragt nur bei GitHub nach neuen Versionen":
 
 - **Widget-Position**: mode (free = draggable, fixed = always the default place; dragging is off),
   monitor (DisplayConfig friendly name, resolution; moves the pill), "kein Platz" warning, reset position.
 - **Verhalten**: always on top, hide on hover, interactive (see the pill section).
 - **Benachrichtigungen**: threshold (slider, NumberBox and 10/20/50/80, 5–95), master switch and the
   kinds of notification, a test button, "blinken".
-- **System**: start with Windows (the startup task, same as the tray item), language (restart hint with
-  "Jetzt neu starten"), reset all settings (with confirmation; keeps autostart).
+- **System**: start with Windows (the startup task, same as the tray item), "Automatisch nach Updates
+  suchen" (switch, last check, "Jetzt prüfen", hint with a link while a newer release exists), language
+  (restart hint with "Jetzt neu starten"), reset all settings (with confirmation; keeps autostart).
 - **Kompatibilität anfragen**: search over `DeviceCatalog`, the report preview (expander, "Kopieren")
   and "Anfrage auf GitHub erstellen".
 
@@ -187,6 +190,20 @@ manifest; a click opens the app window). `BatteryAlertPolicy` decides, per devic
 - "kein Platz in der Taskleiste": once per run when the pill finds no gap (armed again when switched on).
 
 Texts come from the .resw (title with an emoji for the device kind and the device name).
+
+### Update check
+
+Only finds out whether a newer release exists; downloading and installing stay with the user.
+`UpdateChecker` sends one unauthenticated `GET api.github.com/repos/…/releases/latest` (drafts and
+pre-releases are never "latest"; 60 requests per hour per IP are allowed) with a User-Agent and the ETag of
+the last answer (a 304 does not count against the limit) and compares the tag's Major.Minor.Patch with the
+running version (`ReleaseVersion`: a dev build "1.2.3-dev.4" counts as 1.2.3; "0.0.0-dev" never checks).
+Every failure (offline, timeout, 403 rate limit, unexpected JSON) is just `Failed`. `UpdateService`
+schedules it on a `TimeProvider` timer: one minute after start, then a day after the last answer (stored,
+so restarts don't ask again), an hour after a failure; off when "Automatisch nach Updates suchen" is off
+("Jetzt prüfen" still works). A scheduled check that finds a release newer than any found before raises
+`UpdateFound` once per version (stored); the app shows a notification (master switch applies) whose button
+opens `releases/tag/v<version>`, and the tray menu gets "Update auf X herunterladen …" while it is newer.
 
 ### Language
 

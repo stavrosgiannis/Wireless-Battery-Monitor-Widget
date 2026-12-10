@@ -394,7 +394,7 @@
     <value>Jedes Bluetooth-Gerät, das seinen Akkustand an Windows meldet (sichtbar unter Einstellungen › Bluetooth und Geräte).</value>
   </data>
   <data name="GeneralFooter" xml:space="preserve">
-    <value>Version {0} · Funktioniert offline und sammelt keine Daten.</value>
+    <value>Version {0} · Sammelt keine Daten. Fragt nur bei GitHub nach neuen Versionen (abschaltbar).</value>
   </data>
   <data name="ToastLowTitle" xml:space="preserve">
     <value>{0}: Akku schwach</value>
@@ -569,5 +569,53 @@
   </data>
   <data name="ResetColorsButton.Content" xml:space="preserve">
     <value>Standard</value>
+  </data>
+  <data name="UpdateCheckLabel.Text" xml:space="preserve">
+    <value>Automatisch nach Updates suchen</value>
+  </data>
+  <data name="UpdateCheckDescription.Text" xml:space="preserve">
+    <value>Fragt einmal am Tag bei GitHub nach, ob es eine neue Version gibt. Es werden keine Daten gesendet.</value>
+  </data>
+  <data name="UpdateCheckNowButton.Content" xml:space="preserve">
+    <value>Jetzt prüfen</value>
+  </data>
+  <data name="UpdateDownloadLink.Content" xml:space="preserve">
+    <value>Zur Download-Seite</value>
+  </data>
+  <data name="UpdateAvailableTitle" xml:space="preserve">
+    <value>Version {0} ist verfügbar</value>
+  </data>
+  <data name="UpdateAvailableMessage" xml:space="preserve">
+    <value>Installiert ist {0}.</value>
+  </data>
+  <data name="UpdateStatusChecking" xml:space="preserve">
+    <value>Suche nach Updates …</value>
+  </data>
+  <data name="UpdateStatusFailed" xml:space="preserve">
+    <value>GitHub war nicht erreichbar. Die App versucht es später noch einmal.</value>
+  </data>
+  <data name="UpdateStatusNever" xml:space="preserve">
+    <value>Noch nicht geprüft.</value>
+  </data>
+  <data name="UpdateStatusUpToDate" xml:space="preserve">
+    <value>Aktuell · zuletzt geprüft {0}</value>
+  </data>
+  <data name="UpdateStatusLastCheck" xml:space="preserve">
+    <value>Zuletzt geprüft {0}</value>
+  </data>
+  <data name="UpdateStatusDevBuild" xml:space="preserve">
+    <value>Entwicklungsversion ohne Versionsnummer: keine Update-Suche.</value>
+  </data>
+  <data name="ToastUpdateTitle" xml:space="preserve">
+    <value>Neue Version {0} verfügbar</value>
+  </data>
+  <data name="ToastUpdateText" xml:space="preserve">
+    <value>Installiert ist {0}. Die neue Version gibt es auf GitHub.</value>
+  </data>
+  <data name="ToastUpdateButton" xml:space="preserve">
+    <value>Zur Download-Seite</value>
+  </data>
+  <data name="TrayUpdateAvailable" xml:space="preserve">
+    <value>Update auf {0} herunterladen …</value>
   </data>
 </root>

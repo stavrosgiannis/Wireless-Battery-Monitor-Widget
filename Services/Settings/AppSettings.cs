@@ -39,6 +39,7 @@ public sealed partial class AppSettings(ISettingsStore store, IAutostartService 
         public const string BlinkWhenLow = "Notifications.BlinkWhenLow";
         public const string Language = "System.Language";
         public const string StartWithWindows = "System.StartWithWindows";
+        public const string CheckForUpdates = "System.CheckForUpdates";
         public const string Theme = "Appearance.Theme";
         public const string PillStyle = "Appearance.WidgetStyle";
         public const string PillContent = "Appearance.VisibleElements";
@@ -69,7 +70,7 @@ public sealed partial class AppSettings(ISettingsStore store, IAutostartService 
         [
             PillMode, PillMonitor, WarnWhenNoRoom, AlwaysOnTop, HideOnHover, PillInteractive,
             LowBatteryThreshold, NotificationsEnabled, NotifyLowBattery, NotifyConnection,
-            NotifyFullyCharged, BlinkWhenLow, Language,
+            NotifyFullyCharged, BlinkWhenLow, Language, CheckForUpdates,
             Theme, PillStyle, PillContent, PillLayout, BatteryOrientation, BackgroundOpacity, IconSizeAuto,
             IconScale, ConnectionEffect, ConnectionSound, BatteryColorHigh, BatteryColorMedium, BatteryColorLow,
         ];

@@ -10,6 +10,7 @@ using Wireless_Battery_Monitor_Widget.Services;
 using Wireless_Battery_Monitor_Widget.Services.Diagnostics;
 using Wireless_Battery_Monitor_Widget.Services.Notifications;
 using Wireless_Battery_Monitor_Widget.Services.Settings;
+using Wireless_Battery_Monitor_Widget.Services.Updates;
 using Wireless_Battery_Monitor_Widget.UI.Views;
 using Wireless_Battery_Monitor_Widget.UI;
 
@@ -29,6 +30,7 @@ namespace Wireless_Battery_Monitor_Widget
         private readonly AppSettings _settings;
         private readonly NotificationService _notifications;
         private BatteryAlerts? _alerts;
+        private UpdateService? _updates;
         private DispatcherQueue? _dispatcher;
         private TaskbarWindow? _taskbarWindow;
         private FlyoutWindow? _flyout;
@@ -44,6 +46,12 @@ namespace Wireless_Battery_Monitor_Widget
                 .AddSingleton<AppSettings>()
                 .AddSingleton<NotificationService>()
                 .AddSingleton<DeviceReportBuilder>()
+                .AddSingleton(_ =>
+                {
+                    var http = new HttpClient();
+                    UpdateChecker.ConfigureClient(http, DeviceReportBuilder.AppVersion);
+                    return new UpdateChecker(http);
+                })
                 .BuildServiceProvider();
             _monitor = _services.GetRequiredService<BatteryMonitor>();
             _settings = _services.GetRequiredService<AppSettings>();
@@ -60,6 +68,13 @@ namespace Wireless_Battery_Monitor_Widget
             _notifications.Register();
             _notifications.Invoked += (_, _) => _dispatcher.TryEnqueue(ShowFlyout);
             _alerts = new BatteryAlerts(_monitor, _settings, _notifications, _dispatcher);
+            _updates = new UpdateService(
+                _services.GetRequiredService<UpdateChecker>(),
+                _settings,
+                DeviceReportBuilder.AppVersion,
+                TimeProvider.System,
+                action => _dispatcher.TryEnqueue(() => action()));
+            _updates.UpdateFound += (_, version) => ShowUpdateNotification(version);
 
             _monitor.DevicesChanged += OnDevicesChanged;
             _monitor.Start();
@@ -90,18 +105,39 @@ namespace Wireless_Battery_Monitor_Widget
             // A second start of the app is redirected here (see Program.Main).
             SingleInstance.OnRedirected(() => _dispatcher.TryEnqueue(ShowFlyout));
 
+            _updates.Start();
+
             await _settings.LoadAutostartAsync();
         }
 
-        private TrayMenuItem[] BuildTrayMenu() =>
-        [
-            new(Strings.Get("TrayOpenWindow"), ShowFlyout, IsDefault: true),
-            new(Strings.Get("RefreshNow"), () => _ = _monitor.RefreshNowAsync()),
-            new(Strings.Get("TrayStartWithWindows"), ToggleAutostart, IsChecked: _settings.StartWithWindows),
-            new(Strings.Get("TrayResetPosition"), () => _taskbarWindow?.ResetPosition()),
-            TrayMenuItem.Separator,
-            new(Strings.Get("TrayQuit"), Quit),
-        ];
+        /// <summary>A scheduled check found a new release (once per version); the master switch applies.</summary>
+        private void ShowUpdateNotification(ReleaseVersion version)
+        {
+            if (!_settings.NotificationsEnabled || _updates is null) return;
+            _notifications.Show(
+                Strings.Format("ToastUpdateTitle", version),
+                Strings.Format("ToastUpdateText", _updates.Current),
+                (Strings.Get("ToastUpdateButton"), UpdateChecker.ReleasePage(version)));
+        }
+
+        private void OpenReleasePage(ReleaseVersion version) =>
+            _ = Windows.System.Launcher.LaunchUriAsync(UpdateChecker.ReleasePage(version));
+
+        private TrayMenuItem[] BuildTrayMenu()
+        {
+            List<TrayMenuItem> items =
+            [
+                new(Strings.Get("TrayOpenWindow"), ShowFlyout, IsDefault: true),
+                new(Strings.Get("RefreshNow"), () => _ = _monitor.RefreshNowAsync()),
+                new(Strings.Get("TrayStartWithWindows"), ToggleAutostart, IsChecked: _settings.StartWithWindows),
+                new(Strings.Get("TrayResetPosition"), () => _taskbarWindow?.ResetPosition()),
+            ];
+            if (_updates?.AvailableVersion is { } update)
+                items.Add(new(Strings.Format("TrayUpdateAvailable", update), () => OpenReleasePage(update)));
+            items.Add(TrayMenuItem.Separator);
+            items.Add(new(Strings.Get("TrayQuit"), Quit));
+            return [.. items];
+        }
 
         /// <summary>Tray icon click: opens the window above the tray, or closes it when it is open.</summary>
         private void ToggleFlyout() => GetFlyout().Toggle();
@@ -114,7 +150,8 @@ namespace Wireless_Battery_Monitor_Widget
 
         private FlyoutWindow GetFlyout() => _flyout ??= new FlyoutWindow(
             _monitor,
-            new GeneralViewServices(_settings, _alerts!, _notifications, _services.GetRequiredService<DeviceReportBuilder>(), Restart),
+            new GeneralViewServices(
+                _settings, _alerts!, _notifications, _services.GetRequiredService<DeviceReportBuilder>(), _updates!, Restart),
             new AppearanceViewServices(_settings, () => _taskbarWindow?.PreviewConnectionEffect()));
 
         private async void ToggleAutostart()
@@ -188,6 +225,7 @@ namespace Wireless_Battery_Monitor_Widget
         {
             _monitor.DevicesChanged -= OnDevicesChanged;
             _alerts?.Dispose();
+            _updates?.Dispose();
             _resumeWatcher?.Dispose();
             _trayIcon?.Dispose();
             _flyout?.Close();
