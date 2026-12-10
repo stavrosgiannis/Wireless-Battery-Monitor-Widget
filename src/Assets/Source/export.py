@@ -1,8 +1,8 @@
-"""Exports all app icon assets from the SVG sources in src/. Usage: python export.py"""
+"""Exports all app icon assets (src/Assets) and the README logo (docs/images) from the SVG sources here. Usage: python export.py"""
 import io, os, cairosvg
 from PIL import Image
-HERE=os.path.dirname(os.path.abspath(__file__)); SRC=HERE; OUT=os.path.abspath(os.path.join(HERE,"..",".."))
-A=os.path.join(OUT,"Assets")
+HERE=os.path.dirname(os.path.abspath(__file__)); SRC=HERE; A=os.path.abspath(os.path.join(HERE,".."))  # src/Assets
+ROOT=os.path.abspath(os.path.join(HERE,"..","..",".."))  # repository root
 def svg(name,size):
     return Image.open(io.BytesIO(cairosvg.svg2png(url=os.path.join(SRC,name),output_width=size,output_height=size))).convert("RGBA")
 def tile(s): return svg("logo-small.svg" if s<=48 else "logo.svg", s)
@@ -27,5 +27,5 @@ svg("logo-small.svg",108).save(f"{A}/AppLogo.png")  # app window header (36 px, 
 ico=[16,20,24,32,40,48,64,256]
 imgs=[tile(s) for s in ico]
 imgs[-1].save(f"{A}/AppIcon.ico",format="ICO",sizes=[(s,s) for s in ico],append_images=imgs[:-1])
-tile(512).save(os.path.join(OUT,"docs/images/logo.png"))
+tile(512).save(os.path.join(ROOT,"docs","images","logo.png"))
 print("done")

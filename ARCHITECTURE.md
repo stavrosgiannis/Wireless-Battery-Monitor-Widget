@@ -6,6 +6,16 @@ Battery data comes from independent **providers** (one per technology or vendor 
 the UI only ever sees the merged device list.
 
 
+Repository layout: everything the app is built from lives in `src/` (the app project), the unit tests in
+`tests/`, and repository-level files stay at the root.
+
+```
+Wireless Battery Monitor Widget.slnx  solution (app + tests); global.json opts `dotnet test` into Microsoft.Testing.Platform
+src/                             the app project: Wireless Battery Monitor Widget.csproj, Package.appxmanifest, app.manifest,
+                                 Assets/ (icons; Source/: SVG sources + export.py), Properties/, build/Versioning.targets
+                                 and the code below (paths in this document are relative to src/ unless they start with tests/)
+```
+
 ```
 Program.cs, App.xaml(.cs)        entry point, composition, tray menu, app lifetime
 Composition/
@@ -80,11 +90,13 @@ Services/                        app services: AppIdentity (packaged?), SingleIn
                                  notify, no UI), BatteryAlerts (applies the switches, shows them, sounds)
   Diagnostics/                   HidInventory, BluetoothInventory, DeviceReport, DeviceReportBuilder, IssueLink,
                                  BatteryQueryTest (one-off recorded read of every device table, on button press)
-Tests/                           unit tests of the logic above (see "Tests"); Fixtures/: recorded reports per model
+tests/ (repo root)               unit tests of the logic above (see "Tests"); Fixtures/: recorded reports per model
 .github/ISSUE_TEMPLATE/          device-request.yml (issue form the app's GitHub link fills)
 .github/workflows/               build.yml (compile check + unit tests), release.yml (ZIPs + MSIX on a v* tag)
 .github/release-files/           README.txt (into the ZIP), notes.md (top of the GitHub release text)
 ```
+
+`docs/images/` holds the README pictures.
 
 ## Layers and rules
 
@@ -101,7 +113,7 @@ Tests/                           unit tests of the logic above (see "Tests"); Fi
 
 ## Tests
 
-`Tests/WirelessBatteryMonitor.Tests.csproj` (xUnit v3 on Microsoft.Testing.Platform, opted in by
+`tests/WirelessBatteryMonitor.Tests.csproj` (xUnit v3 on Microsoft.Testing.Platform, opted in by
 `global.json`) tests the logic that needs no WinUI: Core (merge, change detection, read scheduling and
 debounce, merging duplicates), the protocol decoders (HID++, SteelSeries status, Bluetooth kind), the shared
 `HidProtocolReader` against `FakeHidTransport` (no hardware), the device tables, `BatteryAlertPolicy`,
@@ -110,13 +122,13 @@ debounce, merging duplicates), the protocol decoders (HID++, SteelSeries status,
 which a test project can't reference cleanly, so the test project compiles those source files itself
 (linked in its .csproj): a file it links must not use WinUI. Timers and clocks are injected as
 `TimeProvider` (`ReaderBatteryProvider`, `HidProtocolReader`, `BatteryAlertPolicy`), so tests drive time with
-`FakeTimeProvider`. It builds and runs on any OS: `dotnet test --project Tests/WirelessBatteryMonitor.Tests.csproj`.
+`FakeTimeProvider`. It builds and runs on any OS: `dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj`.
 CI runs it after the build.
 
 Every table-driven model is covered by data, not by new test code:
 
-- `Tests/Fixtures/<Vendor>/<model>.json`: recorded status replies with the expected result (format in
-  `Tests/Fixtures/README.md`). `ProtocolFixtureTests` runs every case through the protocol the table names.
+- `tests/Fixtures/<Vendor>/<model>.json`: recorded status replies with the expected result (format in
+  `tests/Fixtures/README.md`). `ProtocolFixtureTests` runs every case through the protocol the table names.
   An entry with `SupportLevel` Community or Verified must have a fixture.
 - `DeviceTableTests`: no product twice, every entry has a protocol, a name, a kind and a vendor-defined
   collection, every model is in the compatibility search, and every status request is in the list of
@@ -343,7 +355,7 @@ Builds (`Wireless Battery Monitor Widget.csproj`):
   -p:AppxPackageSigningEnabled=false`, then `signtool sign` with the PFX (self-contained, so installing
   needs no framework packages). The manifest's `Publisher` must equal the certificate subject.
 
-Version: `build/Versioning.targets` (imported by the csproj) takes `-p:Version` when given, otherwise
+Version: `src/build/Versioning.targets` (imported by the csproj) takes `-p:Version` when given, otherwise
 `git describe` of the latest `v*` tag: `1.2.3` on the tag, `1.2.3-dev.4` four commits later, `0.0.0-dev`
 without git or tag. It sets AssemblyVersion/FileVersion/InformationalVersion and stamps the MSIX package
 version (`1.2.3.0`, dev builds `1.2.3.4`) into a copy of `Package.appxmanifest` in `obj\versioned\`; the
@@ -422,8 +434,8 @@ events.
 5. Register it in `Composition/ProviderRegistration.cs` (`.AddReader<VendorBatteryReader>()`), add the table
    to `DeviceCatalog.HidTables` and a family to `DeviceCatalog.Families` (+ its `Catalog_<id>_Title` /
    `_Detail` texts in both .resw files).
-6. Tests: link the protocol and table files in `Tests/WirelessBatteryMonitor.Tests.csproj`, add one fixture per
-   model under `Tests/Fixtures/<Vendor>/`, and add the reviewed status request to `DeviceTableTests.KnownQueries`.
+6. Tests: link the protocol and table files in `tests/WirelessBatteryMonitor.Tests.csproj`, add one fixture per
+   model under `tests/Fixtures/<Vendor>/`, and add the reviewed status request to `DeviceTableTests.KnownQueries`.
 
 Nothing in `Core` or `UI` changes. Extra batteries go into `ExtraBatteries` (add an `ExtraBatteryKind` + its
 text in `DeviceCard` / `TaskbarWindow` and both .resw files only if a new kind is needed).
