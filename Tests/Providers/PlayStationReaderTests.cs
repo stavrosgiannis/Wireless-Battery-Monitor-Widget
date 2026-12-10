@@ -34,7 +34,7 @@ public class PlayStationReaderTests
         var pad = _transport.Add(DualSenseUsb, 0x0001, 0x0005);
         pad.Stream.Add(Report(0x01, 53, 0x17));
 
-        var device = Assert.Single(await CreateReader().ReadAllAsync(CancellationToken.None));
+        var device = Assert.Single(await CreateReader().ReadAllAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal("DualSense Wireless Controller", device.Name);
         Assert.Equal(DeviceKind.Gamepad, device.Kind);
@@ -52,7 +52,7 @@ public class PlayStationReaderTests
         pad.Stream.Add(Report(0x05, 54, 0x01));
         pad.Stream.Add(Report(0x31, 54, 0x06, 78));
 
-        var device = Assert.Single(await CreateReader().ReadAllAsync(CancellationToken.None));
+        var device = Assert.Single(await CreateReader().ReadAllAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(ConnectionType.BluetoothClassic, device.Connection);
         Assert.Equal(new BatteryState(65, false), device.Battery);
@@ -63,7 +63,7 @@ public class PlayStationReaderTests
     {
         _transport.Add(Ds4Bt, 0x0001, 0x0005).Stream.Add(Report(0x11, 32, 0x08, 78));
 
-        var device = Assert.Single(await CreateReader().ReadAllAsync(CancellationToken.None));
+        var device = Assert.Single(await CreateReader().ReadAllAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal("Wireless Controller", device.Name);
         Assert.Equal(new BatteryState(85, false), device.Battery);
@@ -75,14 +75,14 @@ public class PlayStationReaderTests
         var pad = _transport.Add(DualSenseUsb, 0x0001, 0x0005);
         pad.Stream.Add(Report(0x01, 53, 0x05));
         var reader = CreateReader();
-        Assert.Single(await reader.ReadAllAsync(CancellationToken.None));
+        Assert.Single(await reader.ReadAllAsync(TestContext.Current.CancellationToken));
 
         pad.Stream.Clear();
-        var device = Assert.Single(await reader.ReadAllAsync(CancellationToken.None));
+        var device = Assert.Single(await reader.ReadAllAsync(TestContext.Current.CancellationToken));
         Assert.Equal(new BatteryState(55, false), device.Battery);
 
         _transport.Remove(DualSenseUsb);
-        Assert.Empty(await reader.ReadAllAsync(CancellationToken.None));
+        Assert.Empty(await reader.ReadAllAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public class PlayStationReaderTests
         var reader = CreateReader();
         reader.StartWatching();
 
-        await reader.ReadAllAsync(CancellationToken.None);
+        await reader.ReadAllAsync(TestContext.Current.CancellationToken);
 
         Assert.Empty(_transport.Listeners);
         Assert.Equal(1, _transport.WatchCount);

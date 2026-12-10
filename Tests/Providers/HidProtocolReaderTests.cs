@@ -46,7 +46,7 @@ public class HidProtocolReaderTests
         return station;
     }
 
-    private static Task<IReadOnlyList<WirelessDevice>> Read(HidProtocolReader reader) => reader.ReadAllAsync(CancellationToken.None);
+    private static Task<IReadOnlyList<WirelessDevice>> Read(HidProtocolReader reader) => reader.ReadAllAsync(TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task Reads_every_station_with_the_name_from_the_table()
@@ -109,7 +109,7 @@ public class HidProtocolReaderTests
         Assert.False(read.IsCompleted);
 
         _time.Advance(HidProtocolReader.DefaultReplyTimeout);
-        Assert.Empty(await read.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Empty(await read.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -118,14 +118,14 @@ public class HidProtocolReaderTests
         _transport.Add(Base1, UsagePage, Usage); // never answers
         Station(Base2, Status(level: 8));
         var found = new System.Collections.Concurrent.ConcurrentQueue<WirelessDevice>();
-        var read = CreateReader().ReadAllAsync(found.Enqueue, CancellationToken.None);
+        var read = CreateReader().ReadAllAsync(found.Enqueue, TestContext.Current.CancellationToken);
 
         for (int i = 0; i < 500 && found.IsEmpty; i++) await Task.Delay(10, TestContext.Current.CancellationToken);
         Assert.Equal(Base2, Assert.Single(found).Id); // reported while Base1 is still waiting for its reply
         Assert.False(read.IsCompleted);
 
         _time.Advance(HidProtocolReader.DefaultReplyTimeout);
-        Assert.Equal(Base2, Assert.Single(await read.WaitAsync(TimeSpan.FromSeconds(5))).Id);
+        Assert.Equal(Base2, Assert.Single(await read.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).Id);
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public class HidProtocolReaderTests
             await Task.Delay(10, TestContext.Current.CancellationToken); // both requests are out
 
         _time.Advance(HidProtocolReader.DefaultReplyTimeout);
-        Assert.Empty(await read.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Empty(await read.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -164,7 +164,7 @@ public class HidProtocolReaderTests
         using var cts = new CancellationTokenSource();
         var read = CreateReader().ReadAllAsync(cts.Token);
         cts.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read.WaitAsync(TimeSpan.FromSeconds(5)));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -420,7 +420,7 @@ public class CorsairBragiReaderTests
         reader.Changed += (_, e) => events.Add(e);
         reader.StartWatching();
 
-        var device = Assert.Single(await reader.ReadAllAsync(CancellationToken.None));
+        var device = Assert.Single(await reader.ReadAllAsync(TestContext.Current.CancellationToken));
         Assert.Equal("Corsair K70 PRO MINI Wireless", device.Name);
         Assert.Equal(DeviceKind.Keyboard, device.Kind);
         Assert.Equal(new BatteryState(90, false), device.Battery);
@@ -495,7 +495,7 @@ public class PolledInputReaderTests
         var dongle = transport.Add(Dongle, 0xFF13, 0x0001);
         dongle.Answer = _ => [Report(0x05, 0x5B, 0x03, 0x00, 0xD6, 0x0C, 0x00), Report(0x05, 0x5D, 0x05, 0x00, 0xD6, 0x0C, 0x00, 0x00, 0x42)];
 
-        var device = Assert.Single(await Reader(transport).ReadAllAsync(CancellationToken.None));
+        var device = Assert.Single(await Reader(transport).ReadAllAsync(TestContext.Current.CancellationToken));
         Assert.Equal(new BatteryState(66, null), device.Battery);
         Assert.Single(dongle.Requests);
     }
@@ -505,6 +505,6 @@ public class PolledInputReaderTests
     {
         var transport = new FakeHidTransport();
         transport.Add(Dongle, 0xFF13, 0x0001);
-        Assert.Empty(await Reader(transport).ReadAllAsync(CancellationToken.None));
+        Assert.Empty(await Reader(transport).ReadAllAsync(TestContext.Current.CancellationToken));
     }
 }

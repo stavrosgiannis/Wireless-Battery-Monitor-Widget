@@ -17,7 +17,7 @@ public class XboxReaderTests
 
     private readonly FakeXInput _xinput = new();
 
-    private Task<IReadOnlyList<WirelessDevice>> Read() => new XboxBatteryReader(_xinput).ReadAllAsync(CancellationToken.None);
+    private Task<IReadOnlyList<WirelessDevice>> Read() => new XboxBatteryReader(_xinput).ReadAllAsync(TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task Empty_slots_give_no_devices() => Assert.Empty(await Read());

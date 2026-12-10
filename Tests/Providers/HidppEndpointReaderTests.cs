@@ -15,7 +15,7 @@ public class HidppEndpointReaderTests
     private readonly List<WirelessDevice> _found = [];
 
     private Task<List<WirelessDevice>> Read(FakeHidppChannel channel) =>
-        _reader.ReadAsync(channel, enableNotifications: true, _found.Add, CancellationToken.None);
+        _reader.ReadAsync(channel, enableNotifications: true, _found.Add, TestContext.Current.CancellationToken);
 
     private static FakeHidppChannel Receiver(string path = Lightspeed, byte? paired = 1)
     {

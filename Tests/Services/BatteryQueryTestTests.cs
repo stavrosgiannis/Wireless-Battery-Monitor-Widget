@@ -25,7 +25,7 @@ public class BatteryQueryTestTests
         var transport = new FakeHidTransport();
         transport.Add(NovaPro, 0xFFC0, 0x0001).Answer = request => request is [0x06, 0xB0, ..] ? [NovaProStatus()] : [];
 
-        string text = await BatteryQueryTest.RunAsync(transport, CancellationToken.None, TimeSpan.FromMilliseconds(50));
+        string text = await BatteryQueryTest.RunAsync(transport, TestContext.Current.CancellationToken, TimeSpan.FromMilliseconds(50));
 
         Assert.Contains("Arctis Nova Pro Wireless · 1038:12E0 · usage FFC0:0001 · steelseries-novapro · verified", text);
         Assert.Contains("sent 06B0", text);
@@ -41,7 +41,7 @@ public class BatteryQueryTestTests
         var nova7 = SteelSeriesDevices.Table.First(d => d.ProductId == 0x2202);
         transport.Add(Nova7, nova7.UsagePage, nova7.Usage);
 
-        string text = await BatteryQueryTest.RunAsync(transport, CancellationToken.None, TimeSpan.FromMilliseconds(50));
+        string text = await BatteryQueryTest.RunAsync(transport, TestContext.Current.CancellationToken, TimeSpan.FromMilliseconds(50));
 
         Assert.Contains("· untested", text);
         Assert.Contains("result: no reading", text);
@@ -50,7 +50,7 @@ public class BatteryQueryTestTests
     [Fact]
     public async Task Says_so_when_nothing_is_connected() =>
         Assert.Contains("no device of the device tables is connected",
-            await BatteryQueryTest.RunAsync(new FakeHidTransport(), CancellationToken.None));
+            await BatteryQueryTest.RunAsync(new FakeHidTransport(), TestContext.Current.CancellationToken));
 
     [Fact]
     public async Task Untested_models_are_marked_unconfirmed_and_verified_ones_not()
@@ -59,11 +59,11 @@ public class BatteryQueryTestTests
         transport.Add(NovaPro, 0xFFC0, 0x0001).Answer = request => request is [0x06, 0xB0, ..] ? [NovaProStatus()] : [];
         var reader = new HidProtocolReader(new ProviderInfo("t", "t", ProviderCapabilities.None),
             SteelSeriesDevices.Table, SteelSeriesDevices.Protocols, transport, TimeSpan.FromMinutes(1));
-        Assert.False(Assert.Single(await reader.ReadAllAsync(CancellationToken.None)).Unconfirmed);
+        Assert.False(Assert.Single(await reader.ReadAllAsync(TestContext.Current.CancellationToken)).Unconfirmed);
 
         var untested = SteelSeriesDevices.Table.Select(d => d with { Support = SupportLevel.Untested }).ToList();
         reader = new HidProtocolReader(new ProviderInfo("t", "t", ProviderCapabilities.None),
             untested, SteelSeriesDevices.Protocols, transport, TimeSpan.FromMinutes(1));
-        Assert.True(Assert.Single(await reader.ReadAllAsync(CancellationToken.None)).Unconfirmed);
+        Assert.True(Assert.Single(await reader.ReadAllAsync(TestContext.Current.CancellationToken)).Unconfirmed);
     }
 }
