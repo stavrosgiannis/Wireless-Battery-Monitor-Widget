@@ -2,8 +2,10 @@
 #   - portable ZIP per architecture (unpackaged, self-contained: unzip and run)
 #   - signed MSIX per architecture plus the public certificate, when the signing secrets exist
 #
-# Start a release:   git tag v1.2.0 && git push origin v1.2.0
-# Or by hand:        Actions → Release → Run workflow → version 1.2.0 (tags the chosen commit as v1.2.0)
+# Start a release:   Actions → Release → Run workflow → Run (no input needed). The version is the last
+#                    v* tag plus one patch (v1.1.0 → 1.1.1); the run tags the commit and creates the release.
+#                    Optional: "bump" minor/major (v1.1.0 → 1.2.0 / 2.0.0) or an exact "version".
+# Or with a tag:     git tag v1.2.0 && git push origin v1.2.0
 # The version is passed to the build as -p:Version (build/Versioning.targets stamps the assembly and the
 # MSIX manifest); nothing is committed, Package.appxmanifest keeps its placeholder version.
 #
@@ -18,9 +20,16 @@ on:
     tags: ['v*']
   workflow_dispatch:
     inputs:
+      bump:
+        description: 'Which part of the last v* tag to raise'
+        required: false
+        default: patch
+        type: choice
+        options: [patch, minor, major]
       version:
-        description: 'Version without "v", e.g. 1.0.0'
-        required: true
+        description: 'Optional: exact version without "v" (e.g. 2.0.0); empty = last tag + bump'
+        required: false
+        default: ''
         type: string
 
 permissions:
@@ -41,19 +50,45 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # all tags
+
       - id: version
         shell: bash
         env:
           EVENT: ${{ github.event_name }}
           INPUT_VERSION: ${{ inputs.version }}
+          INPUT_BUMP: ${{ inputs.bump }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          if [ "$EVENT" = "workflow_dispatch" ]; then v="$INPUT_VERSION"; else v="${REF_NAME#v}"; fi
+          if [ "$EVENT" != "workflow_dispatch" ]; then
+            v="${REF_NAME#v}"
+          elif [ -n "$INPUT_VERSION" ]; then
+            v="${INPUT_VERSION#v}"
+          else
+            last=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+            IFS=. read -r major minor patch <<< "${last#v}"
+            major=${major:-0}; minor=${minor:-0}; patch=${patch:-0}
+            case "${INPUT_BUMP:-patch}" in
+              major) v="$((major + 1)).0.0" ;;
+              minor) v="$major.$((minor + 1)).0" ;;
+              *)     v="$major.$minor.$((patch + 1))" ;;
+            esac
+            echo "Last release tag: ${last:-none}; bump ${INPUT_BUMP:-patch} → $v"
+            if [ -n "$last" ] && [ "$(git rev-parse "$last^{commit}")" = "$GITHUB_SHA" ]; then
+              echo "::error::This commit is already released as $last. Merge a change first or give an exact version."; exit 1
+            fi
+          fi
           # MSIX needs a numeric Major.Minor.Build (the package version becomes Major.Minor.Build.0).
           if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Version '$v' is not Major.Minor.Build (e.g. 1.0.0)"; exit 1
           fi
+          if [ "$EVENT" = "workflow_dispatch" ] && git rev-parse -q --verify "refs/tags/v$v" > /dev/null; then
+            echo "::error::Tag v$v already exists."; exit 1
+          fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "### Release $v" >> "$GITHUB_STEP_SUMMARY"
 
   portable:
     needs: version
