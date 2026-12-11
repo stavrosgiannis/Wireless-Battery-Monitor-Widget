@@ -10,10 +10,25 @@ namespace Wireless_Battery_Monitor_Widget.Providers.Corsair;
 /// receiver. The reply is [device] 02 [error] [value, little endian]. Properties read here: 0x12 product id (which
 /// device is behind the receiver), 0x0F battery level (0..1000), 0x10 battery status (1 charging, 2 discharging,
 /// 3 full). Nothing is ever set.
+/// <para>
+/// Mice and keyboards use unnumbered reports. The Virtuoso SE / XT headsets frame the same protocol on numbered
+/// reports (HeadsetControl corsair_virtuoso_xt.hpp): the request goes out as report 02, the reply comes back as
+/// report 01 with the device byte reduced to 1 (from the headset behind the receiver) or 0 (from the device itself).
+/// Their receivers answer identity properties for themselves even without a headset, so they are not asked which
+/// device is behind them: the battery level is the probe, and silence or an error means the headset is off.
+/// </para>
 /// </summary>
-internal sealed class CorsairBragiProtocol : IHidBatteryProtocol
+internal sealed class CorsairBragiProtocol(string id = CorsairBragiProtocol.ProtocolId, byte outReportId = 0, byte? inReportId = null)
+    : IHidBatteryProtocol
 {
     public const string ProtocolId = "corsair-bragi";
+    /// <summary>The Virtuoso SE / XT headsets: Bragi on numbered reports 02 (out) and 01 (in).</summary>
+    public const string HeadsetProtocolId = "corsair-bragi-headset";
+
+    public static CorsairBragiProtocol Headset() => new(HeadsetProtocolId, 0x02, 0x01);
+
+    /// <summary>Volume events the Virtuoso headsets send by themselves.</summary>
+    private const byte VolumeEventReport = 0x0E;
     /// <summary><see cref="DeviceDescriptor.Variant"/> of a receiver: ask the first device behind it.</summary>
     public const int ReceiverChild = 1;
 
@@ -25,31 +40,37 @@ internal sealed class CorsairBragiProtocol : IHidBatteryProtocol
     private const byte StatusCharging = 0x01;
     private const int MinLength = 6;
 
-    public string Id => ProtocolId;
+    /// <summary>Offset of the device byte in a reply: 1 after a report id, else 0.</summary>
+    private readonly int at = inReportId is null ? 0 : 1;
+
+    public string Id => id;
 
     public IReadOnlyList<HidQuery> Queries(DeviceDescriptor device)
     {
         int child = device.Variant;
         HidQuery level = Query(child, PropertyBatteryLevel), status = Query(child, PropertyBatteryStatus);
+        if (inReportId is not null) return [level with { StopIf = r => r[at + 2] != 0 }, status];
         // Behind a receiver, ask first which device is there; an error or 0 means none is connected.
         return child == 0 ? [level, status]
             : [Query(child, PropertyProductId) with { StopIf = r => r[2] != 0 || Value(r) is 0 or 0xFFFF }, level, status];
     }
 
-    private static HidQuery Query(int child, byte property) =>
-        new([0x00, (byte)(Magic | child), Get, property], r => r.Length >= MinLength && r[1] == Get && (r[0] & 0x07) == child);
+    private HidQuery Query(int child, byte property) =>
+        new([outReportId, (byte)(Magic | child), Get, property], r => r.Length >= MinLength + at
+            && (inReportId is not { } rid || r[0] == rid) && r[at + 1] == Get && (r[at] & 0x07) == child);
 
     public WirelessDevice? ToDevice(DeviceDescriptor device, string path, IReadOnlyList<byte[]> replies)
     {
         string name = device.Name;
         var kind = device.Kind;
-        if (device.Variant != 0)
+        if (device.Variant != 0 && inReportId is null)
         {
             if (replies.Count < 3) return null; // nothing behind the receiver
             if (CorsairDevices.Wireless(Value(replies[0])) is { } behind) (name, kind) = behind;
         }
-        var level = replies[^2];
-        var status = replies[^1];
+        if (replies.Count < 2) return null; // the level query failed: nothing answers
+        var level = replies[^2][at..];
+        var status = replies[^1][at..];
         if (level[2] != 0) return null;
         bool? charging = status[2] == 0 ? status[3] == StatusCharging : null;
         return new WirelessDevice(path, name, kind, device.Connection,
@@ -65,5 +86,8 @@ internal sealed class CorsairBragiProtocol : IHidBatteryProtocol
     public byte[] Fingerprint(DeviceDescriptor device, byte[] reply) => [];
 
     /// <summary>Notifications ([device] 01 …) and other answers carry nothing the reader needs to act on at once.</summary>
-    public bool IsOtherReply(DeviceDescriptor device, byte[] report) => report.Length > 1 && report[1] is 0x01 or Get;
+    public bool IsOtherReply(DeviceDescriptor device, byte[] report) =>
+        inReportId is { } rid
+            ? report.Length > 2 && (report[0] == VolumeEventReport || report[0] == rid && report[2] is 0x01 or Get)
+            : report.Length > 1 && report[1] is 0x01 or Get;
 }
