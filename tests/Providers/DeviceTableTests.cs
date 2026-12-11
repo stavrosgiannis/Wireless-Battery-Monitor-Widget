@@ -28,6 +28,8 @@ public class DeviceTableTests
         ["corsair-void"] = ["C964"],                  // status request (Linux corsair-void: STATUS_REQUEST)
         // ckb-next BRAGI_GET of BRAGI_BATTERY_LEVEL / BRAGI_BATTERY_STATUS / BRAGI_PID, on the device (08) or behind a receiver (09).
         ["corsair-bragi"] = ["0008020F", "00080210", "0009020F", "00090210", "00090212"],
+        // HeadsetControl corsair_virtuoso_xt.hpp readProperty: the same Bragi GETs on report 02.
+        ["corsair-bragi-headset"] = ["0208020F", "02080210", "0209020F", "02090210"],
         ["logitech-headset-g633"] = ["11FF080A"],     // HID++ battery voltage, getBatteryInfo
         ["logitech-headset-gpro"] = ["11FF060D"],
         ["logitech-headset-g533"] = ["11FF0701"],

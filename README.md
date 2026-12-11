@@ -45,7 +45,7 @@
 | **Logitech** | HID++ 2.0 via the receiver, the USB cable or Bluetooth LE | LIGHTSPEED, Bolt and Unifying devices, e.g. G502 X PLUS; MX / POP / Lift devices paired directly over Bluetooth ³; G headsets G533, G633, G635, G733, G933, G935, PRO X / PRO X 2 ¹ |
 | **SteelSeries** | Status query on the receiver or base station | Arctis Nova Pro Wireless (incl. the spare battery in the base); Arctis Nova Pro Omni, Nova 7 / 7X / 7P, Nova 5 / 5X, Nova 3P / 3X, Arctis 7+, GameBuds, Arctis 7 / Pro, Arctis 1 / 7X / 7P ¹ |
 | **HyperX** | Status query on the receiver | Cloud II Wireless, Cloud Alpha 2 Wireless ¹ |
-| **Corsair** | Status query on the receiver; Bragi property query on the Slipstream receiver or the cable | Void / Void Pro / Void Elite / HS70 Wireless ¹; Dark Core RGB SE / Pro SE, Ironclaw RGB Wireless (SE), Harpoon RGB Wireless, M65 RGB Ultra Wireless, M75 Wireless, K70 PRO MINI Wireless ⁴ |
+| **Corsair** | Status query on the receiver; Bragi property query on the Slipstream receiver or the cable | Void / Void Pro / Void Elite / HS70 Wireless ¹; Virtuoso SE / Virtuoso RGB Wireless XT ¹; Dark Core RGB SE / Pro SE, Ironclaw RGB Wireless (SE), Harpoon RGB Wireless, M65 RGB Ultra Wireless, M75 Wireless, K70 PRO MINI Wireless ⁴ |
 | **Razer** | Feature report query on the HyperSpeed dongle or the cable | Wireless mice: DeathAdder V2 / V3 / V4 Pro, Viper Ultimate / V2 Pro / V3 Pro / V3 HyperSpeed, Basilisk Ultimate / V3 Pro / V3 X / X HyperSpeed, Naga Pro / V2 Pro, Cobra Pro / HyperSpeed, Pro Click (V2), Orochi V2 and more ² |
 | **Sony** | Vendor HCI query on the INZONE receiver | INZONE H5, INZONE H9 II ¹ |
 | **EPOS** | Status query on the dongle or the cable | H3PRO Hybrid ¹ |

@@ -1,0 +1,57 @@
+{
+  "model": "Corsair Virtuoso SE Wireless (receiver)",
+  "vendorId": "1B1C",
+  "productId": "0A3E",
+  "usagePage": "FF42",
+  "usage": "0001",
+  "reportLength": 64,
+  "source": "Built from the request and reply layout in HeadsetControl (lib/devices/corsair_virtuoso_xt.hpp: report 02 out, report 01 in, status at byte 3, value at 4..7); collections from a user's device report (app 1.1.4); not a capture yet",
+  "cases": [
+    {
+      "name": "headset on, 742 per mille, discharging",
+      "requests": [
+        "0209020F",
+        "02090210"
+      ],
+      "replies": [
+        "01010200E602",
+        "0101020002"
+      ],
+      "percent": 74,
+      "charging": false
+    },
+    {
+      "name": "charging",
+      "replies": [
+        "01010200A401",
+        "0101020001"
+      ],
+      "percent": 42,
+      "charging": true
+    },
+    {
+      "name": "full",
+      "replies": [
+        "01010200E803",
+        "0101020003"
+      ],
+      "percent": 100,
+      "charging": false
+    },
+    {
+      "name": "firmware without the charge state",
+      "replies": [
+        "01010200F401",
+        "0101020500"
+      ],
+      "percent": 50
+    },
+    {
+      "name": "receiver without a headset: no such property",
+      "replies": [
+        "0101020500"
+      ],
+      "offline": true
+    }
+  ]
+}

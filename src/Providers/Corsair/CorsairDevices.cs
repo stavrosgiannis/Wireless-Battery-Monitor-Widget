@@ -7,13 +7,14 @@ namespace Wireless_Battery_Monitor_Widget.Providers.Corsair;
 /// Corsair products this provider knows. Headset product ids follow HeadsetControl
 /// (lib/devices/corsair_void_rich.hpp: Void, Void Pro, Void Elite, HS70 and their wired variants, which report
 /// no battery and so read as offline). Bragi mice and keyboards follow OpenRGB's Corsair V2 detector (interface 1,
-/// usage page FF42); the K57 is left out, it uses another command byte.
+/// usage page FF42); the K57 is left out, it uses another command byte. The Virtuoso SE / XT headsets follow
+/// HeadsetControl (lib/devices/corsair_virtuoso_xt.hpp), which reads them with Bragi on numbered reports.
 /// </summary>
 internal static class CorsairDevices
 {
     public const ushort VendorId = 0x1B1C;
 
-    public static readonly IReadOnlyList<IHidBatteryProtocol> Protocols = [new CorsairVoidProtocol(), new CorsairBragiProtocol()];
+    public static readonly IReadOnlyList<IHidBatteryProtocol> Protocols = [new CorsairVoidProtocol(), new CorsairBragiProtocol(), CorsairBragiProtocol.Headset()];
 
     private static readonly ushort[] VoidProductIds =
     [
@@ -48,6 +49,18 @@ internal static class CorsairDevices
         (0x2B00, "Corsair Ironclaw RGB Wireless SE"),
     ];
 
+    /// <summary>
+    /// Virtuoso headsets on Bragi: receiver or cable product id, and whether the headset answers for itself (08) or,
+    /// like a receiver, as the device behind it (09). HeadsetControl: only the wired XT answers for itself.
+    /// </summary>
+    private static readonly (ushort ProductId, string Name, bool Wired, bool Self)[] BragiHeadsets =
+    [
+        (0x0A3E, "Corsair Virtuoso SE Wireless", false, false),
+        (0x0A3D, "Corsair Virtuoso SE Wireless", true, false),
+        (0x0A64, "Corsair Virtuoso RGB Wireless XT", false, false),
+        (0x0A62, "Corsair Virtuoso RGB Wireless XT", true, true),
+    ];
+
     public static readonly IReadOnlyList<DeviceDescriptor> Table =
     [
         .. VoidProductIds.Select(pid => new DeviceDescriptor(VendorId, pid, "Corsair Void Wireless", DeviceKind.Headphones,
@@ -57,6 +70,12 @@ internal static class CorsairDevices
         // The kind is a guess until the receiver says which device is behind it (most Slipstream devices are mice).
         .. BragiReceivers.Select(r => new DeviceDescriptor(VendorId, r.ProductId, r.Name, DeviceKind.Mouse,
             CorsairBragiProtocol.ProtocolId, BragiUsagePage, BragiUsage) { Variant = CorsairBragiProtocol.ReceiverChild }),
+        .. BragiHeadsets.Select(h => new DeviceDescriptor(VendorId, h.ProductId, h.Name, DeviceKind.Headphones,
+            CorsairBragiProtocol.HeadsetProtocolId, BragiUsagePage, BragiUsage)
+        {
+            Variant = h.Self ? 0 : CorsairBragiProtocol.ReceiverChild,
+            Connection = h.Wired ? ConnectionType.UsbCable : ConnectionType.UsbReceiver,
+        }),
     ];
 
     /// <summary>Name and kind of a wireless Bragi device by the product id a receiver reports; null if unknown.</summary>
