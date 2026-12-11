@@ -69,7 +69,7 @@ public class LogitechCenturionReaderTests
         Assert.Equal("PRO X 2 LIGHTSPEED", device.Name);
         Assert.Equal(DeviceKind.Headphones, device.Kind);
         Assert.Equal(new BatteryState(71, false), device.Battery);
-        Assert.True(device.Unconfirmed);
+        Assert.False(device.Unconfirmed);
         Assert.Equal(
             ["51050000010003", "510A00021100050000010104", "51080002110003000601"],
             dongle.Requests.Select(Convert.ToHexString));
