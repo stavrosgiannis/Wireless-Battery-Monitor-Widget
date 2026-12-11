@@ -26,8 +26,8 @@ public sealed partial class GeneralView
             UpdateDownloadLink.NavigateUri = UpdateChecker.ReleasePage(available);
 
             // Without self-update (never expected) the link to the release page is all there is.
-            UpdateInstallButton.Visibility = updates.CanInstall ? Visibility.Visible : Visibility.Collapsed;
-            UpdateInstallButton.IsEnabled = !updates.IsInstalling;
+            // While downloading the progress bar takes its place.
+            UpdateInstallButton.Visibility = updates.CanInstall && !updates.IsInstalling ? Visibility.Visible : Visibility.Collapsed;
             UpdateProgress.Visibility = updates.IsInstalling ? Visibility.Visible : Visibility.Collapsed;
             UpdateProgress.IsIndeterminate = updates.InstallProgress is null;
             UpdateProgress.Value = (updates.InstallProgress ?? 0) * 100;
