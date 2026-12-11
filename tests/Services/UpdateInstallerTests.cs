@@ -156,6 +156,37 @@ public sealed class UpdateInstallerTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(_appDir, ".update")));
     }
 
+    [Fact]
+    public async Task Clean_up_removes_the_downloaded_msix()
+    {
+        byte[] msix = [1, 2, 3, 4];
+        Release((MsixName, msix, true));
+        _download.Respond(HttpStatusCode.OK, msix);
+        var installer = Installer(UpdatePackageKind.Msix);
+        await installer.PrepareAsync(V200, cancellationToken: Ct);
+        Assert.True(installer.HasLeftovers);
+
+        Assert.True(installer.CleanUp());
+
+        Assert.False(installer.HasLeftovers);
+        Assert.False(Directory.Exists(_temp.Combine("tmp")));
+    }
+
+    [Fact]
+    public async Task Clean_up_removes_the_portable_update_folders()
+    {
+        Release((ZipName, NewZip, true));
+        _download.Respond(HttpStatusCode.OK, NewZip);
+        var installer = Installer();
+        await installer.PrepareAsync(V200, cancellationToken: Ct);
+        Assert.True(installer.HasLeftovers);
+
+        Assert.True(installer.CleanUp());
+
+        Assert.False(Directory.Exists(Path.Combine(_appDir, ".update")));
+        Assert.Equal("old exe", File.ReadAllText(Path.Combine(_appDir, FakePackage.ExeName)));
+    }
+
     /// <summary>Reports at once (Progress&lt;T&gt; would post to the thread pool).</summary>
     private sealed class SyncProgress(Action<double> report) : IProgress<double>
     {

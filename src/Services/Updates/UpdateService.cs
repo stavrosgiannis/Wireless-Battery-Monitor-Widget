@@ -177,12 +177,11 @@ public sealed class UpdateService
     }
 
     /// <summary>
-    /// Removes what a portable update left in the app folder (the download, the old files) once the new
-    /// version runs. False when it has to be tried again later (the helper may still be running).
+    /// Removes what an update left behind once the new version runs: for the portable app the download and
+    /// the old files in the app folder, for MSIX the downloaded .msix in the temp folder. False when it has to be tried again later (the helper may still be running).
     /// </summary>
-    public bool CleanUpAfterUpdate()
-    {
-        if (IsInstalling || _installer?.Portable is not { } portable || !portable.HasLeftovers) return true;
-        return portable.CleanUp();
-    }
+    public bool CleanUpAfterUpdate() => IsInstalling || _installer is null || _installer.CleanUp();
+
+    /// <summary>An earlier update left files behind (portable folders, or the downloaded .msix).</summary>
+    public bool HasUpdateLeftovers => _installer?.HasLeftovers ?? false;
 }

@@ -234,7 +234,7 @@ namespace Wireless_Battery_Monitor_Widget
                     _notifications.Show(Strings.Get("ToastUpdateFailedTitle"), Strings.Get("ToastUpdateRestoredText"));
                 }
 
-                if (portable is null || !portable.HasLeftovers) return;
+                if (_updates is null || !_updates.HasUpdateLeftovers) return;
                 for (int attempt = 0; attempt < 8; attempt++)
                 {
                     await Task.Delay(UpdateCleanUpDelay);

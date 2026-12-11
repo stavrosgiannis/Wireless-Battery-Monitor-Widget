@@ -229,6 +229,7 @@ calls `UpdateService.InstallAsync`; nothing is downloaded before that click.
    asset's `digest`) and its size. No digest, or a mismatch: the file is deleted and nothing is installed.
 3. **MSIX**: the package goes to `%TEMP%\WirelessBatteryMonitor-update` and is opened, so App Installer
    updates the app. Settings (ApplicationData.LocalSettings) are kept by Windows across package updates.
+   The updated app deletes that folder after its start.
 4. **Portable**: the ZIP goes to `.update\` in the app's own folder (a folder the user cannot write to, like
    Program Files, fails here with nothing changed) and is unpacked to `.update\app`. The app then starts
    the *new* exe from there with `--apply-update --pid … --app-dir … --exe …` (`UpdateHelper`; Program.Main

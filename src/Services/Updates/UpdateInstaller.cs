@@ -202,6 +202,28 @@ public sealed class UpdateInstaller
         }
     }
 
+    /// <summary>Files of an earlier update are still there (see <see cref="CleanUp"/>).</summary>
+    public bool HasLeftovers => Portable?.HasLeftovers ?? Directory.Exists(_tempDir);
+
+    /// <summary>
+    /// Deletes what an update left behind: the portable app's <c>.update</c> and <c>.update-backup</c>, or the
+    /// downloaded .msix (App Installer is done with it once the new version runs). False: try again later.
+    /// </summary>
+    public bool CleanUp()
+    {
+        if (Portable is { } portable) return !portable.HasLeftovers || portable.CleanUp();
+        try
+        {
+            if (Directory.Exists(_tempDir)) Directory.Delete(_tempDir, recursive: true);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Debug.WriteLine($"[Updates] Clean-up of {_tempDir} failed: {ex.Message}");
+            return false;
+        }
+    }
+
     private static UpdatePrepareResult Fail(UpdateInstallError error) => new(null, error);
 
     private static void TryDelete(string path)
