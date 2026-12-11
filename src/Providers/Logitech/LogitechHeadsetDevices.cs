@@ -41,7 +41,8 @@ internal static class LogitechHeadsetDevices
         Headset(0x0AFC, "PRO X 2", GPro.Id),
         Headset(0x0A66, "G533", G533.Id),
         // No HID++ on FF43: the dongle speaks Centurion on interface 3 (HeadsetControl logitech_gpro_x2_lightspeed).
-        new(LogitechDevices.VendorId, 0x0AF7, "PRO X 2 LIGHTSPEED", DeviceKind.Headphones, Centurion.Id, 0xFFA0, 0x0001),
+        // Confirmed with this app after issue #20 (2026-12-11).
+        new(LogitechDevices.VendorId, 0x0AF7, "PRO X 2 LIGHTSPEED", DeviceKind.Headphones, Centurion.Id, 0xFFA0, 0x0001, SupportLevel.Community),
     ];
 
     private static DeviceDescriptor Headset(ushort productId, string name, string protocol) =>

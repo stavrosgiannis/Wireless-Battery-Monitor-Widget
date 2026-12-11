@@ -5,7 +5,7 @@
   "usagePage": "FFA0",
   "usage": "0001",
   "reportLength": 64,
-  "source": "HeadsetControl lib/devices/logitech_gpro_x2_lightspeed.hpp and protocols/logitech_centurion_protocol.hpp (frame layout); bridge 3 / battery feature 4 as in its fixed legacy request. Not yet a capture from a real headset (issue #20).",
+  "source": "HeadsetControl lib/devices/logitech_gpro_x2_lightspeed.hpp and protocols/logitech_centurion_protocol.hpp (frame layout); bridge 3 / battery feature 4 as in its fixed legacy request. Confirmed on a real headset after issue #20 (77 %); the replies are still built from that layout, not captured.",
   "cases": [
     {
       "name": "bridge 3, battery feature 4, 71 percent",
