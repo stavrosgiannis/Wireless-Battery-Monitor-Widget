@@ -50,6 +50,7 @@
     <Compile Include="..\src\Providers\SteelSeries\SteelSeriesNovaProProtocol.cs" LinkBase="App\Providers" />
     <Compile Include="..\src\Providers\SteelSeries\SteelSeriesGameBudsProtocol.cs" LinkBase="App\Providers" />
     <Compile Include="..\src\Providers\Logitech\LogitechHeadset*.cs" Exclude="..\src\Providers\Logitech\LogitechHeadsetReader.cs" LinkBase="App\Providers" />
+    <Compile Include="..\src\Providers\Logitech\LogitechCenturionProtocol.cs" LinkBase="App\Providers" />
     <Compile Include="..\src\Providers\HyperX\*.cs" Exclude="..\src\Providers\HyperX\*Reader.cs" LinkBase="App\Providers\HyperX" />
     <Compile Include="..\src\Providers\Corsair\*.cs" Exclude="..\src\Providers\Corsair\*Reader.cs" LinkBase="App\Providers\Corsair" />
     <Compile Include="..\src\Providers\Razer\*.cs" Exclude="..\src\Providers\Razer\*Reader.cs" LinkBase="App\Providers\Razer" />

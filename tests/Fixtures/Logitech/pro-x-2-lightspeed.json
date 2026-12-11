@@ -1,0 +1,57 @@
+{
+  "model": "PRO X 2 LIGHTSPEED",
+  "vendorId": "046D",
+  "productId": "0AF7",
+  "usagePage": "FFA0",
+  "usage": "0001",
+  "reportLength": 64,
+  "source": "HeadsetControl lib/devices/logitech_gpro_x2_lightspeed.hpp and protocols/logitech_centurion_protocol.hpp (frame layout); bridge 3 / battery feature 4 as in its fixed legacy request. Not yet a capture from a real headset (issue #20).",
+  "cases": [
+    {
+      "name": "bridge 3, battery feature 4, 71 percent",
+      "requests": [ "51050000010003", "510A00031100050000010104", "51080003110003000401" ],
+      "replies": [ "5106000001030000", "510B00031000060000010400", "510B0003100006000401470000" ],
+      "percent": 71,
+      "charging": false
+    },
+    {
+      "name": "charging (state 2)",
+      "replies": [ "5106000001030000", "510B00031000060000010400", "510B0003100006000401640002" ],
+      "percent": 100,
+      "charging": true
+    },
+    {
+      "name": "charging (state 1)",
+      "replies": [ "5106000001030000", "510B00031000060000010400", "510B0003100006000401320001" ],
+      "percent": 50,
+      "charging": true
+    },
+    {
+      "name": "no battery feature: the fixed older request",
+      "requests": [ "51050000010003", "510A00031100050000010104", "510800031A000300040A" ],
+      "replies": [ "5106000001030000", "510B00031000060000010000", "510B000310000600040A5E0002" ],
+      "percent": 94,
+      "charging": true
+    },
+    {
+      "name": "headset off: the bridge turns the request away",
+      "replies": [ "5106000001030000", "510500FF031105" ],
+      "offline": true
+    },
+    {
+      "name": "headset off: the bridge reports it gone",
+      "replies": [ "5106000001030000", "510B00031000060000010400", "51050003000000" ],
+      "offline": true
+    },
+    {
+      "name": "dongle without a bridge",
+      "replies": [ "5106000001000000" ],
+      "offline": true
+    },
+    {
+      "name": "level out of range",
+      "replies": [ "5106000001030000", "510B00031000060000010400", "510B0003100006000401C80000" ],
+      "offline": true
+    }
+  ]
+}

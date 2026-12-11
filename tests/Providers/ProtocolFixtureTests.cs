@@ -55,25 +55,27 @@ public class ProtocolFixtureTests
         var c = fixture.Cases.Single(x => x.Name == caseName);
         var (device, protocol) = Find(fixture) ?? throw new InvalidOperationException("no table entry");
 
-        var queries = protocol.Queries(device);
-        var requests = c.Requests ?? (c.Request is { } one ? [one] : null);
-        if (requests is not null)
-            Assert.Equal(requests.Select(Convert.FromHexString), queries.Take(requests.Count).Select(q => q.Request));
-
+        var templates = protocol.Queries(device);
         var replies = (c.Replies ?? [c.Reply ?? throw new InvalidOperationException("no reply")]).Select(hex =>
         {
             var reply = Convert.FromHexString(hex);
             if (fixture.ReportLength > reply.Length) Array.Resize(ref reply, fixture.ReportLength);
             return reply;
         }).ToList();
-        Assert.True(replies.Count <= queries.Count, "more replies than queries");
+        Assert.True(replies.Count <= templates.Count, "more replies than queries");
+        // Queries built from earlier answers (HidQuery.Resolve) are built from the recorded replies.
+        var queries = templates.Select((t, i) => t.For(replies.Take(i).ToList())).Take(Math.Max(1, replies.Count)).ToList();
+        var requests = c.Requests ?? (c.Request is { } one ? [one] : null);
+        if (requests is not null)
+            Assert.Equal(requests.Select(Convert.FromHexString), queries.Take(requests.Count).Select(q => q.Request));
         for (int i = 0; i < replies.Count; i++)
         {
+            Assert.True(templates[i].IsReply(replies[i]), $"reply {i} not recognized by the listener's template of query {i}");
             Assert.True(queries[i].IsReply(replies[i]), $"reply {i} not recognized as the answer to query {i}");
             bool stops = queries[i].StopIf?.Invoke(replies[i]) == true;
             Assert.True(!stops || i == replies.Count - 1, $"reply {i} ends the reading, yet more replies follow");
         }
-        Assert.True(replies.Count == queries.Count || queries[replies.Count - 1].StopIf?.Invoke(replies[^1]) == true,
+        Assert.True(replies.Count == templates.Count || queries[replies.Count - 1].StopIf?.Invoke(replies[^1]) == true,
             "a reply per query is needed unless the reading stops early");
 
         string path = c.Bluetooth ? BluetoothPath : Path;

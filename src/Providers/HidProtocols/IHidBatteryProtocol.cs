@@ -56,6 +56,17 @@ internal sealed record HidQuery(byte[] Request, Func<byte[], bool> IsReply, Func
 
     /// <summary>Polled queries: the id of the input report to get.</summary>
     public byte ReplyReportId { get; init; }
+
+    /// <summary>
+    /// For a query whose bytes depend on earlier answers (an index the device reported): builds the query that is
+    /// actually sent from the replies so far, just before it is sent. This record is then only a template: its
+    /// <see cref="Request"/> holds zeros where the device's values go, and its <see cref="IsReply"/> is what a
+    /// listener uses to recognize the answer among other reports.
+    /// </summary>
+    public Func<IReadOnlyList<byte[]>, HidQuery>? Resolve { get; init; }
+
+    /// <summary>The query to send after <paramref name="replies"/>: the one <see cref="Resolve"/> builds, or this one.</summary>
+    public HidQuery For(IReadOnlyList<byte[]> replies) => Resolve is { } resolve ? resolve(replies) : this;
 }
 
 /// <summary>How a query reaches the device.</summary>
