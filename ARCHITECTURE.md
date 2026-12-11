@@ -118,7 +118,8 @@ tests/ (repo root)               unit tests of the logic above (see "Tests"); Fi
 debounce, merging duplicates), the protocol decoders (HID++, SteelSeries status, Bluetooth kind), the shared
 `HidProtocolReader` against `FakeHidTransport` (no hardware), the device tables, `BatteryAlertPolicy`,
 `AppSettings` and `JsonFileSettingsStore`, pill placement math, the issue link and the update check
-(`ReleaseVersion`, `UpdateChecker` against `FakeHttpHandler` with a recorded GitHub answer, `UpdateService`). The app is a WinUI exe,
+(`ReleaseVersion`, `UpdateChecker` and `ReleaseInfo` against `FakeHttpHandler` with recorded GitHub answers, `UpdateService`,
+`UpdateInstaller`, the file swap of `PortableUpdate` in temporary folders, the helper's command line). The app is a WinUI exe,
 which a test project can't reference cleanly, so the test project compiles those source files itself
 (linked in its .csproj): a file it links must not use WinUI. Timers and clocks are injected as
 `TimeProvider` (`ReaderBatteryProvider`, `HidProtocolReader`, `BatteryAlertPolicy`), so tests drive time with
@@ -204,7 +205,7 @@ Texts come from the .resw (title with an emoji for the device kind and the devic
 
 ### Update check
 
-Only finds out whether a newer release exists; downloading and installing stay with the user.
+Finds out whether a newer release exists; installing it needs the user's click (see "Self-update" below).
 `UpdateChecker` sends one unauthenticated `GET api.github.com/repos/…/releases/latest` (drafts and
 pre-releases are never "latest"; 60 requests per hour per IP are allowed) with a User-Agent and the ETag of
 the last answer (a 304 does not count against the limit) and compares the tag's Major.Minor.Patch with the
@@ -212,8 +213,40 @@ running version (`ReleaseVersion`: a dev build "1.2.3-dev.4" counts as 1.2.3; "0
 Every failure (offline, timeout, 403 rate limit, unexpected JSON) is just `Failed`. `UpdateService` runs it
 once right at the start of the app (not when "Automatisch nach Updates suchen" is off; "Jetzt prüfen" still
 works), with no timer or retry. The start check that finds a release newer than any found before raises
-`UpdateFound` once per version (stored); the app shows a notification (master switch applies) whose button
-opens `releases/tag/v<version>`, and the tray menu gets "Update auf X herunterladen …" while it is newer.
+`UpdateFound` once per version (stored); the app shows a notification (master switch applies) with
+"Jetzt installieren" and "Was ist neu?" (opens `releases/tag/v<version>`), and the tray menu gets
+"Update auf X installieren" while it is newer.
+
+### Self-update
+
+"Jetzt installieren" (notification button, tray item, or the button in the hint under *Allgemein → System*)
+calls `UpdateService.InstallAsync`; nothing is downloaded before that click.
+
+1. `UpdateInstaller` reads `releases/tags/v<version>` and picks the download for this app:
+   `WirelessBatteryMonitor-<version>-win-<x64|arm64>.zip` for the portable app, `.msix` for the installed one
+   (`AppIdentity.IsPackaged`). Only URLs under this repository's `releases/download/` are accepted.
+2. The download is hashed while it is written and compared with the SHA-256 GitHub computed on upload (the
+   asset's `digest`) and its size. No digest, or a mismatch: the file is deleted and nothing is installed.
+3. **MSIX**: the package goes to `%TEMP%\WirelessBatteryMonitor-update` and is opened, so App Installer
+   updates the app. Settings (ApplicationData.LocalSettings) are kept by Windows across package updates.
+4. **Portable**: the ZIP goes to `.update\` in the app's own folder (a folder the user cannot write to, like
+   Program Files, fails here with nothing changed) and is unpacked to `.update\app`. The app then starts
+   the *new* exe from there with `--apply-update --pid … --app-dir … --exe …` (`UpdateHelper`; Program.Main
+   handles it before WinUI starts, without a window) and quits. The helper waits for the old process to
+   end, then `PortableUpdate.Apply` moves every top-level file or folder that the new version has from the
+   app folder into `.update-backup\` and copies the new one in its place (retrying files that are still
+   locked for a moment). Anything else in the folder is left alone, and the folder keeps its path, so the
+   autostart Run entry and shortcuts stay valid. Settings are in `%LOCALAPPDATA%\WirelessBatteryMonitor`,
+   outside the app folder, and never touched.
+5. The helper starts the new version with `--updated`; it writes `.update\started` once it runs, and the
+   helper ends. If the new version ends before that (or copying failed), the old files are moved back and
+   the old version is started with `--update-failed` (it shows a notification). After a successful start
+   the new version deletes `.update` and `.update-backup` (retried while the helper still runs from there).
+   Each step is logged to `%LOCALAPPDATA%\WirelessBatteryMonitor\update.log`.
+
+The helper's command line is a contract between versions (today's app starts a later release's helper):
+keep it working. The first release with this code can only be updated *to* by hand; from then on the app
+updates itself.
 
 ### Language
 

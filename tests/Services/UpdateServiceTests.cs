@@ -232,4 +232,76 @@ public class UpdateServiceTests
         Assert.Null(_settings.UpdateLastCheck);
         Assert.Null(_settings.UpdateLatestVersion);
     }
+
+    private (UpdateService Service, FakeHttpHandler Download, TempFolder Temp) ServiceWithInstaller()
+    {
+        var temp = new TempFolder();
+        string appDir = temp.Combine("app");
+        TempFolder.WriteFiles(appDir, new Dictionary<string, string> { [FakePackage.ExeName] = "old" });
+        var api = new HttpClient(_handler);
+        UpdateChecker.ConfigureClient(api, "1.1.2");
+        var downloadHandler = new FakeHttpHandler();
+        var checker = new UpdateChecker(api);
+        var installer = new UpdateInstaller(checker, new HttpClient(downloadHandler), UpdatePackageKind.Portable, appDir,
+            FakePackage.ExeName, System.Runtime.InteropServices.Architecture.X64);
+        var service = new UpdateService(checker, _settings, "1.1.2", _time, installer);
+        return (service, downloadHandler, temp);
+    }
+
+    [Fact]
+    public async Task Install_is_offered_only_with_a_newer_version_and_an_installer()
+    {
+        Assert.False(Service().CanInstall); // no installer
+
+        var (service, _, temp) = ServiceWithInstaller();
+        using var _ = temp;
+        Assert.False(service.CanInstall); // nothing found yet
+
+        Latest("v1.1.3");
+        await service.StartAsync();
+        Assert.True(service.CanInstall);
+    }
+
+    [Fact]
+    public async Task Install_downloads_and_reports_the_ready_update()
+    {
+        var (service, download, temp) = ServiceWithInstaller();
+        using var _ = temp;
+        Latest("v1.1.3");
+        await service.StartAsync();
+
+        byte[] zip = FakePackage.Zip(new Dictionary<string, string> { [FakePackage.ExeName] = "new" });
+        _handler.Respond(HttpStatusCode.OK, FakePackage.ReleaseJson("v1.1.3", ("WirelessBatteryMonitor-1.1.3-win-x64.zip", zip, true)));
+        download.Respond(HttpStatusCode.OK, zip);
+        PreparedUpdate? ready = null;
+        service.UpdateReady += (_, prepared) => ready = prepared;
+
+        var result = await service.InstallAsync();
+
+        Assert.NotNull(result.Prepared);
+        Assert.Equal(result.Prepared, ready);
+        Assert.Equal(V113, ready!.Version);
+        Assert.False(service.IsInstalling);
+        Assert.Null(service.LastInstallError);
+    }
+
+    [Fact]
+    public async Task A_failed_install_is_reported_and_changes_nothing()
+    {
+        var (service, _, temp) = ServiceWithInstaller();
+        using var _ = temp;
+        Latest("v1.1.3");
+        await service.StartAsync();
+
+        _handler.Respond(HttpStatusCode.InternalServerError);
+        UpdateInstallError? failed = null;
+        service.InstallFailed += (_, error) => failed = error;
+
+        var result = await service.InstallAsync();
+
+        Assert.Equal(UpdateInstallError.DownloadFailed, result.Error);
+        Assert.Equal(UpdateInstallError.DownloadFailed, failed);
+        Assert.Equal(UpdateInstallError.DownloadFailed, service.LastInstallError);
+        Assert.Equal(V113, service.AvailableVersion);
+    }
 }

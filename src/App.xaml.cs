@@ -24,6 +24,8 @@ namespace Wireless_Battery_Monitor_Widget
     {
         private static readonly TimeSpan ResumeSettleDelay = TimeSpan.FromSeconds(3);
         private static readonly TimeSpan ResumeQuietPeriod = TimeSpan.FromSeconds(30);
+        private static readonly TimeSpan UpdateCleanUpDelay = TimeSpan.FromSeconds(15);
+        private const string InstallUpdateAction = "install-update";
 
         private readonly ServiceProvider _services;
         private readonly BatteryMonitor _monitor;
@@ -52,6 +54,19 @@ namespace Wireless_Battery_Monitor_Widget
                     UpdateChecker.ConfigureClient(http, DeviceReportBuilder.AppVersion);
                     return new UpdateChecker(http);
                 })
+                .AddSingleton(services =>
+                {
+                    var http = new HttpClient();
+                    UpdateInstaller.ConfigureDownloadClient(http, DeviceReportBuilder.AppVersion);
+                    string exePath = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "Wireless Battery Monitor Widget.exe");
+                    return new UpdateInstaller(
+                        services.GetRequiredService<UpdateChecker>(),
+                        http,
+                        AppIdentity.IsPackaged ? UpdatePackageKind.Msix : UpdatePackageKind.Portable,
+                        Path.GetDirectoryName(exePath)!,
+                        Path.GetFileName(exePath),
+                        System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture);
+                })
                 .BuildServiceProvider();
             _monitor = _services.GetRequiredService<BatteryMonitor>();
             _settings = _services.GetRequiredService<AppSettings>();
@@ -67,13 +82,20 @@ namespace Wireless_Battery_Monitor_Widget
             _dispatcher = DispatcherQueue.GetForCurrentThread();
             _notifications.Register();
             _notifications.Invoked += (_, _) => _dispatcher.TryEnqueue(ShowFlyout);
+            _notifications.ActionInvoked += (_, action) =>
+            {
+                if (action == InstallUpdateAction) _dispatcher.TryEnqueue(InstallUpdate);
+            };
             _alerts = new BatteryAlerts(_monitor, _settings, _notifications, _dispatcher);
             _updates = new UpdateService(
                 _services.GetRequiredService<UpdateChecker>(),
                 _settings,
                 DeviceReportBuilder.AppVersion,
-                TimeProvider.System);
+                TimeProvider.System,
+                _services.GetRequiredService<UpdateInstaller>());
             _updates.UpdateFound += (_, version) => ShowUpdateNotification(version);
+            _updates.UpdateReady += (_, prepared) => StartPreparedUpdate(prepared);
+            _updates.InstallFailed += (_, error) => ShowUpdateFailed(error);
 
             _monitor.DevicesChanged += OnDevicesChanged;
             _monitor.Start();
@@ -106,6 +128,7 @@ namespace Wireless_Battery_Monitor_Widget
 
             // One check right at the start (when switched on); the window and pill don't wait for it.
             _ = _updates.StartAsync();
+            AfterUpdate();
 
             await _settings.LoadAutostartAsync();
         }
@@ -114,10 +137,114 @@ namespace Wireless_Battery_Monitor_Widget
         private void ShowUpdateNotification(ReleaseVersion version)
         {
             if (!_settings.NotificationsEnabled || _updates is null) return;
+            if (_updates.CanInstall)
+            {
+                _notifications.ShowWithAction(
+                    Strings.Format("ToastUpdateTitle", version),
+                    Strings.Format("ToastUpdateInstallText", _updates.Current),
+                    (Strings.Get("ToastUpdateInstallButton"), InstallUpdateAction),
+                    (Strings.Get("ToastUpdateNotesButton"), UpdateChecker.ReleasePage(version)));
+                return;
+            }
             _notifications.Show(
                 Strings.Format("ToastUpdateTitle", version),
                 Strings.Format("ToastUpdateText", _updates.Current),
                 (Strings.Get("ToastUpdateButton"), UpdateChecker.ReleasePage(version)));
+        }
+
+        /// <summary>"Jetzt installieren" (notification, tray, settings): download and check; see <see cref="StartPreparedUpdate"/>.</summary>
+        private void InstallUpdate()
+        {
+            if (_updates is null || !_updates.CanInstall) return;
+            _ = _updates.InstallAsync(); // never throws; ends in UpdateReady or InstallFailed
+        }
+
+        /// <summary>
+        /// The new version is downloaded and checked. Portable: start its helper, which waits for this
+        /// process to end, replaces the files and starts the new version; so quit. MSIX: open the package in
+        /// App Installer, which updates the app (settings stay, Windows keeps them across package updates).
+        /// </summary>
+        private void StartPreparedUpdate(PreparedUpdate prepared)
+        {
+            try
+            {
+                if (prepared.Kind == UpdatePackageKind.Msix)
+                {
+                    Process.Start(new ProcessStartInfo(prepared.FilePath) { UseShellExecute = true })?.Dispose();
+                    return;
+                }
+
+                var installer = _services.GetRequiredService<UpdateInstaller>();
+                var portable = installer.Portable!;
+                var info = new ProcessStartInfo(prepared.FilePath)
+                {
+                    UseShellExecute = false,
+                    WorkingDirectory = portable.StagedAppDir,
+                };
+                foreach (string argument in UpdateHelper.BuildArguments(new UpdateHelper.Request(
+                             Environment.ProcessId, portable.AppDir, Path.GetFileName(prepared.FilePath))))
+                    info.ArgumentList.Add(argument);
+                using var helper = Process.Start(info) ?? throw new InvalidOperationException("The update helper did not start.");
+                UpdateLog.Write($"Update to {prepared.Version} handed to the helper (pid {helper.Id}); quitting.");
+                Quit();
+            }
+            catch (Exception ex)
+            {
+                UpdateLog.Write($"Starting the update to {prepared.Version} failed: {ex.Message}");
+                ShowUpdateFailed(UpdateInstallError.InvalidPackage);
+            }
+        }
+
+        private void ShowUpdateFailed(UpdateInstallError error)
+        {
+            if (_updates?.AvailableVersion is not { } version) return;
+            _notifications.Show(
+                Strings.Get("ToastUpdateFailedTitle"),
+                UpdateErrorText(error),
+                (Strings.Get("ToastUpdateButton"), UpdateChecker.ReleasePage(version)));
+        }
+
+        /// <summary>The reason shown when "Jetzt installieren" failed (notification and settings).</summary>
+        public static string UpdateErrorText(UpdateInstallError error) => Strings.Get(error switch
+        {
+            UpdateInstallError.NoPackage => "UpdateErrorNoPackage",
+            UpdateInstallError.ChecksumMismatch => "UpdateErrorChecksum",
+            UpdateInstallError.FolderNotWritable => "UpdateErrorFolder",
+            UpdateInstallError.InvalidPackage => "UpdateErrorPackage",
+            _ => "UpdateErrorDownload",
+        });
+
+        /// <summary>
+        /// Started by the update helper: tell it this version runs (or, after a failed update, say so), and
+        /// remove what the update left in the app folder once the helper has ended.
+        /// </summary>
+        private async void AfterUpdate()
+        {
+            try
+            {
+                var args = Environment.GetCommandLineArgs();
+                var portable = _services.GetRequiredService<UpdateInstaller>().Portable;
+                if (args.Contains(UpdateHelper.UpdatedArgument))
+                {
+                    portable?.MarkStarted();
+                    UpdateLog.Write($"Started as {DeviceReportBuilder.AppVersion} after an update.");
+                }
+                else if (args.Contains(UpdateHelper.FailedArgument) && _settings.NotificationsEnabled)
+                {
+                    _notifications.Show(Strings.Get("ToastUpdateFailedTitle"), Strings.Get("ToastUpdateRestoredText"));
+                }
+
+                if (portable is null || !portable.HasLeftovers) return;
+                for (int attempt = 0; attempt < 8; attempt++)
+                {
+                    await Task.Delay(UpdateCleanUpDelay);
+                    if (_updates is null || _updates.CleanUpAfterUpdate()) return;
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[App] After-update steps failed: {ex.Message}");
+            }
         }
 
         private void OpenReleasePage(ReleaseVersion version) =>
@@ -133,7 +260,14 @@ namespace Wireless_Battery_Monitor_Widget
                 new(Strings.Get("TrayResetPosition"), () => _taskbarWindow?.ResetPosition()),
             ];
             if (_updates?.AvailableVersion is { } update)
-                items.Add(new(Strings.Format("TrayUpdateAvailable", update), () => OpenReleasePage(update)));
+            {
+                if (_updates.IsInstalling)
+                    items.Add(new(Strings.Format("TrayUpdateInstalling", update)));
+                else if (_updates.CanInstall)
+                    items.Add(new(Strings.Format("TrayUpdateInstall", update), InstallUpdate));
+                else
+                    items.Add(new(Strings.Format("TrayUpdateAvailable", update), () => OpenReleasePage(update)));
+            }
             items.Add(TrayMenuItem.Separator);
             items.Add(new(Strings.Get("TrayQuit"), Quit));
             return [.. items];

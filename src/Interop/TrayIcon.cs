@@ -143,7 +143,7 @@ internal sealed class TrayIcon : IDisposable
                     AppendMenu(menu, MF_SEPARATOR, 0, null);
                     continue;
                 }
-                AppendMenu(menu, MF_STRING | (item.IsChecked ? MF_CHECKED : 0), id, item.Text);
+                AppendMenu(menu, MF_STRING | (item.IsChecked ? MF_CHECKED : 0) | (item.Invoke is null ? MF_GRAYED : 0), id, item.Text);
                 if (item.IsDefault) SetMenuDefaultItem(menu, id, 0);
             }
 
@@ -180,7 +180,7 @@ internal sealed class TrayIcon : IDisposable
     private const uint NIM_ADD = 0, NIM_MODIFY = 1, NIM_DELETE = 2, NIM_SETVERSION = 4;
     private const uint NIF_MESSAGE = 0x1, NIF_ICON = 0x2, NIF_TIP = 0x4, NIF_SHOWTIP = 0x80;
     private const uint NOTIFYICON_VERSION_4 = 4;
-    private const uint MF_STRING = 0x0, MF_CHECKED = 0x8, MF_SEPARATOR = 0x800;
+    private const uint MF_STRING = 0x0, MF_GRAYED = 0x1, MF_CHECKED = 0x8, MF_SEPARATOR = 0x800;
     private const uint TPM_RIGHTBUTTON = 0x2, TPM_BOTTOMALIGN = 0x20, TPM_NONOTIFY = 0x80, TPM_RETURNCMD = 0x100;
     private const uint IMAGE_ICON = 1, LR_LOADFROMFILE = 0x10;
     private const int SM_CXSMICON = 49;

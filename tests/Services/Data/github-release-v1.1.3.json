@@ -1,0 +1,70 @@
+{
+  "url": "https://api.github.com/repos/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/476001668",
+  "html_url": "https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/tag/v1.1.3",
+  "id": 476001668,
+  "tag_name": "v1.1.3",
+  "target_commitish": "1d4e87e56d4e9397fd0e124d2d37f969f0e9b33f",
+  "name": "Wireless Battery Monitor 1.1.3",
+  "draft": false,
+  "prerelease": false,
+  "created_at": "2026-12-10T00:20:12Z",
+  "published_at": "2026-12-10T00:24:43Z",
+  "assets": [
+    {
+      "url": "https://api.github.com/repos/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/assets/857914821",
+      "id": 857914821,
+      "name": "WirelessBatteryMonitor-1.1.3-win-arm64.msix",
+      "content_type": "application/msix",
+      "state": "uploaded",
+      "size": 66119148,
+      "digest": "sha256:c950c37237a7d84f5acae7a7f444d64394f3b2b059468e0c3dc0ee53ca4f981f",
+      "created_at": "2026-12-10T00:24:39Z",
+      "browser_download_url": "https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/download/v1.1.3/WirelessBatteryMonitor-1.1.3-win-arm64.msix"
+    },
+    {
+      "url": "https://api.github.com/repos/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/assets/857914820",
+      "id": 857914820,
+      "name": "WirelessBatteryMonitor-1.1.3-win-arm64.zip",
+      "content_type": "application/zip",
+      "state": "uploaded",
+      "size": 66232754,
+      "digest": "sha256:9e450927e96cb9515faf6d05000ec93b721d5578a685d2fdcd74ae9019965412",
+      "created_at": "2026-12-10T00:24:39Z",
+      "browser_download_url": "https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/download/v1.1.3/WirelessBatteryMonitor-1.1.3-win-arm64.zip"
+    },
+    {
+      "url": "https://api.github.com/repos/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/assets/857914818",
+      "id": 857914818,
+      "name": "WirelessBatteryMonitor-1.1.3-win-x64.msix",
+      "content_type": "application/msix",
+      "state": "uploaded",
+      "size": 67364310,
+      "digest": "sha256:772df6585cad23c166ce1f2c69fb0e3072577ac2ca21c67fde127eb6db01fefa",
+      "created_at": "2026-12-10T00:24:39Z",
+      "browser_download_url": "https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/download/v1.1.3/WirelessBatteryMonitor-1.1.3-win-x64.msix"
+    },
+    {
+      "url": "https://api.github.com/repos/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/assets/857914824",
+      "id": 857914824,
+      "name": "WirelessBatteryMonitor-1.1.3-win-x64.zip",
+      "content_type": "application/zip",
+      "state": "uploaded",
+      "size": 67598193,
+      "digest": "sha256:bdd8ec7d578ed0589adb0af4a96df95001b23fd6e67c756987a6a8e0bd1790f5",
+      "created_at": "2026-12-10T00:24:39Z",
+      "browser_download_url": "https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/download/v1.1.3/WirelessBatteryMonitor-1.1.3-win-x64.zip"
+    },
+    {
+      "url": "https://api.github.com/repos/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/assets/857914817",
+      "id": 857914817,
+      "name": "WirelessBatteryMonitor.cer",
+      "content_type": "application/pkix-cert",
+      "state": "uploaded",
+      "size": 1044,
+      "digest": "sha256:cc3c59e37784380c50b090a5a88530caaccaac53ccb78a2e073b5275f63cc3fe",
+      "created_at": "2026-12-10T00:24:39Z",
+      "browser_download_url": "https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/download/v1.1.3/WirelessBatteryMonitor.cer"
+    }
+  ],
+  "body": "(shortened)"
+}

@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Text.Json;
 
 namespace Wireless_Battery_Monitor_Widget.Services.Updates;
 
@@ -33,8 +32,10 @@ public sealed record UpdateCheckResult(UpdateCheckStatus Status, ReleaseVersion?
 /// </summary>
 public sealed class UpdateChecker(HttpClient http)
 {
-    public const string LatestReleaseApiUrl =
-        "https://api.github.com/repos/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/latest";
+    private const string ReleaseApiBaseUrl =
+        "https://api.github.com/repos/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases";
+
+    public const string LatestReleaseApiUrl = ReleaseApiBaseUrl + "/latest";
 
     public const string ReleasesPageUrl =
         "https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases";
@@ -108,28 +109,38 @@ public sealed class UpdateChecker(HttpClient http)
     /// The version in "tag_name" of a /releases/latest answer; null for anything unexpected (no JSON,
     /// a draft or pre-release, a tag that is not v1.2.3).
     /// </summary>
-    public static ReleaseVersion? ParseLatestRelease(string json)
+    public static ReleaseVersion? ParseLatestRelease(string json) => ReleaseInfo.Parse(json)?.Version;
+
+    /// <summary>The API address of one release, e.g. ".../releases/tags/v1.2.3".</summary>
+    public static Uri ReleaseApiUrl(ReleaseVersion version) => new($"{ReleaseApiBaseUrl}/tags/v{version}");
+
+    /// <summary>
+    /// The release of <paramref name="version"/> with its downloads, for installing it; null when GitHub
+    /// cannot be reached or answers with something unexpected. Never throws but for cancellation.
+    /// </summary>
+    public async Task<ReleaseInfo?> GetReleaseAsync(ReleaseVersion version, CancellationToken cancellationToken = default)
     {
         try
         {
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object) return null;
-            if (IsTrue(root, "draft") || IsTrue(root, "prerelease")) return null;
-            if (!root.TryGetProperty("tag_name", out var tagName) || tagName.ValueKind != JsonValueKind.String) return null;
-            return ReleaseVersion.TryParse(tagName.GetString(), out var version) && !version.IsUnknown ? version : null;
+            using var response = await http.GetAsync(ReleaseApiUrl(version), cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                Debug.WriteLine($"[Updates] GitHub answered {(int)response.StatusCode} for v{version}");
+                return null;
+            }
+            string json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            return ReleaseInfo.Parse(json) is { } release && release.Version == version ? release : null;
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException
+                                       && !cancellationToken.IsCancellationRequested)
         {
+            Debug.WriteLine($"[Updates] Reading release v{version} failed: {ex.Message}");
             return null;
         }
     }
 
-    private static bool IsTrue(JsonElement obj, string name) =>
-        obj.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
-
     // A product version token may not contain spaces or separators.
-    private static string Sanitize(string version)
+    internal static string Sanitize(string version)
     {
         var chars = version.Where(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-').ToArray();
         return chars.Length == 0 ? "0" : new string(chars);

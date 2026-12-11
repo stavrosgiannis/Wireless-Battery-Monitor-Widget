@@ -5,24 +5,29 @@ namespace Wireless_Battery_Monitor_Widget.Services.Updates;
 
 /// <summary>
 /// Runs the update check: once right at the start of the app (when the switch is on), and when the
-/// user presses "Jetzt prüfen". It only finds out whether a newer release exists on GitHub;
-/// downloading and installing stay with the user. Used on the UI thread: the settings are read and
-/// written there (the awaited request continues on it).
+/// user presses "Jetzt prüfen", and, when the user asks for it ("Jetzt installieren"), the download of the
+/// new version (<see cref="InstallAsync"/>). Nothing is ever installed without that click. Used on the UI
+/// thread: the settings are read and written there (the awaited request continues on it).
 /// </summary>
 public sealed class UpdateService
 {
     private readonly UpdateChecker _checker;
     private readonly AppSettings _settings;
     private readonly TimeProvider _time;
+    private readonly UpdateInstaller? _installer;
     private Task<UpdateCheckResult>? _running;
+    private Task<UpdatePrepareResult>? _installing;
     private bool _isChecking;
 
     /// <param name="currentVersion">The running app's version text (e.g. "1.2.3-dev.4").</param>
-    public UpdateService(UpdateChecker checker, AppSettings settings, string currentVersion, TimeProvider time)
+    /// <param name="installer">Downloads and checks a new version; null where the app cannot update itself.</param>
+    public UpdateService(UpdateChecker checker, AppSettings settings, string currentVersion, TimeProvider time,
+        UpdateInstaller? installer = null)
     {
         _checker = checker;
         _settings = settings;
         _time = time;
+        _installer = installer;
         Current = ReleaseVersion.TryParse(currentVersion, out var version) ? version : default;
     }
 
@@ -49,6 +54,27 @@ public sealed class UpdateService
     public DateTimeOffset? LastCheck => _settings.UpdateLastCheck;
 
     public bool IsChecking => _isChecking;
+
+    /// <summary>"Jetzt installieren" is offered: a newer version is known and this app can replace itself.</summary>
+    public bool CanInstall => _installer is not null && AvailableVersion is not null;
+
+    /// <summary>True while the new version is downloaded and checked.</summary>
+    public bool IsInstalling => _installing is { IsCompleted: false };
+
+    /// <summary>Download progress 0…1 while <see cref="IsInstalling"/>; null when the size is not known yet.</summary>
+    public double? InstallProgress { get; private set; }
+
+    /// <summary>Why the last "Jetzt installieren" failed; null after a success or before the first.</summary>
+    public UpdateInstallError? LastInstallError { get; private set; }
+
+    /// <summary>
+    /// The new version is downloaded and checked: the app starts it (the portable helper, or App Installer
+    /// for the .msix) and, for the portable app, quits.
+    /// </summary>
+    public event EventHandler<PreparedUpdate>? UpdateReady;
+
+    /// <summary>"Jetzt installieren" failed (<see cref="LastInstallError"/>); nothing was changed.</summary>
+    public event EventHandler<UpdateInstallError>? InstallFailed;
 
     /// <summary>How the last check of this session ended; null before the first.</summary>
     public UpdateCheckStatus? LastStatus { get; private set; }
@@ -100,5 +126,63 @@ public sealed class UpdateService
         StateChanged?.Invoke(this, EventArgs.Empty);
         if (found is { } version) UpdateFound?.Invoke(this, version);
         return result;
+    }
+
+    /// <summary>
+    /// "Jetzt installieren": downloads the newer version found by the last check and raises
+    /// <see cref="UpdateReady"/> or <see cref="InstallFailed"/>. A second call while it runs joins the first.
+    /// </summary>
+    public Task<UpdatePrepareResult> InstallAsync()
+    {
+        if (_installing is { IsCompleted: false }) return _installing;
+        if (_installer is null || AvailableVersion is not { } version)
+            return Task.FromResult(new UpdatePrepareResult(null, UpdateInstallError.NoPackage));
+        _installing = InstallCoreAsync(_installer, version);
+        return _installing;
+    }
+
+    private async Task<UpdatePrepareResult> InstallCoreAsync(UpdateInstaller installer, ReleaseVersion version)
+    {
+        InstallProgress = null;
+        LastInstallError = null;
+        StateChanged?.Invoke(this, EventArgs.Empty);
+
+        var progress = new Progress<double>(value =>
+        {
+            // Every whole percent is enough for the panel.
+            if (InstallProgress is { } last && Math.Floor(value * 100) == Math.Floor(last * 100)) return;
+            InstallProgress = value;
+            if (IsInstalling) StateChanged?.Invoke(this, EventArgs.Empty);
+        });
+
+        UpdatePrepareResult result;
+        try
+        {
+            result = await installer.PrepareAsync(version, progress);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Updates] Install failed: {ex}");
+            result = new UpdatePrepareResult(null, UpdateInstallError.DownloadFailed);
+        }
+
+        LastInstallError = result.Error;
+        InstallProgress = null;
+        // _installing still names this task: mark it done before the events, so the panel shows the end state.
+        _installing = Task.FromResult(result);
+        StateChanged?.Invoke(this, EventArgs.Empty);
+        if (result.Prepared is { } prepared) UpdateReady?.Invoke(this, prepared);
+        else if (result.Error is { } error) InstallFailed?.Invoke(this, error);
+        return result;
+    }
+
+    /// <summary>
+    /// Removes what a portable update left in the app folder (the download, the old files) once the new
+    /// version runs. False when it has to be tried again later (the helper may still be running).
+    /// </summary>
+    public bool CleanUpAfterUpdate()
+    {
+        if (IsInstalling || _installer?.Portable is not { } portable || !portable.HasLeftovers) return true;
+        return portable.CleanUp();
     }
 }

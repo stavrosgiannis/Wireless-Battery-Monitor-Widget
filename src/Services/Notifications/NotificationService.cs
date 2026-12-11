@@ -19,6 +19,11 @@ public sealed class NotificationService : IDisposable
     /// <summary>Raised (on a background thread) when the user clicks one of our notifications.</summary>
     public event EventHandler? Invoked;
 
+    /// <summary>Raised (on a background thread) for a button made with an action (<see cref="ShowWithAction"/>).</summary>
+    public event EventHandler<string>? ActionInvoked;
+
+    private const string ActionKey = "action";
+
     /// <summary>Registration worked; showing can still be blocked in Windows Settings.</summary>
     public bool IsAvailable => _isRegistered;
 
@@ -66,12 +71,42 @@ public sealed class NotificationService : IDisposable
         }
     }
 
+    /// <summary>
+    /// A notification with a button that raises <see cref="ActionInvoked"/> with <paramref name="action"/>
+    /// in the app, and optionally a second one that opens a link in the browser.
+    /// </summary>
+    public bool ShowWithAction(string title, string text, (string Label, string Action) button, (string Label, Uri Link)? link = null)
+    {
+        if (!_isRegistered) return false;
+        try
+        {
+            var builder = new AppNotificationBuilder()
+                .AddText(title)
+                .AddText(text)
+                .AddButton(new AppNotificationButton(button.Label).AddArgument(ActionKey, button.Action));
+            if (link is { } l) builder.AddButton(new AppNotificationButton(l.Label).SetInvokeUri(l.Link));
+            var notification = builder.BuildNotification();
+            AppNotificationManager.Default.Show(notification);
+            return notification.Id != 0;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Notifications] Show failed: {ex.Message}");
+            return false;
+        }
+    }
+
     /// <summary>The icon shown in the notification's header (the manifest's logo when packaged).</summary>
     private static Uri UnpackagedIconUri() =>
         new(Path.Combine(AppContext.BaseDirectory, "Assets", "Square44x44Logo.scale-200.png"));
 
-    private void OnInvoked(AppNotificationManager sender, AppNotificationActivatedEventArgs args) =>
-        Invoked?.Invoke(this, EventArgs.Empty);
+    private void OnInvoked(AppNotificationManager sender, AppNotificationActivatedEventArgs args)
+    {
+        if (args.Arguments.TryGetValue(ActionKey, out var action) && !string.IsNullOrEmpty(action))
+            ActionInvoked?.Invoke(this, action);
+        else
+            Invoked?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>
     /// Stops listening. The registration itself stays: a packaged app keeps its notification activator,
