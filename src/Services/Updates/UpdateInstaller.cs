@@ -39,6 +39,7 @@ public sealed record UpdatePrepareResult(PreparedUpdate? Prepared, UpdateInstall
 public sealed class UpdateInstaller
 {
     private const int BufferSize = 81920;
+    private static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(30);
 
     private readonly UpdateChecker _checker;
     private readonly HttpClient _download;
@@ -161,8 +162,21 @@ public sealed class UpdateInstaller
             {
                 var buffer = new byte[BufferSize];
                 int read;
-                while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+                using var stall = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                while (true)
                 {
+                    // A connection that stops delivering would otherwise hang forever (the client's timeout
+                    // ends with the headers): give up after a while without any data.
+                    stall.CancelAfter(StallTimeout);
+                    try
+                    {
+                        read = await source.ReadAsync(buffer, stall.Token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                    {
+                        throw new IOException($"No data for {StallTimeout.TotalSeconds:0} s.");
+                    }
+                    if (read == 0) break;
                     sha.AppendData(buffer, 0, read);
                     await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                     written += read;
@@ -185,6 +199,28 @@ public sealed class UpdateInstaller
             Debug.WriteLine($"[Updates] Download failed: {ex.Message}");
             TryDelete(path);
             return ex is UnauthorizedAccessException ? UpdateInstallError.FolderNotWritable : UpdateInstallError.DownloadFailed;
+        }
+    }
+
+    /// <summary>Files of an earlier update are still there (see <see cref="CleanUp"/>).</summary>
+    public bool HasLeftovers => Portable?.HasLeftovers ?? Directory.Exists(_tempDir);
+
+    /// <summary>
+    /// Deletes what an update left behind: the portable app's <c>.update</c> and <c>.update-backup</c>, or the
+    /// downloaded .msix (App Installer is done with it once the new version runs). False: try again later.
+    /// </summary>
+    public bool CleanUp()
+    {
+        if (Portable is { } portable) return !portable.HasLeftovers || portable.CleanUp();
+        try
+        {
+            if (Directory.Exists(_tempDir)) Directory.Delete(_tempDir, recursive: true);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Debug.WriteLine($"[Updates] Clean-up of {_tempDir} failed: {ex.Message}");
+            return false;
         }
     }
 

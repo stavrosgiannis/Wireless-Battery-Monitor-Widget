@@ -247,7 +247,8 @@
                     <InfoBar.ActionButton>
                         <Button x:Name="UpdateInstallButton" x:Uid="UpdateInstallButton" Click="UpdateInstallButton_Click" />
                     </InfoBar.ActionButton>
-                    <StackPanel Margin="0,0,0,12" Spacing="4">
+                    <!-- Right margin: without a close button the content area reaches the InfoBar's border. -->
+                    <StackPanel Margin="0,0,16,12" Spacing="4">
                         <ProgressBar x:Name="UpdateProgress" Visibility="Collapsed" />
                         <HyperlinkButton x:Name="UpdateDownloadLink" x:Uid="UpdateDownloadLink" Padding="0" />
                     </StackPanel>
