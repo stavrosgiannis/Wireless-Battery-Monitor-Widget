@@ -18,6 +18,9 @@ internal sealed class FakeHttpHandler : HttpMessageHandler
             return response;
         });
 
+    public void Respond(HttpStatusCode status, byte[] body) =>
+        _answers.Enqueue(_ => new HttpResponseMessage(status) { Content = new ByteArrayContent(body) });
+
     public void Throw(Exception exception) => _answers.Enqueue(_ => throw exception);
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

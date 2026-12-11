@@ -19,6 +19,8 @@ Portable (ZIP), nothing to install:
   To remove: turn off "Start with Windows", quit the app, delete the folder and
   %LOCALAPPDATA%\WirelessBatteryMonitor.
   After moving the folder, start the app once from the new place (the autostart entry follows).
+  Updates: when a new version exists, click "Install now" (notification, tray menu or
+  General → System). The app downloads it, checks it and replaces its files; settings stay.
 
 MSIX (installed, with a Start menu entry):
   The package is signed with its own (self-signed) certificate. Once:
@@ -27,7 +29,8 @@ MSIX (installed, with a Start menu entry):
      Or in an administrator PowerShell:
        Import-Certificate -FilePath .\WirelessBatteryMonitor.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
   2. Double-click the .msix for your architecture (x64 or arm64) → "Install".
-  Updates: install the new .msix the same way, your settings are kept.
+  Updates: "Install now" in the app opens the new .msix in App Installer, your settings are kept.
+  Or install the new .msix by hand the same way.
 
 DEUTSCH
 -------
@@ -44,6 +47,8 @@ Portable (ZIP), keine Installation nötig:
   Entfernen: "Mit Windows starten" ausschalten, App beenden, Ordner und
   %LOCALAPPDATA%\WirelessBatteryMonitor löschen.
   Nach dem Verschieben des Ordners die App einmal von dort starten (der Autostart-Eintrag folgt).
+  Updates: Gibt es eine neue Version, "Jetzt installieren" klicken (Benachrichtigung, Tray-Menü oder
+  Allgemein → System). Die App lädt sie herunter, prüft sie und ersetzt ihre Dateien; die Einstellungen bleiben.
 
 MSIX (Installation mit Startmenü-Eintrag):
   Das Paket ist mit einem eigenen (selbst signierten) Zertifikat signiert. Einmalig:
@@ -52,7 +57,8 @@ MSIX (Installation mit Startmenü-Eintrag):
      Oder in einer Administrator-PowerShell:
        Import-Certificate -FilePath .\WirelessBatteryMonitor.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
   2. Die .msix für die eigene Architektur (x64 oder arm64) doppelklicken → "Installieren".
-  Updates: neue .msix einfach erneut installieren, die Einstellungen bleiben.
+  Updates: "Jetzt installieren" in der App öffnet die neue .msix im App Installer, die Einstellungen bleiben.
+  Oder die neue .msix wie oben von Hand installieren.
 
 License / Lizenz: GPL-3.0 (see LICENSE). Source and issues / Quellcode und Fehlermeldungen:
 https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget

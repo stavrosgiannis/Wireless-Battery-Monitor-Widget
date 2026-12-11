@@ -5,7 +5,8 @@ namespace Wireless_Battery_Monitor_Widget.UI.Views;
 
 /// <summary>
 /// Panel "System", update check: the switch (in the toggle table), when GitHub was last asked, "Jetzt
-/// prüfen", and a hint with a link to the release page while a newer version exists.
+/// prüfen", and while a newer version exists a hint with "Jetzt installieren" (download progress, or why
+/// it failed) and a link to the release notes.
 /// </summary>
 public sealed partial class GeneralView
 {
@@ -22,8 +23,32 @@ public sealed partial class GeneralView
         if (updates.AvailableVersion is { } available)
         {
             UpdateInfo.Title = Strings.Format("UpdateAvailableTitle", available);
-            UpdateInfo.Message = Strings.Format("UpdateAvailableMessage", updates.Current);
             UpdateDownloadLink.NavigateUri = UpdateChecker.ReleasePage(available);
+
+            // Without self-update (never expected) the link to the release page is all there is.
+            UpdateInstallButton.Visibility = updates.CanInstall ? Visibility.Visible : Visibility.Collapsed;
+            UpdateInstallButton.IsEnabled = !updates.IsInstalling;
+            UpdateProgress.Visibility = updates.IsInstalling ? Visibility.Visible : Visibility.Collapsed;
+            UpdateProgress.IsIndeterminate = updates.InstallProgress is null;
+            UpdateProgress.Value = (updates.InstallProgress ?? 0) * 100;
+
+            if (updates.IsInstalling)
+            {
+                UpdateInfo.Severity = Microsoft.UI.Xaml.Controls.InfoBarSeverity.Informational;
+                UpdateInfo.Message = updates.InstallProgress is { } progress
+                    ? Strings.Format("UpdateDownloading", Math.Round(progress * 100))
+                    : Strings.Get("UpdateDownloadingStart");
+            }
+            else if (updates.LastInstallError is { } error)
+            {
+                UpdateInfo.Severity = Microsoft.UI.Xaml.Controls.InfoBarSeverity.Error;
+                UpdateInfo.Message = App.UpdateErrorText(error);
+            }
+            else
+            {
+                UpdateInfo.Severity = Microsoft.UI.Xaml.Controls.InfoBarSeverity.Success;
+                UpdateInfo.Message = Strings.Format("UpdateAvailableMessage", updates.Current);
+            }
             UpdateInfo.IsOpen = true;
         }
         else
@@ -49,5 +74,11 @@ public sealed partial class GeneralView
         if (_services is null) return;
         await Updates.CheckNowAsync(); // never throws; the state change refreshes the panel
         RefreshUpdates();
+    }
+
+    private void UpdateInstallButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_services is null || !Updates.CanInstall) return;
+        _ = Updates.InstallAsync(); // never throws; the state changes refresh the panel
     }
 }

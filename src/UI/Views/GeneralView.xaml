@@ -245,8 +245,12 @@
                     IsOpen="False"
                     Severity="Success">
                     <InfoBar.ActionButton>
-                        <HyperlinkButton x:Name="UpdateDownloadLink" x:Uid="UpdateDownloadLink" />
+                        <Button x:Name="UpdateInstallButton" x:Uid="UpdateInstallButton" Click="UpdateInstallButton_Click" />
                     </InfoBar.ActionButton>
+                    <StackPanel Margin="0,0,0,12" Spacing="4">
+                        <ProgressBar x:Name="UpdateProgress" Visibility="Collapsed" />
+                        <HyperlinkButton x:Name="UpdateDownloadLink" x:Uid="UpdateDownloadLink" Padding="0" />
+                    </StackPanel>
                 </InfoBar>
             </Grid>
             <Grid Style="{StaticResource DividedRowStyle}" RowSpacing="8">

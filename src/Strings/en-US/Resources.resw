@@ -580,7 +580,7 @@
     <value>Check now</value>
   </data>
   <data name="UpdateDownloadLink.Content" xml:space="preserve">
-    <value>Go to download page</value>
+    <value>What's new?</value>
   </data>
   <data name="UpdateAvailableTitle" xml:space="preserve">
     <value>Version {0} is available</value>
@@ -617,5 +617,50 @@
   </data>
   <data name="TrayUpdateAvailable" xml:space="preserve">
     <value>Download update to {0} …</value>
+  </data>
+  <data name="UpdateInstallButton.Content" xml:space="preserve">
+    <value>Install now</value>
+  </data>
+  <data name="UpdateDownloading" xml:space="preserve">
+    <value>Downloading … {0} %</value>
+  </data>
+  <data name="UpdateDownloadingStart" xml:space="preserve">
+    <value>Preparing the download …</value>
+  </data>
+  <data name="UpdateErrorDownload" xml:space="preserve">
+    <value>The download did not work. Please try again later.</value>
+  </data>
+  <data name="UpdateErrorNoPackage" xml:space="preserve">
+    <value>The release has no matching download for this app. Please install it from the release page.</value>
+  </data>
+  <data name="UpdateErrorChecksum" xml:space="preserve">
+    <value>The download does not match the checksum on GitHub and was discarded. Please try again later.</value>
+  </data>
+  <data name="UpdateErrorFolder" xml:space="preserve">
+    <value>The app's folder is not writable. Please install the update from the release page by hand.</value>
+  </data>
+  <data name="UpdateErrorPackage" xml:space="preserve">
+    <value>The update could not be unpacked or started. Please install it from the release page.</value>
+  </data>
+  <data name="ToastUpdateInstallText" xml:space="preserve">
+    <value>Installed: {0}. Your settings are kept during the update.</value>
+  </data>
+  <data name="ToastUpdateInstallButton" xml:space="preserve">
+    <value>Install now</value>
+  </data>
+  <data name="ToastUpdateNotesButton" xml:space="preserve">
+    <value>What's new?</value>
+  </data>
+  <data name="ToastUpdateFailedTitle" xml:space="preserve">
+    <value>Update not installed</value>
+  </data>
+  <data name="ToastUpdateRestoredText" xml:space="preserve">
+    <value>The new version did not start. The previous version keeps running.</value>
+  </data>
+  <data name="TrayUpdateInstall" xml:space="preserve">
+    <value>Install update to {0}</value>
+  </data>
+  <data name="TrayUpdateInstalling" xml:space="preserve">
+    <value>Downloading update to {0} …</value>
   </data>
 </root>
