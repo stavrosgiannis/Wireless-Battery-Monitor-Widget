@@ -113,8 +113,9 @@ internal partial class HidProtocolReader : IWatchingBatteryReader
             if (connection is null) return null;
 
             var replies = new List<byte[]>();
-            foreach (var query in queries)
+            foreach (var template in queries)
             {
+                var query = template.For(replies);
                 var reply = query.Kind switch
                 {
                     HidQueryKind.Feature => await FeatureQueryAsync(connection, query, token).ConfigureAwait(false),

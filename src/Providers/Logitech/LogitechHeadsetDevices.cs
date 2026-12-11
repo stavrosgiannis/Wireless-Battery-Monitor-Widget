@@ -4,7 +4,8 @@ using Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 namespace Wireless_Battery_Monitor_Widget.Providers.Logitech;
 
 /// <summary>
-/// Logitech G headsets read with <see cref="LogitechHeadsetProtocol"/>: product ids, feature index and
+/// Logitech G headsets read with <see cref="LogitechHeadsetProtocol"/> (the PRO X 2 LIGHTSPEED with
+/// <see cref="LogitechCenturionProtocol"/>): product ids, feature index and
 /// voltage curves follow HeadsetControl (lib/devices/logitech_*, protocols/logitech_calibrations.hpp). Mice and
 /// keyboards are not here: <see cref="LogitechBatteryReader"/> finds them by HID++ feature discovery.
 /// </summary>
@@ -21,7 +22,9 @@ internal static class LogitechHeadsetDevices
     public static readonly LogitechHeadsetProtocol GPro = new("logitech-headset-gpro", 0x06, 0x0D, GProCurve);
     public static readonly LogitechHeadsetProtocol G533 = new("logitech-headset-g533", 0x07, 0x01, G533Curve);
 
-    public static readonly IReadOnlyList<IHidBatteryProtocol> Protocols = [G633, GPro, G533];
+    public static readonly LogitechCenturionProtocol Centurion = new("logitech-centurion");
+
+    public static readonly IReadOnlyList<IHidBatteryProtocol> Protocols = [G633, GPro, G533, Centurion];
 
     public static readonly IReadOnlyList<DeviceDescriptor> Table =
     [
@@ -37,6 +40,8 @@ internal static class LogitechHeadsetDevices
         Headset(0x0AFB, "PRO X 2", GPro.Id),
         Headset(0x0AFC, "PRO X 2", GPro.Id),
         Headset(0x0A66, "G533", G533.Id),
+        // No HID++ on FF43: the dongle speaks Centurion on interface 3 (HeadsetControl logitech_gpro_x2_lightspeed).
+        new(LogitechDevices.VendorId, 0x0AF7, "PRO X 2 LIGHTSPEED", DeviceKind.Headphones, Centurion.Id, 0xFFA0, 0x0001),
     ];
 
     private static DeviceDescriptor Headset(ushort productId, string name, string protocol) =>

@@ -31,6 +31,10 @@ public class DeviceTableTests
         ["logitech-headset-g633"] = ["11FF080A"],     // HID++ battery voltage, getBatteryInfo
         ["logitech-headset-gpro"] = ["11FF060D"],
         ["logitech-headset-g533"] = ["11FF0701"],
+        // HeadsetControl Centurion getBattery: Root.getFeature(bridge 0x0003) on the dongle, then through the bridge
+        // Root.getFeature(battery 0x0104) and the battery get. The last two are templates with zeros where the
+        // bridge and feature index go (HidQuery.Resolve); the fixture pro-x-2-lightspeed.json checks the real bytes.
+        ["logitech-centurion"] = ["51050000010003", "510A00001100050000010104", "51080000110003000001"],
         // HeadsetControl test_epos_h3pro_hybrid.cpp: DONGLE_CONNECTED_REQUEST, battery to the headset / over cable.
         ["epos-h3pro"] = ["01EBFE01000400010004007A0001000900", "01EBFE0100040005000400A50012000300", "01EBFE0100040001000400A50012000300"],
         ["audeze-maxwell"] = ["060780055A0300D60C00"], // HeadsetControl getBattery: D6 0C 00 to the headset
