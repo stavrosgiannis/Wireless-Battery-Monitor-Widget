@@ -4,7 +4,7 @@ using Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 namespace Wireless_Battery_Monitor_Widget.Providers.Logitech;
 
 /// <summary>
-/// Logitech G headsets read with <see cref="LogitechHeadsetProtocol"/> (the PRO X 2 LIGHTSPEED with
+/// Logitech G headsets read with <see cref="LogitechHeadsetProtocol"/> (the PRO X 2 / X 3 LIGHTSPEED with
 /// <see cref="LogitechCenturionProtocol"/>): product ids, feature index and
 /// voltage curves follow HeadsetControl (lib/devices/logitech_*, protocols/logitech_calibrations.hpp). Mice and
 /// keyboards are not here: <see cref="LogitechBatteryReader"/> finds them by HID++ feature discovery.
@@ -22,9 +22,10 @@ internal static class LogitechHeadsetDevices
     public static readonly LogitechHeadsetProtocol GPro = new("logitech-headset-gpro", 0x06, 0x0D, GProCurve);
     public static readonly LogitechHeadsetProtocol G533 = new("logitech-headset-g533", 0x07, 0x01, G533Curve);
 
-    public static readonly LogitechCenturionProtocol Centurion = new("logitech-centurion");
+    public static readonly LogitechCenturionProtocol Centurion = new("logitech-centurion", LogitechCenturionProtocol.ProX2Prefix, legacyFallback: true);
+    public static readonly LogitechCenturionProtocol CenturionX3 = new("logitech-centurion-x3", LogitechCenturionProtocol.ProX3Prefix, legacyFallback: false);
 
-    public static readonly IReadOnlyList<IHidBatteryProtocol> Protocols = [G633, GPro, G533, Centurion];
+    public static readonly IReadOnlyList<IHidBatteryProtocol> Protocols = [G633, GPro, G533, Centurion, CenturionX3];
 
     public static readonly IReadOnlyList<DeviceDescriptor> Table =
     [
@@ -43,6 +44,9 @@ internal static class LogitechHeadsetDevices
         // No HID++ on FF43: the dongle speaks Centurion on interface 3 (HeadsetControl logitech_gpro_x2_lightspeed).
         // Confirmed with this app after issue #20 (2026-12-11).
         new(LogitechDevices.VendorId, 0x0AF7, "PRO X 2 LIGHTSPEED", DeviceKind.Headphones, Centurion.Id, 0xFFA0, 0x0001, SupportLevel.Community),
+        // Centurion as on the PRO X 2, but frames start with 50 23 (HeadsetControl logitech_gpro_x3_lightspeed,
+        // receiver 0x0B45, interface 3). Issue #28; untested until a user confirms it.
+        new(LogitechDevices.VendorId, 0x0B45, "PRO X 3 LIGHTSPEED", DeviceKind.Headphones, CenturionX3.Id, 0xFFA0, 0x0001),
     ];
 
     private static DeviceDescriptor Headset(ushort productId, string name, string protocol) =>
