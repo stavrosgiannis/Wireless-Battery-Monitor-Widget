@@ -1,0 +1,44 @@
+{
+  "model": "PRO X 3 LIGHTSPEED",
+  "vendorId": "046D",
+  "productId": "0B45",
+  "usagePage": "FFA0",
+  "usage": "0001",
+  "reportLength": 64,
+  "source": "HeadsetControl lib/devices/logitech_gpro_x3_lightspeed.hpp (frame prefix 50 23, no legacy battery request) and protocols/logitech_centurion_protocol.hpp (frame layout). Collection seen in the device report of issue #28; the replies are built from that layout, not captured.",
+  "cases": [
+    {
+      "name": "bridge 3, battery feature 4, 71 percent",
+      "requests": [ "5023050000010003", "50230A00031100050000010104", "5023080003110003000401" ],
+      "replies": [ "502306000001030000", "50230B00031000060000010400", "50230B0003100006000401470000" ],
+      "percent": 71,
+      "charging": false
+    },
+    {
+      "name": "charging (state 1)",
+      "replies": [ "502306000001030000", "50230B00031000060000010400", "50230B0003100006000401320001" ],
+      "percent": 50,
+      "charging": true
+    },
+    {
+      "name": "no battery feature: no fallback, nothing shown",
+      "replies": [ "502306000001030000", "50230B00031000060000010000" ],
+      "offline": true
+    },
+    {
+      "name": "headset off: the bridge turns the request away",
+      "replies": [ "502306000001030000", "50230500FF031105" ],
+      "offline": true
+    },
+    {
+      "name": "headset off: the bridge reports it gone",
+      "replies": [ "502306000001030000", "50230B00031000060000010400", "5023050003000000" ],
+      "offline": true
+    },
+    {
+      "name": "dongle without a bridge",
+      "replies": [ "502306000001000000" ],
+      "offline": true
+    }
+  ]
+}
