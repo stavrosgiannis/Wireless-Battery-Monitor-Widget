@@ -74,7 +74,7 @@ internal sealed partial class LogitechBatteryReader
             case HidppNotification.FeatureEvent { EventId: 0 } e
                 when _endpoints.TryGetKnown(HidppEndpointReader.DeviceKey(longPath, e.DeviceIndex), out var known)
                      && known.FeatureIndex == e.FeatureIndex:
-                if (Decode(known.FeatureId, e.Parameters) is not { } reading) return;
+                if (Decode(known.FeatureId, e.Parameters, known.LastReading) is not { } reading) return;
                 known.LastReading = reading;
                 if (_hiddenDuplicates.Contains(known.Key)) return; // shown as its cable entry instead
                 Raise(new ReaderEvent.DeviceUpdated(
