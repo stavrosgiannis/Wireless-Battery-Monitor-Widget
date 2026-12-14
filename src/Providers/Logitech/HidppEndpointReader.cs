@@ -153,7 +153,7 @@ internal sealed class HidppEndpointReader
         if (reply is { IsError: false } ok)
         {
             known.LinkDown = false;
-            if (Decode(known.FeatureId, ok.Parameters) is { } reading) known.LastReading = reading;
+            if (Decode(known.FeatureId, ok.Parameters, known.LastReading) is { } reading) known.LastReading = reading;
         }
         // Otherwise the device is asleep or out of range: keep showing the last known value, unless the
         // receiver said that its link is down (switched off, or asleep deeply enough to drop the link).

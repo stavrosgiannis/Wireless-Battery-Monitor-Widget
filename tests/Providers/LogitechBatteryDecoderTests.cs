@@ -23,7 +23,6 @@ public class LogitechBatteryDecoderTests
     [InlineData(0x04, 60)]  // good
     [InlineData(0x02, 20)]  // low
     [InlineData(0x01, 5)]   // critical
-    [InlineData(0x00, 5)]
     [InlineData(0x0F, 100)] // the highest flag wins
     public void UnifiedBattery_without_percent_falls_back_to_level_flags(byte flags, int expected)
     {
@@ -41,6 +40,36 @@ public class LogitechBatteryDecoderTests
     public void BatteryStatus_maps_status_to_charging(byte status, bool? charging)
     {
         Assert.Equal(new BatteryState(70, charging), Decode(FeatureBatteryStatus, [70, 50, status]));
+    }
+
+    [Fact]
+    public void UnifiedBattery_without_percent_or_flags_keeps_the_previous_level()
+    {
+        Assert.Null(Decode(FeatureUnifiedBattery, [0, 0, 1]));
+        Assert.Equal(new BatteryState(64, true), Decode(FeatureUnifiedBattery, [0, 0, 1], new BatteryState(64, false)));
+    }
+
+    // Issue #26: MX Keys reports level 0 while charging.
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    [InlineData(4, true)]
+    [InlineData(0, false)]
+    public void BatteryStatus_level_0_keeps_the_previous_level(byte status, bool charging)
+    {
+        Assert.Equal(new BatteryState(72, charging), Decode(FeatureBatteryStatus, [0, 0, status], new BatteryState(72, false)));
+    }
+
+    [Fact]
+    public void BatteryStatus_level_0_without_previous_level_is_no_reading()
+    {
+        Assert.Null(Decode(FeatureBatteryStatus, [0, 0, 1]));
+    }
+
+    [Fact]
+    public void BatteryStatus_level_0_when_full_is_100()
+    {
+        Assert.Equal(new BatteryState(100, true), Decode(FeatureBatteryStatus, [0, 0, 3]));
     }
 
     [Theory]
