@@ -128,15 +128,19 @@ dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj
 ## 🏗️ Architecture
 
 ```
-src/             the app (project, manifest, assets, all code below)
-  Core/            model + provider contract (no UI, no vendor code)
-  Providers/       Bluetooth/, Logitech/, SteelSeries/ – one folder per source;
-                   HidProtocols/ – shared table-driven HID reader (device table + protocol per vendor)
-  Infrastructure/  shared HID transport, device watchers, input listeners
+src/             the WinUI app (project, manifest, assets, strings)
   Composition/     the only place that registers concrete providers (DI)
   UI/              taskbar pill, app window, views, controls
   Interop/         Win32: taskbars, UI Automation, tray icon, theme
-  Services/        settings, notifications, autostart, language, diagnostics
+  Services/        notifications, language, single instance, update workflow
+  Library/         class library with everything that needs no WinUI (unit-tested):
+    Core/            model + provider contract (no UI, no vendor code)
+    Catalog/         every supported vendor and device family, declared once
+    Providers/       Bluetooth/, Logitech/, SteelSeries/ – one folder per source;
+                     HidProtocols/ – shared table-driven HID reader (device table + protocol per vendor)
+    Infrastructure/  shared HID transport, device watchers, input listeners
+    Services/        settings, autostart, diagnostics, alert rules, update check / install
+    UI/              the pill's logic without WinUI (free gaps, timers, tooltip text)
 tests/           unit tests and recorded device fixtures
 docs/            README images
 ```

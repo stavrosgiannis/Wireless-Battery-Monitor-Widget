@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
-using Wireless_Battery_Monitor_Widget.Composition;
+using Wireless_Battery_Monitor_Widget.Catalog;
 using Wireless_Battery_Monitor_Widget.Core.Devices;
 using Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 

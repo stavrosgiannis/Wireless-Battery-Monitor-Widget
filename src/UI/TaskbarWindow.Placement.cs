@@ -1,6 +1,7 @@
 using Windows.Foundation;
 using Windows.Graphics;
 using Wireless_Battery_Monitor_Widget.Interop;
+using Wireless_Battery_Monitor_Widget.Services.Settings;
 
 namespace Wireless_Battery_Monitor_Widget.UI
 {

@@ -20,7 +20,14 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Program.cs provides Main (single instance) -->
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <!-- Library\ is its own project (referenced below), not part of the app's sources, pages or content -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Library\**</DefaultItemExcludes>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Everything without WinUI: model, providers, HID, settings, updates, diagnostics (see ARCHITECTURE.md) -->
+    <ProjectReference Include="Library\WirelessBatteryMonitor.Library.csproj" />
+  </ItemGroup>
 
   <!-- Version from the git tag (v1.2.3) or -p:Version, stamped into the assembly and the MSIX manifest -->
   <Import Project="build\Versioning.targets" />

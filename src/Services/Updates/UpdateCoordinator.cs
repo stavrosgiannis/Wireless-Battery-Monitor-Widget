@@ -13,7 +13,7 @@ namespace Wireless_Battery_Monitor_Widget.Services.Updates;
 /// restored after a failed update), "Jetzt installieren" from the notification or the tray, handing the
 /// prepared update to App Installer or to the portable helper (then <see cref="QuitRequested"/>), and, after an
 /// update, telling the helper this version runs and removing what the update left behind. Runs on the UI
-/// thread; notification actions arrive on a system thread and are moved onto it. Not linked into the tests
+/// thread; notification actions arrive on a system thread and are moved onto it. Stays in the app, untested
 /// (it starts processes and shows notifications); the parts worth testing live in <see cref="UpdateService"/>,
 /// <see cref="UpdateInstaller"/>, <see cref="UpdateHelper"/> and <see cref="UpdateErrorText"/>.
 /// </summary>
