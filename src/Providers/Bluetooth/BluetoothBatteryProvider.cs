@@ -22,6 +22,10 @@ namespace Wireless_Battery_Monitor_Widget.Providers.Bluetooth;
 /// <see cref="PnpBatteryWatch"/> per connected device reports changes of the PnP battery property, and a
 /// <see cref="GattBatterySubscription"/> delivers GATT Battery Level notifications where the PnP property
 /// is missing. <see cref="PollInterval"/> is only a safety net.
+///
+/// Poll and event reads never queue up behind a slow read: they are merged into one follow-up read (see
+/// <see cref="RefreshCoalescedAsync"/>). An association-endpoint watcher that Windows aborts is recreated
+/// after a short, growing delay (see <see cref="ScheduleWatcherRestart"/>).
 /// </summary>
 internal sealed class BluetoothBatteryProvider : IBatteryProvider
 {
@@ -40,7 +44,14 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
     private readonly Dictionary<Guid, PnpBatteryWatch> _batteryWatches = [];
     private readonly Dictionary<string, GattBatterySubscription?> _gattSubscriptions = []; // null: not supported
     private static readonly TimeSpan EventDebounce = TimeSpan.FromMilliseconds(300);
-    private DeviceWatcher? _watcher;
+    private static readonly TimeSpan FirstWatcherRestartDelay = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan MaxWatcherRestartDelay = TimeSpan.FromMinutes(5);
+    // The current watcher; replaced when an aborted one is recreated. Swapped under _watcherGate.
+    private volatile DeviceWatcher? _watcher;
+    private readonly Lock _watcherGate = new();
+    private int _watcherFailures; // restarts in a row without a completed enumeration; under _watcherGate
+    // 1 when a poll or event read was asked for while the refresh lock was busy (Interlocked).
+    private int _pending;
     private Timer? _pollTimer;
     private Timer? _debounceTimer;
     private readonly Lock _debounceGate = new();
@@ -64,47 +75,161 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
     {
         if (_watcher is not null) return;
 
+        _debounceTimer = new Timer(_ => _ = RefreshCoalescedAsync("event"));
+        lock (_watcherGate) StartWatcher();
+        _pollTimer = new Timer(_ => { if (_enumerationCompleted) _ = RefreshCoalescedAsync("poll"); }, null, PollInterval, PollInterval);
+    }
+
+    /// <summary>
+    /// Creates and starts the association-endpoint watcher. After an abort the new watcher enumerates all
+    /// endpoints again: the known ones are kept (so reads keep working meanwhile) and, once it is done,
+    /// the ones it did not report are dropped. Call under <see cref="_watcherGate"/>.
+    /// </summary>
+    private void StartWatcher()
+    {
         string selector =
             $"({BluetoothDevice.GetDeviceSelectorFromPairingState(true)}) OR " +
             $"({BluetoothLEDevice.GetDeviceSelectorFromPairingState(true)})";
 
-        _watcher = DeviceInformation.CreateWatcher(
+        var watcher = DeviceInformation.CreateWatcher(
             selector,
             new[] { IsConnectedKey, ContainerIdKey, ProtocolIdKey },
             DeviceInformationKind.AssociationEndpoint);
+        bool restart = _watcher is not null;
+        var seen = new ConcurrentDictionary<string, byte>();
+        // Events of a replaced watcher are ignored.
+        bool IsCurrent() => ReferenceEquals(watcher, _watcher) && !_disposed;
 
-        _watcher.Added += (_, info) =>
+        watcher.Added += (_, info) =>
         {
+            if (!IsCurrent()) return;
+            seen[info.Id] = 0;
             _endpoints[info.Id] = Endpoint.From(info);
             RequestRefresh();
         };
-        _watcher.Updated += (_, update) =>
+        watcher.Updated += (_, update) =>
         {
+            if (!IsCurrent()) return;
             if (_endpoints.TryGetValue(update.Id, out var ep))
             {
                 ep.Apply(update.Properties);
                 RequestRefresh();
             }
         };
-        _watcher.Removed += (sender, update) =>
+        watcher.Removed += (sender, update) =>
         {
+            if (!IsCurrent()) return;
+            seen.TryRemove(update.Id, out _);
             _endpoints.TryRemove(update.Id, out _);
             RequestRefresh();
         };
-        _watcher.EnumerationCompleted += (_, _) =>
+        watcher.EnumerationCompleted += (_, _) =>
         {
+            if (!IsCurrent()) return;
+            lock (_watcherGate) _watcherFailures = 0;
+            if (restart)
+            {
+                foreach (var id in _endpoints.Keys.Where(id => !seen.ContainsKey(id)).ToList())
+                    _endpoints.TryRemove(id, out _);
+                AppLog.Info("Bluetooth", "DeviceWatcher restarted");
+            }
             _enumerationCompleted = true;
-            RequestRefresh();
+            RequestRefresh(restart ? "watcher restarted" : "connection");
         };
-        _watcher.Stopped += (_, _) => AppLog.Info("Bluetooth", "DeviceWatcher stopped");
+        watcher.Stopped += (_, _) =>
+        {
+            AppLog.Info("Bluetooth", $"DeviceWatcher stopped ({watcher.Status})");
+            if (watcher.Status == DeviceWatcherStatus.Aborted) ScheduleWatcherRestart(watcher);
+        };
 
-        _debounceTimer = new Timer(_ => _ = RefreshAsync("event"));
-        _watcher.Start();
-        _pollTimer = new Timer(_ => { if (_enumerationCompleted) _ = RefreshAsync("poll"); }, null, PollInterval, PollInterval);
+        _watcher = watcher;
+        try
+        {
+            watcher.Start();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Bluetooth", $"DeviceWatcher could not start: {ex.Message}");
+            ScheduleWatcherRestart(watcher);
+        }
     }
 
-    /// <summary>Forces an immediate re-read of all battery values.</summary>
-    public Task RefreshNowAsync() => RefreshAsync("manual");
+    /// <summary>
+    /// Recreates an aborted watcher after 5 s, doubling up to 5 min while it keeps failing. Without this a
+    /// single abort would leave the provider blind to connects and disconnects until the app restarts.
+    /// </summary>
+    private void ScheduleWatcherRestart(DeviceWatcher failed)
+    {
+        TimeSpan delay;
+        lock (_watcherGate)
+        {
+            if (_disposed || !ReferenceEquals(_watcher, failed)) return;
+            delay = TimeSpan.FromTicks(Math.Min(MaxWatcherRestartDelay.Ticks,
+                FirstWatcherRestartDelay.Ticks << Math.Min(_watcherFailures, 10)));
+            _watcherFailures++;
+        }
+        AppLog.Warn("Bluetooth", $"Restarting DeviceWatcher in {delay.TotalSeconds:0} s");
+        _ = Task.Delay(delay).ContinueWith(_ =>
+        {
+            lock (_watcherGate)
+            {
+                if (_disposed || !ReferenceEquals(_watcher, failed)) return;
+                StartWatcher();
+            }
+        }, TaskScheduler.Default);
+    }
+
+    /// <summary>Forces an immediate re-read of all battery values; waits for a read that is running.</summary>
+    public async Task RefreshNowAsync()
+    {
+        if (_disposed) return;
+        await _refreshLock.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            await RefreshLockedAsync("manual").ConfigureAwait(false);
+        }
+        finally
+        {
+            ReleaseRefreshLock();
+        }
+    }
+
+    /// <summary>
+    /// A read for a timer (poll or debounced event). It never waits for the lock: when a read is slower than
+    /// the timers (a hanging GATT or PnP call) each tick would add a waiter and they would all run back to
+    /// back. Instead the request is marked pending and the lock holder runs exactly one follow-up read.
+    /// </summary>
+    private Task RefreshCoalescedAsync(string reason)
+    {
+        // Mark first, then try the lock: either we get it, or the holder sees the mark after its release.
+        Interlocked.Exchange(ref _pending, 1);
+        return RunPendingAsync(reason);
+    }
+
+    /// <summary>Runs pending reads while there are any and the lock is free; never waits for the lock.</summary>
+    private async Task RunPendingAsync(string reason)
+    {
+        while (!_disposed && Volatile.Read(ref _pending) == 1 && _refreshLock.Wait(0))
+        {
+            try
+            {
+                if (Interlocked.Exchange(ref _pending, 0) == 1)
+                    await RefreshLockedAsync(reason).ConfigureAwait(false);
+            }
+            finally
+            {
+                _refreshLock.Release();
+            }
+            reason = "pending";
+        }
+    }
+
+    /// <summary>Releases the lock after a manual read, then runs a poll or event read asked for meanwhile.</summary>
+    private void ReleaseRefreshLock()
+    {
+        _refreshLock.Release();
+        if (Volatile.Read(ref _pending) == 1 && !_disposed) _ = RunPendingAsync("pending");
+    }
 
     /// <summary>Debounced: a burst of watcher events (connect = several endpoints and nodes) becomes one read.</summary>
     private void RequestRefresh(string reason = "connection")
@@ -115,10 +240,9 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
         lock (_debounceGate) _debounceTimer?.Change(EventDebounce, Timeout.InfiniteTimeSpan);
     }
 
-    private async Task RefreshAsync(string reason)
+    /// <summary>One read of all devices. Call under the refresh lock.</summary>
+    private async Task RefreshLockedAsync(string reason)
     {
-        if (_disposed) return;
-        await _refreshLock.WaitAsync().ConfigureAwait(false);
         try
         {
             if (_disposed) return;
@@ -172,7 +296,8 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
         }
         finally
         {
-            _refreshLock.Release();
+            // Dispose may have given up waiting for this read; then the cleanup is ours (we hold the lock).
+            if (_disposed) DisposeWatches();
         }
     }
 
@@ -298,7 +423,10 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
         }
         catch (Exception ex)
         {
+            // Probably transient (device busy, just disconnecting): use the name for now but ask again next
+            // time instead of caching the guess for good.
             AppLog.Warn("Bluetooth", $"Could not classify {ep.Name}: {ex.Message}");
+            return BluetoothKindClassifier.FromName(ep.Name);
         }
 
         if (kind == DeviceKind.Unknown) kind = BluetoothKindClassifier.FromName(ep.Name);
@@ -311,22 +439,30 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
         if (_disposed) return;
         _disposed = true;
         // Event sources first, so no handler touches a disposed timer.
-        if (_watcher is { Status: DeviceWatcherStatus.Started or DeviceWatcherStatus.EnumerationCompleted })
-            _watcher.Stop();
-        _watcher = null;
-
-        // A refresh still running checks _disposed; wait for it briefly so the watchers are not in use.
-        bool locked = _refreshLock.Wait(TimeSpan.FromSeconds(2));
-        try
+        lock (_watcherGate)
         {
-            foreach (var watch in _batteryWatches.Values) watch.Dispose();
-            _batteryWatches.Clear();
-            foreach (var subscription in _gattSubscriptions.Values) subscription?.Dispose();
-            _gattSubscriptions.Clear();
+            if (_watcher is { Status: DeviceWatcherStatus.Started or DeviceWatcherStatus.EnumerationCompleted } watcher)
+                watcher.Stop();
+            _watcher = null;
         }
-        finally
+
+        // A refresh still running checks _disposed; wait for it briefly so the watchers are not in use. The
+        // dictionaries are not thread-safe: if the read is still running after that, it cleans up itself
+        // when it ends (it sees _disposed), so they are never touched from two threads at once.
+        if (_refreshLock.Wait(TimeSpan.FromSeconds(2)))
         {
-            if (locked) _refreshLock.Release();
+            try
+            {
+                DisposeWatches();
+            }
+            finally
+            {
+                _refreshLock.Release();
+            }
+        }
+        else
+        {
+            AppLog.Info("Bluetooth", "Dispose: a read is still running; it releases the watches when done");
         }
 
         _pollTimer?.Dispose();
@@ -336,6 +472,15 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
             _debounceTimer?.Dispose();
             _debounceTimer = null;
         }
+    }
+
+    /// <summary>Stops all per-device PnP watches and GATT subscriptions. Call under the refresh lock.</summary>
+    private void DisposeWatches()
+    {
+        foreach (var watch in _batteryWatches.Values) watch.Dispose();
+        _batteryWatches.Clear();
+        foreach (var subscription in _gattSubscriptions.Values) subscription?.Dispose();
+        _gattSubscriptions.Clear();
     }
 
     private sealed class Endpoint

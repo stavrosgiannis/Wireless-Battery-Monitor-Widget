@@ -193,6 +193,78 @@ public class ReaderBatteryProviderTests
     }
 
     [Fact]
+    public async Task Poll_ticks_during_a_slow_read_become_one_follow_up_read()
+    {
+        var gate = new SemaphoreSlim(0);
+        var reader = new FakeReader { Gate = gate };
+        using var provider = Start(reader); // the first read hangs on the gate
+
+        for (int i = 0; i < 5; i++) _time.Advance(TimeSpan.FromSeconds(60));
+        Assert.Equal(1, reader.Reads); // the ticks did not queue up behind the running read
+
+        gate.Release();
+        await WaitUntilAsync(() => reader.Reads == 2); // exactly one follow-up for all five ticks
+        gate.Release();
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        Assert.Equal(2, reader.Reads);
+        Assert.Equal(1, reader.MaxConcurrentReads);
+
+        _time.Advance(TimeSpan.FromSeconds(60)); // polling goes on as usual afterwards
+        await WaitUntilAsync(() => reader.Reads == 3);
+        gate.Release();
+    }
+
+    [Fact]
+    public async Task Event_read_during_a_slow_read_runs_once_afterwards()
+    {
+        var gate = new SemaphoreSlim(0);
+        var reader = new FakeWatchingReader(SafetyPoll) { Gate = gate };
+        using var provider = Start(reader);
+
+        reader.Raise(new ReaderEvent.RefreshRequested("a", TimeSpan.FromMilliseconds(100)));
+        _time.Advance(TimeSpan.FromMilliseconds(100));
+        _time.Advance(SafetyPoll); // and a poll tick on top
+        Assert.Equal(1, reader.Reads);
+
+        gate.Release();
+        await WaitUntilAsync(() => reader.Reads == 2);
+        gate.Release();
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        Assert.Equal(2, reader.Reads);
+    }
+
+    [Fact]
+    public async Task Poll_tick_during_a_manual_read_runs_once_afterwards()
+    {
+        var gate = new SemaphoreSlim(0);
+        var reader = new FakeReader { Gate = gate };
+        using var provider = new ReaderBatteryProvider(reader, null, _time);
+        var manual = provider.RefreshNowAsync();
+        provider.Start();
+        _time.Advance(TimeSpan.Zero); // the first poll finds the manual read running
+        Assert.Equal(1, reader.Reads);
+
+        gate.Release();
+        await manual.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await WaitUntilAsync(() => reader.Reads == 2);
+        gate.Release();
+    }
+
+    [Fact]
+    public async Task Manual_refresh_still_waits_for_a_running_read()
+    {
+        var gate = new SemaphoreSlim(0);
+        var reader = new FakeReader { Gate = gate };
+        using var provider = Start(reader);
+
+        var manual = provider.RefreshNowAsync();
+        Assert.False(manual.IsCompleted);
+        gate.Release(2);
+        await manual.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal(2, reader.Reads);
+    }
+
+    [Fact]
     public void Start_twice_does_not_start_a_second_timer()
     {
         var reader = new FakeWatchingReader(SafetyPoll);

@@ -44,8 +44,10 @@ Providers/                       one self-contained folder per source
                                  HidVendor (one vendor's declaration; CreateReader)
   Bluetooth/                     endpoint watcher, PnP battery property watch / GATT notifications
   Logitech/                      HID++ 2.0 channel, notification parser + listeners, battery reader
-                                 (.Events.cs: watchers), decoder, receiver table; Bluetooth LE devices through
-                                 their HID++ collection FF43 / 0202 (LogitechDevices.BleReports, Bluetooth paths only)
+                                 (.Events.cs: watchers; all HID access through an injected IHidTransport,
+                                 .Windows.cs: the app's constructor with WindowsHidTransport), decoder, receiver
+                                 table; Bluetooth LE devices through their HID++ collection FF43 / 0202
+                                 (LogitechDevices.BleReports, Bluetooth paths only)
   SteelSeries/                   device table + protocols (SteelSeriesDevices: Arctis / Nova layouts), Nova Pro
                                  protocol and its reply decoder (SteelSeriesStatus), GameBuds protocol
   HyperX/, Corsair/              device table, protocols (same pattern); Corsair holds the Void headsets
@@ -74,7 +76,8 @@ UI/                              TaskbarWindow (.Placement.cs: which taskbar and
                                  TaskbarWindow.Settings.cs (mode, monitor, topmost, hover, interactive,
                                  blink, look, "no room" report), TaskbarWindow.Look.cs (style, plate,
                                  content, one row / two, candidate arrangements), TaskbarWindow.Effects.cs
-                                 (connect / disconnect effects, ghosts, pulse), MonitorChoice (monitor list for the dropdown),
+                                 (connect / disconnect effects, ghosts, pulse), PillActivity (which timers and
+                                 animations may run), MonitorChoice (monitor list for the dropdown),
                                  FlyoutWindow (the app window: header, tabs, placement), DeviceCard,
                                  Glyphs, Strings (resource lookup for code)
   Views/                         one page per tab: DevicesView ("Geräte"), GeneralView ("Allgemein";
@@ -160,7 +163,8 @@ Tests: the test assembly points `AppLog.Default` and `UpdateLog` at a temporary 
 `tests/WirelessBatteryMonitor.Tests.csproj` (xUnit v3 on Microsoft.Testing.Platform, opted in by
 `global.json`) tests the logic that needs no WinUI: Core (merge, change detection, read scheduling and
 debounce, merging duplicates, `AppLog`), the protocol decoders (HID++, SteelSeries status, Bluetooth kind), the shared
-`HidProtocolReader` against `FakeHidTransport` (no hardware), the device tables, `BatteryAlertPolicy`,
+`HidProtocolReader` and the Logitech HID++ reader (`LogitechBatteryReader` with the real `HidppChannel`,
+fed by `FakeHidppWire`) against `FakeHidTransport` (no hardware), the device tables, `BatteryAlertPolicy`,
 `AppSettings` and `JsonFileSettingsStore`, pill placement math, the issue link and the update check
 (`ReleaseVersion`, `UpdateChecker` and `ReleaseInfo` against `FakeHttpHandler` with recorded GitHub answers, `UpdateService`,
 `UpdateInstaller`, the file swap of `PortableUpdate` in temporary folders, the helper's command line). The app is a WinUI exe,
@@ -387,12 +391,22 @@ never touched it.
   monitor chosen in the settings (else the primary). A drag ends by saving that monitor as well.
 - Always on top: the pill re-asserts `HWND_TOPMOST` on every placement tick (750 ms), because the taskbar
   comes forward when clicked. Off: it is no longer re-asserted, so the taskbar may cover the pill.
-- Hide on hover: a 100 ms timer hides the window while the cursor is over its spot (clicks then reach
-  the taskbar) and places it again when the cursor leaves.
+- Hide on hover: the window hides while the cursor is over its spot (clicks then reach the taskbar) and
+  is placed again when the cursor leaves. The pill notices the cursor coming by its pointer events (the
+  placement tick as a fallback); only while it is hidden for the cursor does a 100 ms poll watch for it
+  leaving.
 - Not interactive: presses on the pill are ignored (no window, no drag); the tray icon still works.
 - Colors: orange at or below the threshold, red at or below half of it (at least 5 %), or the colors
   chosen in "Aussehen"; charging is always green. With "blinken" a low device that is not charging
-  pulses (opacity 1 → 0.35, 0.9 s).
+  pulses (opacity 1 → 0.35, 0.9 s) in bursts: 3 pulses when it appears or the pill is shown again, then
+  once a minute, never while the pill is hidden (an endless animation keeps DWM composing for hours).
+- Battery: the placement tick (750 ms, with the button scans every ~10 s), the hover poll and the pulse
+  all pause while the session is locked or the display is off (`SystemResumeWatcher.ActivityChanged`:
+  WM_WTSSESSION_CHANGE, GUID_CONSOLE_DISPLAY_STATE) and resume with an immediate placement and scan.
+  The placement tick also stops while the pill has no content (a render with content starts it again).
+  Which of them may run is decided by `PillActivity` (unit-tested). The tick stays at 750 ms because the
+  foreground WinEvent hook does not cover auto-hide, taskbar moves, Explorer restarts, theme switches or
+  a full-screen change within the same window (F11).
 
 ### Look and arrangement
 
@@ -458,9 +472,13 @@ feature band), which the workflows install via `global-json-file`; the build-too
 
 1. `App` builds the DI container (`AddBatteryProviders`) and resolves `BatteryMonitor`.
 2. `BatteryMonitor.Start()` starts every `IBatteryProvider`.
-   - Event-driven providers (Bluetooth) run their own watchers.
+   - Event-driven providers (Bluetooth) run their own watchers. A `DeviceWatcher` that Windows aborts
+     (Bluetooth endpoints, `HidDeviceWatcher`) is recreated after 5 s, doubling up to 5 min; what changed
+     meanwhile is then reported like a live change.
    - HID sources implement `IBatteryReader`; `ReaderBatteryProvider` reads them at start, one read at a
-     time, and only raises `DevicesChanged` when the result differs. A reader that also implements
+     time, and only raises `DevicesChanged` when the result differs. Poll and event reads (here and in the
+     Bluetooth provider) never wait for a running read: they are merged into one follow-up read when it
+     ends, so a read slower than the interval cannot pile up waiters. A manual refresh still waits. A reader that also implements
      `IWatchingBatteryReader` raises `ReaderEvent`s: `RefreshRequested` (debounced: a burst becomes one
      read) or `DeviceUpdated` (new values pushed by the hardware, applied without any I/O). Such readers
      are only polled at their `SafetyPollInterval`; plain readers every 60 s. A manual refresh (also the one
@@ -471,7 +489,8 @@ feature band), which the workflows install via `global-json-file`; the build-too
      with one present it only opens and queries that device. A full scan still runs on the first read, after
      an arrival / removal / ended listener / collection that failed to open (and for 10 s after a change,
      as a collection may enumerate late), on `RescanOnNextRead`, and at least every 5 min.
-   - `App` refreshes everything after resume from sleep (3 s later) and on session unlock.
+   - `App` refreshes everything after resume from sleep (3 s later) and on session unlock
+     (`SystemResumeWatcher`, which also reports lock / display off to the pill).
 3. `BatteryMonitor` merges all snapshots and raises its own
    `DevicesChanged`, which the pill, the app window and the tray tooltip render.
    It skips the event when the merged list did not change, so the UI never rebuilds for nothing.
@@ -485,7 +504,7 @@ feature band), which the workflows install via `global-json-file`; the build-too
 | Provider | Events | Safety poll |
 |---|---|---|
 | Bluetooth | AEP watcher: connect / disconnect. Per connected device a `PnpBatteryWatch` (Device-kind watcher on its container, Updated on DEVPKEY_Bluetooth_Battery). BLE without that property: GATT Battery Level notifications. | 5 min |
-| Logitech | `HidDeviceWatcher`: receiver / cable device plugged in or out (also LIGHTSPEED ↔ cable switch). `HidppListeners`: receiver link notifications (0x41, after enabling register 0x00 wireless notifications) and battery broadcasts (event 0 of 0x1004 / 0x1000 / 0x1001), applied directly. | 5 min |
+| Logitech | Arrival watch (`IHidTransport.WatchArrivals`, `HidDeviceWatcher` in the app): receiver / cable device plugged in or out (also LIGHTSPEED ↔ cable switch). `HidppListeners`: receiver link notifications (0x41, after enabling register 0x00 wireless notifications) and battery broadcasts (event 0 of 0x1004 / 0x1000 / 0x1001), applied directly. | 5 min |
 | SteelSeries (any `HidProtocolReader`) | `HidDeviceWatcher`: a table product plugged in or out. A listener per present collection re-reads on any unsolicited report and on a status reply with new values (another program's query); answers to other queries are ignored, and so are replies seen while our own read of that collection is under way (the device's answer to our query reaches the listener's handle too). The Nova Pro base was not seen to push battery or charging changes, hence the short poll; it reads only the known stations (presence cache) and is a no-op without one. | 5 s (other table readers: 30–60 s) |
 
 Listeners open their own HID handles. Windows gives every handle a copy of each input report, so the
@@ -533,8 +552,10 @@ text in `DeviceCard` / `TaskbarWindow` and both .resw files only if a new kind i
 
 **A protocol that discovers devices itself (HID++ with its receiver slots and feature lookup)**
 
-Implement `IBatteryReader` / `IWatchingBatteryReader` directly (see `LogitechBatteryReader`), using
-`HidDevice`, `HidDeviceWatcher` and `HidInputListener`.
+Implement `IBatteryReader` / `IWatchingBatteryReader` directly (see `LogitechBatteryReader`), taking an
+`IHidTransport` for finding, opening, watching and listening (registered in `ProviderRegistration` with the
+container's `IHidTransport`, i.e. `WindowsHidTransport.Instance`),
+so tests can run it against `FakeHidTransport`.
 
 **A source with its own events (another Bluetooth stack, a vendor SDK, a service)**
 

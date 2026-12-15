@@ -6,7 +6,7 @@ using Wireless_Battery_Monitor_Widget.UI.Controls;
 namespace Wireless_Battery_Monitor_Widget.UI
 {
     /// <summary>
-    /// The pill's settings, cached here (placement runs every 750 ms) and applied live when
+    /// The pill's settings, cached here (placement runs every 750 ms while shown) and applied live when
     /// <see cref="AppSettings.Changed"/> reports one:
     /// <list type="bullet">
     /// <item>Mode and monitor: free (dragged position) or fixed at the default spot of the chosen monitor.</item>
@@ -14,7 +14,9 @@ namespace Wireless_Battery_Monitor_Widget.UI
     /// z-order after the taskbar raised itself (a click on the taskbar), so the taskbar may then cover the
     /// pill until another topmost change brings it back (e.g. the app window closing).</item>
     /// <item>Hide on hover: while the cursor is over the pill it is hidden, so clicks reach the taskbar; it
-    /// returns when the cursor leaves the spot (cursor polled every 100 ms, only while the option is on).</item>
+    /// returns when the cursor leaves the spot. The pill hears the cursor coming (pointer events, the
+    /// placement tick as a fallback); its leaving is polled every 100 ms, only while the pill is hidden
+    /// for it (see <see cref="PillActivity"/>).</item>
     /// <item>Interactive: off ignores clicks and drags (see TaskbarWindow.Drag.cs).</item>
     /// <item>Battery thresholds, pulsing of low segments and the "Aussehen" settings (theme, style,
     /// content, layout, background, icon size, battery colors and orientation): the pill is rebuilt and
@@ -99,13 +101,8 @@ namespace Wireless_Battery_Monitor_Widget.UI
         private void SetHideOnHover(bool enabled)
         {
             _hideOnHover = enabled;
-            if (enabled)
-            {
-                _hoverTimer.Start();
-                return;
-            }
-            _hoverTimer.Stop();
-            _isHoverHidden = false;
+            if (!enabled) _isHoverHidden = false;
+            UpdateActivity(); // the poll runs only while the pill is hidden for the cursor
         }
 
         /// <summary>Hides the pill while the cursor is over its spot and shows it again when the cursor leaves.</summary>
@@ -118,6 +115,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
             _isHoverHidden = isOver;
             if (isOver) SetVisible(false);
             else UpdatePlacement();
+            UpdateActivity(); // starts the poll for the cursor leaving, or stops it
         }
 
         /// <summary>Raises <see cref="NoRoomChanged"/> when the state changes.</summary>
