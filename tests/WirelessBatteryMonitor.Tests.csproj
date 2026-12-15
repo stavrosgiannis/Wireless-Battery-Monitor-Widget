@@ -1,8 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Unit tests for the app's core logic. The app is a WinUI exe, which a test project can't reference
-    cleanly, so this project compiles the logic files it tests directly (linked below). Those files must
-    not depend on WinUI; anything that does stays out of here.
+    Unit tests for the app's logic, which lives in src/Library (no WinUI, so it builds and runs on any OS).
+    The WinUI app itself (src/) is not referenced: a test project can't reference a WinUI exe cleanly.
       dotnet test (project tests/WirelessBatteryMonitor.Tests.csproj, from the repository root)
   -->
   <PropertyGroup>
@@ -33,63 +32,8 @@
     <None Include="Services\Data\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- The code under test, compiled into this assembly (so internal types are visible too). -->
+  <!-- The code under test: everything of the app that needs no WinUI. Its internals are visible here. -->
   <ItemGroup>
-    <Compile Include="..\src\Core\**\*.cs" LinkBase="App\Core" />
-    <Compile Include="..\src\Catalog\*.cs" LinkBase="App\Catalog" />
-    <Compile Include="..\src\Infrastructure\Hid\HidDeviceFilter.cs" LinkBase="App\Infrastructure" />
-    <Compile Include="..\src\Infrastructure\Hid\IHidTransport.cs" LinkBase="App\Infrastructure" />
-    <Compile Include="..\src\Providers\HidProtocols\*.cs" LinkBase="App\Providers\HidProtocols" />
-    <Compile Include="..\src\Providers\Bluetooth\BluetoothKindClassifier.cs" LinkBase="App\Providers" />
-    <!-- The Bluetooth provider on its WinRT-free seam (WindowsBluetoothSource, the watches and the app's
-         constructor in BluetoothBatteryProvider.Windows.cs stay out). -->
-    <Compile Include="..\src\Providers\Bluetooth\BluetoothBatteryProvider.cs" LinkBase="App\Providers" />
-    <Compile Include="..\src\Providers\Bluetooth\BluetoothEndpoint.cs" LinkBase="App\Providers" />
-    <Compile Include="..\src\Providers\Bluetooth\BluetoothSnapshot.cs" LinkBase="App\Providers" />
-    <Compile Include="..\src\Providers\Bluetooth\IBluetoothSource.cs" LinkBase="App\Providers" />
-    <Compile Include="..\src\Providers\Logitech\LogitechBatteryDecoder.cs" LinkBase="App\Providers" />
-    <Compile Include="..\src\Providers\Logitech\HidppNotification.cs" LinkBase="App\Providers" />
-    <Compile Include="..\src\Providers\Logitech\IHidppChannel.cs" LinkBase="App\Providers" />
-    <Compile Include="..\src\Providers\Logitech\HidppEndpointReader.cs" LinkBase="App\Providers" />
-    <Compile Include="..\src\Providers\Logitech\HidppChannel.cs" LinkBase="App\Providers" />
-    <Compile Include="..\src\Providers\Logitech\HidppListeners.cs" LinkBase="App\Providers" />
-    <!-- The HID++ reader on an injected transport (the app passes the real one from the container). -->
-    <Compile Include="..\src\Providers\Logitech\LogitechBatteryReader.cs" LinkBase="App\Providers" />
-    <Compile Include="..\src\Providers\Logitech\LogitechBatteryReader.Events.cs" LinkBase="App\Providers" />
-    <Compile Include="..\src\Providers\Logitech\LogitechDevices.cs" LinkBase="App\Providers" />
-    <Compile Include="..\src\Providers\SteelSeries\SteelSeriesDevices.cs" LinkBase="App\Providers" />
-    <Compile Include="..\src\Providers\SteelSeries\SteelSeriesNovaProProtocol.cs" LinkBase="App\Providers" />
-    <Compile Include="..\src\Providers\SteelSeries\SteelSeriesGameBudsProtocol.cs" LinkBase="App\Providers" />
-    <Compile Include="..\src\Providers\Logitech\LogitechHeadset*.cs" LinkBase="App\Providers" />
-    <Compile Include="..\src\Providers\Logitech\LogitechCenturionProtocol.cs" LinkBase="App\Providers" />
-    <Compile Include="..\src\Providers\HyperX\*.cs" LinkBase="App\Providers\HyperX" />
-    <Compile Include="..\src\Providers\Corsair\*.cs" LinkBase="App\Providers\Corsair" />
-    <Compile Include="..\src\Providers\Razer\*.cs" LinkBase="App\Providers\Razer" />
-    <Compile Include="..\src\Providers\Sony\*.cs" LinkBase="App\Providers\Sony" />
-    <Compile Include="..\src\Providers\Epos\*.cs" LinkBase="App\Providers\Epos" />
-    <Compile Include="..\src\Providers\Audeze\*.cs" LinkBase="App\Providers\Audeze" />
-    <Compile Include="..\src\Providers\Jabra\*.cs" LinkBase="App\Providers\Jabra" />
-    <Compile Include="..\src\Providers\PlayStation\*.cs" LinkBase="App\Providers\PlayStation" />
-    <Compile Include="..\src\Providers\Xbox\*.cs" Exclude="..\src\Providers\Xbox\*Native.cs" LinkBase="App\Providers\Xbox" />
-    <Compile Include="..\src\Providers\SteelSeries\SteelSeriesStatus.cs" LinkBase="App\Providers" />
-    <Compile Include="..\src\Services\Autostart\IAutostartService.cs" LinkBase="App\Services" />
-    <Compile Include="..\src\Services\Diagnostics\BluetoothInventory.cs" LinkBase="App\Services" />
-    <Compile Include="..\src\Services\Diagnostics\DeviceReport.cs" LinkBase="App\Services" />
-    <Compile Include="..\src\Services\Diagnostics\IssueLink.cs" LinkBase="App\Services" />
-    <Compile Include="..\src\Services\Diagnostics\BatteryQueryTest.cs" LinkBase="App\Services" />
-    <Compile Include="..\src\Services\Notifications\BatteryAlertPolicy.cs" LinkBase="App\Services" />
-    <Compile Include="..\src\Services\Settings\AppSettings*.cs" LinkBase="App\Services" />
-    <Compile Include="..\src\Services\Settings\ISettingsStore.cs" LinkBase="App\Services" />
-    <Compile Include="..\src\Services\Settings\JsonFileSettingsStore.cs" LinkBase="App\Services" />
-    <Compile Include="..\src\Services\Settings\SettingTypes.cs" LinkBase="App\Services" />
-    <Compile Include="..\src\Services\Settings\BatteryLevels.cs" LinkBase="App\Services" />
-    <Compile Include="..\src\Services\Settings\BatteryLook.cs" LinkBase="App\Services" />
-    <Compile Include="..\src\Services\Settings\TaskbarPillPosition.cs" LinkBase="App\Services" />
-    <!-- UpdateCoordinator shows notifications and starts processes (WinUI, Strings): not under test. -->
-    <Compile Include="..\src\Services\Updates\*.cs" Exclude="..\src\Services\Updates\UpdateCoordinator.cs" LinkBase="App\Services\Updates" />
-    <Compile Include="..\src\UI\TaskbarFreeSpace.cs" LinkBase="App\UI" />
-    <Compile Include="..\src\UI\TrayToolTip.cs" LinkBase="App\UI" />
-    <Compile Include="..\src\UI\PillActivity.cs" LinkBase="App\UI" />
-    <Compile Include="..\src\Interop\SystemActivity.cs" LinkBase="App\Interop" />
+    <ProjectReference Include="..\src\Library\WirelessBatteryMonitor.Library.csproj" />
   </ItemGroup>
 </Project>
