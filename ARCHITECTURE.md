@@ -21,6 +21,8 @@ src/Library/                     the library project (WirelessBatteryMonitor.Lib
 tests/                           unit tests of the library (see "Tests"); Fixtures/: recorded reports per model
 .github/ISSUE_TEMPLATE/          device-request.yml (issue form the app's GitHub link fills)
 .github/workflows/               build.yml (compile check + unit tests + Release publish x64/ARM64), release.yml (ZIPs + MSIX on a v* tag)
+                                 codeql.yml (code scanning: C# without a build, and the workflows)
+.github/dependabot.yml           weekly update PRs for the actions and NuGet packages (minor/patch grouped)
 .github/release-files/           README.txt (into the ZIP), notes.md (top of the GitHub release text)
 ```
 
@@ -282,7 +284,9 @@ change to the test project. The WinUI app (`src/`) is not referenced and not tes
 injected as `TimeProvider` (`ReaderBatteryProvider`, `BluetoothBatteryProvider`, `HidProtocolReader`,
 `BatteryAlertPolicy`), so tests drive time with `FakeTimeProvider`. Not covered (WinRT, no fake possible on
 Linux): `WindowsBluetoothSource`, `PnpBatteryWatch`, `GattBatterySubscription`, `WindowsHidTransport`. It builds
-and runs on any OS: `dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj`. CI runs it after the build.
+and runs on any OS: `dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj`. CI runs it after the build
+with code coverage, writes xUnit's Markdown report to the job summary and uploads the TRX report and the
+Cobertura coverage file as the `test-results` artifact (7 days).
 Code coverage comes from `Microsoft.Testing.Extensions.CodeCoverage` (off unless asked for):
 `dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj --coverage --coverage-output-format cobertura
 --results-directory TestResults` writes a Cobertura file of the library (the test assembly is left out). The
@@ -587,7 +591,8 @@ GitHub release with all files and generated notes below `.github/release-files/n
 created as a draft, gets its files and is published last, so `releases/latest` (the in-app updater) never
 shows a release without its downloads. `build.yml` also runs the same portable Release publish (trimmed,
 ReadyToRun) for x64 and ARM64 on every pull request. `global.json` sets the SDK floor (10.0.100, latest
-feature band), which the workflows install via `global-json-file`; the build-tools packages are pinned.
+feature band), which the workflows install via `global-json-file`; the build-tools packages are pinned. Every
+action is pinned to a commit SHA with its version as a comment; Dependabot raises both.
 
 ## Data flow
 
