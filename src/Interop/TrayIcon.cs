@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Interop;
 
@@ -114,7 +115,7 @@ internal sealed class TrayIcon : IDisposable
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[Tray] {ex}");
+                AppLog.Error("Tray", $"{ex}");
             }
             return 0;
         }

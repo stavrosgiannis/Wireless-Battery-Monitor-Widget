@@ -1,9 +1,9 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.Text;
 using Wireless_Battery_Monitor_Widget.Core.Devices;
 using Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
 using static Wireless_Battery_Monitor_Widget.Providers.Logitech.LogitechBatteryDecoder;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Providers.Logitech;
 
@@ -121,7 +121,7 @@ internal sealed class HidppEndpointReader
 
         var set = await channel.RegisterAsync(Hidpp.SetRegister, RegisterNotifications, token,
             flags[0], (byte)(flags[1] | WirelessNotificationsFlag), flags[2]).ConfigureAwait(false);
-        Debug.WriteLine($"[Logitech] Wireless notifications {(set is null ? "could not be enabled" : "enabled")} on {channel.Path}");
+        AppLog.Info("Logitech", $"Wireless notifications {(set is null ? "could not be enabled" : "enabled")} on {channel.Path}");
     }
 
     /// <summary>How a slot reacted: a device answered, the receiver answered for it (error), or nothing came back.</summary>

@@ -1,4 +1,4 @@
-using System.Diagnostics;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
 
@@ -51,14 +51,14 @@ internal sealed class HidInputListener : IDisposable
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"[HidListener] Handler failed: {ex}");
+                    AppLog.Error("HidListener", $"Handler failed: {ex}");
                 }
             }
         }
         catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException)
         {
             if (_stop.IsCancellationRequested) return; // disposed
-            Debug.WriteLine($"[HidListener] {Path}: {ex.Message}");
+            AppLog.Warn("HidListener", $"{Path}: {ex.Message}");
         }
         catch (Exception ex)
         {
@@ -66,7 +66,7 @@ internal sealed class HidInputListener : IDisposable
             // way too: this task is discarded, so a fault would go unseen, onEnded would never run, and the
             // owner would keep the dead listener registered and never reopen the device.
             if (_stop.IsCancellationRequested) return; // disposed
-            Debug.WriteLine($"[HidListener] {Path}: read failed: {ex}");
+            AppLog.Error("HidListener", $"{Path}: read failed: {ex}");
         }
 
         if (_stop.IsCancellationRequested) return;
@@ -77,7 +77,7 @@ internal sealed class HidInputListener : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[HidListener] End handler failed: {ex}");
+            AppLog.Error("HidListener", $"End handler failed: {ex}");
         }
     }
 

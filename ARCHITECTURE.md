@@ -10,7 +10,7 @@ Repository layout: everything the app is built from lives in `src/` (the app pro
 `tests/`, and repository-level files stay at the root.
 
 ```
-Wireless Battery Monitor Widget.slnx  solution (app + tests); global.json opts `dotnet test` into Microsoft.Testing.Platform
+Wireless Battery Monitor Widget.slnx  solution (app + tests); global.json pins the SDK floor and opts `dotnet test` into Microsoft.Testing.Platform
 src/                             the app project: Wireless Battery Monitor Widget.csproj, Package.appxmanifest, app.manifest,
                                  Assets/ (icons; Source/: SVG sources + export.py), Properties/, build/Versioning.targets
                                  and the code below (paths in this document are relative to src/ unless they start with tests/)
@@ -19,42 +19,48 @@ src/                             the app project: Wireless Battery Monitor Widge
 ```
 Program.cs, App.xaml(.cs)        entry point, composition, tray menu, app lifetime
 Composition/
-  ProviderRegistration.cs        DI registration of all providers + BatteryMonitor
+  ProviderRegistration.cs        DI registration of all providers + BatteryMonitor (IHidTransport once; one
+                                 HidProtocolReader per HidVendors entry)
+  HidVendors.cs                  every table-driven HID vendor, declared once (HidVendor: provider info, table,
+                                 protocols, poll, search family + keywords)
   PackagingRegistration.cs       settings store + autostart for packaged / unpackaged (see "Packaging")
   DeviceCatalog.cs               HidTables (every table-driven device table + its protocols) and the
-                                 supported device families for the compatibility search (from those tables)
+                                 supported device families for the compatibility search, both derived from
+                                 HidVendors (plus the Logitech HID++, Xbox and Bluetooth families)
 Core/                            no WinUI, no vendor knowledge
   Devices/                       WirelessDevice, BatteryState, ExtraBattery, DeviceKind, ConnectionType
   Providers/                     IBatteryProvider, IBatteryReader, IWatchingBatteryReader + ReaderEvent,
                                  ProviderInfo/Capabilities, ReaderBatteryProvider (events, debounce,
                                  safety poll, change detection for readers)
+  Diagnostics/AppLog.cs          the app's log file (see "Logging"), LogLevel
   BatteryMonitor.cs              merges all providers: dedup by id and by kind + name across providers, sort
   ValueList.cs                   immutable list with value equality (keeps records comparable)
 Providers/                       one self-contained folder per source
   HidProtocols/                  shared table-driven HID reader: DeviceDescriptor (one table entry, SupportLevel),
                                  IHidBatteryProtocol (queries + reply decoding, pure; HidQuery, HidReport),
                                  StatusQueryProtocol (one query, values at fixed offsets: StatusLayout), VoltageCurve,
-                                 HidProtocolReader (find, query, timeout; .Events.cs: arrivals + listeners)
+                                 HidProtocolReader (find, query, timeout; .Events.cs: arrivals + listeners),
+                                 HidVendor (one vendor's declaration; CreateReader)
   Bluetooth/                     endpoint watcher, PnP battery property watch / GATT notifications
   Logitech/                      HID++ 2.0 channel, notification parser + listeners, battery reader
                                  (.Events.cs: watchers), decoder, receiver table; Bluetooth LE devices through
                                  their HID++ collection FF43 / 0202 (LogitechDevices.BleReports, Bluetooth paths only)
   SteelSeries/                   device table + protocols (SteelSeriesDevices: Arctis / Nova layouts), Nova Pro
-                                 protocol and its reply decoder (SteelSeriesStatus), GameBuds protocol, reader
-  HyperX/, Corsair/              device table, protocols, reader (same pattern); Corsair holds the Void headsets
+                                 protocol and its reply decoder (SteelSeriesStatus), GameBuds protocol
+  HyperX/, Corsair/              device table, protocols (same pattern); Corsair holds the Void headsets
                                  and the Bragi mice / keyboards (CorsairBragiProtocol: property queries, receiver
                                  child 1 named by the product id it reports)
-  Epos/, Audeze/, Jabra/         device table, protocol, reader (EPOS: CRC-8 frames; Audeze: polled input reports,
+  Epos/, Audeze/, Jabra/         device table, protocol (EPOS: CRC-8 frames; Audeze: polled input reports,
                                  HidQueryKind.PolledInput; Jabra: GN protocol with a fixed sequence number)
-  Sony/                          SonyDevices + SonyInzoneProtocol (vendor HCI over HID, fixed transaction id), reader
+  Sony/                          SonyDevices + SonyInzoneProtocol (vendor HCI over HID, fixed transaction id)
   PlayStation/                   PlayStationDevices + PlayStationControllerProtocol: the battery byte of the streamed
                                  gamepad reports (HidQueryKind.Input: nothing sent, no listener, polled every 30 s)
   Xbox/                          XboxBatteryReader over IXInput (XInputNative: xinput1_4.dll, ordinal 108 for VID/PID);
                                  plain reader, polled every 60 s
   Razer/                         RazerDevices (model list: transaction id, reply delay, charging query) +
-                                 RazerProtocol (90-byte feature reports on the mouse collection), reader
+                                 RazerProtocol (90-byte feature reports on the mouse collection)
   Logitech/ (headsets)           LogitechHeadsetDevices + LogitechHeadsetProtocol (HID++ at a fixed feature index,
-                                 voltage curve per model), LogitechHeadsetReader
+                                 voltage curve per model); provider "logitech-headsets", search family "logitech"
 Infrastructure/Hid/              shared HID transport: IHidTransport / IHidConnection (the seam tests fake),
                                  WindowsHidTransport (the real one), HidDevice (overlapped I/O; features-only handles
                                  for mouse / keyboard collections), HidDeviceFilter
@@ -92,7 +98,7 @@ Services/                        app services: AppIdentity (packaged?), SingleIn
                                  BatteryQueryTest (one-off recorded read of every device table, on button press)
 tests/ (repo root)               unit tests of the logic above (see "Tests"); Fixtures/: recorded reports per model
 .github/ISSUE_TEMPLATE/          device-request.yml (issue form the app's GitHub link fills)
-.github/workflows/               build.yml (compile check + unit tests), release.yml (ZIPs + MSIX on a v* tag)
+.github/workflows/               build.yml (compile check + unit tests + Release publish x64/ARM64), release.yml (ZIPs + MSIX on a v* tag)
 .github/release-files/           README.txt (into the ZIP), notes.md (top of the GitHub release text)
 ```
 
@@ -111,11 +117,48 @@ tests/ (repo root)               unit tests of the logic above (see "Tests"); Fi
 - Providers raise `DevicesChanged` on background threads; windows marshal to their dispatcher.
 - User settings go through `AppSettings`, never through `ISettingsStore` directly (see below).
 
+## Logging
+
+`Debug.WriteLine` is compiled out of Release builds, so nothing in `src/` calls it directly: every failure
+that is caught and skipped goes through `AppLog` (`Core/Diagnostics/AppLog.cs`, no WinUI, linked into the
+tests with Core):
+
+```
+AppLog.Error(category, message)   unexpected failures (usually with the whole exception: {ex})
+AppLog.Warn(category, message)    expected-but-notable failures (device busy, setting unreadable; {ex.Message})
+AppLog.Info(category, message)    rare state changes worth keeping (listener started, watcher stopped)
+AppLog.Trace(category, message)   chatty traces (every read / event): Debug builds' Debug output only
+```
+
+Category is the area in PascalCase (`Bluetooth`, `Logitech`, `Settings`, a provider's `Info.Id`, ...).
+Info and up go to `%LOCALAPPDATA%\WirelessBatteryMonitor\app.log` (inside the package's LocalAppData for
+the MSIX build) as `2026-12-15 10:11:12.345 +01:00 WARN  [Bluetooth] message`, continuation lines of a stack
+trace indented; every line also goes to the Debug output. At 256 KB the file is renamed to `app.old.log`
+(replacing the previous one), so at most two files exist. Writing is locked per log, the file is opened per
+line with shared access (the update helper is a second process), and a log that cannot be written is
+skipped: logging never throws. Trace lines never reach the file, so a Release build does not write the disk
+on every battery event.
+
+The updater writes to its own `update.log` (`UpdateLog`: `Write` for steps, `Fail` for failures; an `AppLog`
+with a 64 KB cap), so the few lines of a self-update are not pushed out by device warnings.
+
+Uncaught exceptions are logged before the process goes down: `App.LogUnhandledExceptions` (called first in
+`Program.Main`) hooks `AppDomain.UnhandledException` and `TaskScheduler.UnobservedTaskException` (logged and
+marked observed: a failed fire-and-forget task must not end the app), and `App` hooks
+`Application.UnhandledException` (logged; WinUI still ends the app). `OnLaunched` (`async void`) catches and
+logs a failed start; when it fails before the pill exists, the app ends instead of running invisibly.
+
+The device report does not include log lines: they carry device paths and Bluetooth ids, which the report
+promises to leave out.
+
+Tests: the test assembly points `AppLog.Default` and `UpdateLog` at a temporary folder (module initializer in
+`tests/Core/AppLogTests.cs`); the internal constructor takes the path, the size cap and a `TimeProvider`.
+
 ## Tests
 
 `tests/WirelessBatteryMonitor.Tests.csproj` (xUnit v3 on Microsoft.Testing.Platform, opted in by
 `global.json`) tests the logic that needs no WinUI: Core (merge, change detection, read scheduling and
-debounce, merging duplicates), the protocol decoders (HID++, SteelSeries status, Bluetooth kind), the shared
+debounce, merging duplicates, `AppLog`), the protocol decoders (HID++, SteelSeries status, Bluetooth kind), the shared
 `HidProtocolReader` against `FakeHidTransport` (no hardware), the device tables, `BatteryAlertPolicy`,
 `AppSettings` and `JsonFileSettingsStore`, pill placement math, the issue link and the update check
 (`ReleaseVersion`, `UpdateChecker` and `ReleaseInfo` against `FakeHttpHandler` with recorded GitHub answers, `UpdateService`,
@@ -243,7 +286,8 @@ calls `UpdateService.InstallAsync`; nothing is downloaded before that click.
    helper ends. If the new version ends before that (or copying failed), the old files are moved back and
    the old version is started with `--update-failed` (it shows a notification). After a successful start
    the new version deletes `.update` and `.update-backup` (retried while the helper still runs from there).
-   Each step is logged to `%LOCALAPPDATA%\WirelessBatteryMonitor\update.log`.
+   Each step, and every failure of the check, download or install, is logged to
+   `%LOCALAPPDATA%\WirelessBatteryMonitor\update.log` (`UpdateLog`, see "Logging").
 
 The helper's command line is a contract between versions (today's app starts a later release's helper):
 keep it working. The first release with this code can only be updated *to* by hand; from then on the app
@@ -398,11 +442,16 @@ checked-in manifest keeps a placeholder. The app shows InformationalVersion with
 so the tag is found and fails when the built package version does not match `git describe`.
 
 `release.yml` ("Run workflow" without input: last `v*` tag + 1 patch, or the chosen `bump` minor/major, or an
-exact `version`; or a pushed tag `v1.2.3`): the run creates the tag itself. Per architecture (x64, arm64) a portable
+exact `version`, which must be higher than the last `v*` tag; or a pushed tag `v1.2.3`): the run creates the tag
+itself. Only commits on master are released, and only after the unit tests pass. Per architecture (x64, arm64) a portable
 ZIP (`WirelessBatteryMonitor-<version>-win-<arch>.zip` with LICENSE.txt and README.txt) and, when the
 secrets `MSIX_CERT_PFX_BASE64` / `MSIX_CERT_PASSWORD` exist, a signed `.msix` (package version
-`<version>.0`) plus the public `WirelessBatteryMonitor.cer`; then one GitHub release with all files and
-generated notes below `.github/release-files/notes.md`.
+`<version>.0`, signed with an RFC 3161 timestamp) plus the public `WirelessBatteryMonitor.cer`; then one
+GitHub release with all files and generated notes below `.github/release-files/notes.md`. The release is
+created as a draft, gets its files and is published last, so `releases/latest` (the in-app updater) never
+shows a release without its downloads. `build.yml` also runs the same portable Release publish (trimmed,
+ReadyToRun) for x64 and ARM64 on every pull request. `global.json` sets the SDK floor (10.0.100, latest
+feature band), which the workflows install via `global-json-file`; the build-tools packages are pinned.
 
 ## Data flow
 
@@ -467,12 +516,12 @@ events.
    reading of the same device behind its receiver.
 3. Add the device table (`<Vendor>Devices.cs`): `Table` (one `DeviceDescriptor` per product id and
    collection: name, kind, protocol id, usage page / usage, `SupportLevel`) and `Protocols`.
-4. Add the reader: `internal sealed class <Vendor>BatteryReader() : HidProtocolReader(info, Table, Protocols,
-   WindowsHidTransport.Instance, safetyPollInterval)` (see `SteelSeriesBatteryReader`).
-5. Register it in `Composition/ProviderRegistration.cs` (`.AddReader<VendorBatteryReader>()`), add the table
-   to `DeviceCatalog.HidTables` and a family to `DeviceCatalog.Families` (+ its `Catalog_<id>_Title` /
-   `_Detail` texts in both .resw files).
-6. Tests: link the protocol and table files in `tests/WirelessBatteryMonitor.Tests.csproj`, add one fixture per
+4. Add one `HidVendor` to `Composition/HidVendors.All`: `ProviderInfo` (id, name, capabilities), `Table`,
+   `Protocols`, safety poll, search family and keywords. That is the whole declaration: the app registers a
+   `HidProtocolReader` for it, and `DeviceCatalog.HidTables` (query test, safety tests) and
+   `DeviceCatalog.Families` come from the same list. A new family needs its `Catalog_<id>_Title` / `_Detail`
+   texts in both .resw files.
+5. Tests: link the protocol and table files in `tests/WirelessBatteryMonitor.Tests.csproj`, add one fixture per
    model under `tests/Fixtures/<Vendor>/`, and add the reviewed status request to `DeviceTableTests.KnownQueries`.
 
 Nothing in `Core` or `UI` changes. Extra batteries go into `ExtraBatteries` (add an `ExtraBatteryKind` + its

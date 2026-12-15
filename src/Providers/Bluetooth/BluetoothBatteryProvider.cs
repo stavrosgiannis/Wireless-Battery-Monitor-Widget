@@ -1,11 +1,11 @@
 ﻿using System.Collections.Concurrent;
-using System.Diagnostics;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Bluetooth.GenericAttributeProfile;
 using Windows.Devices.Enumeration;
 using Windows.Storage.Streams;
 using Wireless_Battery_Monitor_Widget.Core.Devices;
 using Wireless_Battery_Monitor_Widget.Core.Providers;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Providers.Bluetooth;
 
@@ -131,14 +131,14 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
             {
                 foreach (var id in _endpoints.Keys.Where(id => !seen.ContainsKey(id)).ToList())
                     _endpoints.TryRemove(id, out _);
-                Debug.WriteLine("[Bluetooth] DeviceWatcher restarted");
+                AppLog.Info("Bluetooth", "DeviceWatcher restarted");
             }
             _enumerationCompleted = true;
             RequestRefresh(restart ? "watcher restarted" : "connection");
         };
         watcher.Stopped += (_, _) =>
         {
-            Debug.WriteLine($"[Bluetooth] DeviceWatcher stopped ({watcher.Status})");
+            AppLog.Info("Bluetooth", $"DeviceWatcher stopped ({watcher.Status})");
             if (watcher.Status == DeviceWatcherStatus.Aborted) ScheduleWatcherRestart(watcher);
         };
 
@@ -149,7 +149,7 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Bluetooth] DeviceWatcher could not start: {ex.Message}");
+            AppLog.Warn("Bluetooth", $"DeviceWatcher could not start: {ex.Message}");
             ScheduleWatcherRestart(watcher);
         }
     }
@@ -168,7 +168,7 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
                 FirstWatcherRestartDelay.Ticks << Math.Min(_watcherFailures, 10)));
             _watcherFailures++;
         }
-        Debug.WriteLine($"[Bluetooth] Restarting DeviceWatcher in {delay.TotalSeconds:0} s");
+        AppLog.Warn("Bluetooth", $"Restarting DeviceWatcher in {delay.TotalSeconds:0} s");
         _ = Task.Delay(delay).ContinueWith(_ =>
         {
             lock (_watcherGate)
@@ -236,7 +236,7 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
     {
         // Avoid a burst of refreshes during the initial enumeration.
         if (!_enumerationCompleted || _disposed) return;
-        Debug.WriteLine($"{DateTime.Now:HH:mm:ss.fff} [bluetooth] event: {reason}");
+        AppLog.Trace("Bluetooth", $"event: {reason}");
         lock (_debounceGate) _debounceTimer?.Change(EventDebounce, Timeout.InfiniteTimeSpan);
     }
 
@@ -282,7 +282,7 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
 
             result.Sort((a, b) => StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name));
             ReleaseWatchers(connected.SelectMany(g => g).ToList());
-            Debug.WriteLine($"{DateTime.Now:HH:mm:ss.fff} [bluetooth] read ({reason}): {result.Count} device(s)");
+            AppLog.Trace("Bluetooth", $"read ({reason}): {result.Count} device(s)");
 
             if (!result.SequenceEqual(_devices))
             {
@@ -292,7 +292,7 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Bluetooth] Refresh failed: {ex}");
+            AppLog.Error("Bluetooth", $"Refresh failed: {ex}");
         }
         finally
         {
@@ -315,7 +315,7 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Bluetooth] PnP read failed for {containerId}: {ex.Message}");
+            AppLog.Warn("Bluetooth", $"PnP read failed for {containerId}: {ex.Message}");
         }
         return null;
     }
@@ -331,7 +331,7 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Bluetooth] Could not watch battery of {containerId}: {ex.Message}");
+            AppLog.Warn("Bluetooth", $"Could not watch battery of {containerId}: {ex.Message}");
         }
     }
 
@@ -398,7 +398,7 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
         catch (Exception ex)
         {
             // HID devices often block the Battery Service for apps; that's expected.
-            Debug.WriteLine($"[Bluetooth] GATT read failed for {endpointId}: {ex.Message}");
+            AppLog.Info("Bluetooth", $"GATT read failed for {endpointId}: {ex.Message}");
         }
         return null;
     }
@@ -425,7 +425,7 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
         {
             // Probably transient (device busy, just disconnecting): use the name for now but ask again next
             // time instead of caching the guess for good.
-            Debug.WriteLine($"[Bluetooth] Could not classify {ep.Name}: {ex.Message}");
+            AppLog.Warn("Bluetooth", $"Could not classify {ep.Name}: {ex.Message}");
             return BluetoothKindClassifier.FromName(ep.Name);
         }
 
@@ -462,7 +462,7 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
         }
         else
         {
-            Debug.WriteLine("[Bluetooth] Dispose: a read is still running; it releases the watches when done");
+            AppLog.Info("Bluetooth", "Dispose: a read is still running; it releases the watches when done");
         }
 
         _pollTimer?.Dispose();

@@ -69,7 +69,7 @@ public static class UpdateHelper
         var request = ParseArguments(args);
         if (request is null)
         {
-            UpdateLog.Write("Helper started with invalid arguments.");
+            UpdateLog.Fail("Helper started with invalid arguments.");
             exitCode = 2;
             return true;
         }
@@ -86,7 +86,7 @@ public static class UpdateHelper
         if (!WaitForExit(request.ProcessId))
         {
             // The old app still runs: nothing was changed, it keeps working.
-            UpdateLog.Write("Helper: the app did not quit, update cancelled.");
+            UpdateLog.Fail("Helper: the app did not quit, update cancelled.");
             return 3;
         }
 
@@ -96,7 +96,7 @@ public static class UpdateHelper
         }
         catch (Exception ex)
         {
-            UpdateLog.Write($"Helper: replacing the files failed, old version restored: {ex}");
+            UpdateLog.Fail($"Helper: replacing the files failed, old version restored: {ex}");
             Start(exe, FailedArgument)?.Dispose();
             return 4;
         }
@@ -105,14 +105,14 @@ public static class UpdateHelper
         using var started = Start(exe, UpdatedArgument);
         if (started is null || !WaitForStart(started, update))
         {
-            UpdateLog.Write("Helper: the new version did not start, restoring the old one.");
+            UpdateLog.Fail("Helper: the new version did not start, restoring the old one.");
             try
             {
                 update.RollBack();
             }
             catch (Exception ex)
             {
-                UpdateLog.Write($"Helper: restoring failed, the old files are in {update.BackupDir}: {ex}");
+                UpdateLog.Fail($"Helper: restoring failed, the old files are in {update.BackupDir}: {ex}");
                 return 6;
             }
             Start(exe, FailedArgument)?.Dispose();
@@ -163,33 +163,8 @@ public static class UpdateHelper
         }
         catch (Exception ex)
         {
-            UpdateLog.Write($"Helper: starting {exe} failed: {ex.Message}");
+            UpdateLog.Fail($"Helper: starting {exe} failed: {ex.Message}");
             return null;
-        }
-    }
-}
-
-/// <summary>A short log of the last updates: %LOCALAPPDATA%\WirelessBatteryMonitor\update.log (next to settings.json).</summary>
-public static class UpdateLog
-{
-    private const long MaxBytes = 64 * 1024;
-
-    public static string FilePath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "WirelessBatteryMonitor",
-        "update.log");
-
-    public static void Write(string line)
-    {
-        Debug.WriteLine($"[Updates] {line}");
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            if (File.Exists(FilePath) && new FileInfo(FilePath).Length > MaxBytes) File.Delete(FilePath);
-            File.AppendAllText(FilePath, $"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss zzz} {line}{Environment.NewLine}");
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
         }
     }
 }

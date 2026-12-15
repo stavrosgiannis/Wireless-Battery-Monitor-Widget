@@ -1,6 +1,6 @@
-using System.Diagnostics;
 using Microsoft.Win32;
 using Windows.ApplicationModel;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Services.Autostart;
 
@@ -38,7 +38,7 @@ public sealed class RegistryAutostart : IAutostartService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Autostart] Writing the Run value failed: {ex.Message}");
+            AppLog.Warn("Autostart", $"Writing the Run value failed: {ex.Message}");
         }
         return Task.FromResult(Read(repairPath: false));
     }
@@ -57,7 +57,7 @@ public sealed class RegistryAutostart : IAutostartService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Autostart] Reading the Run value failed: {ex.Message}");
+            AppLog.Warn("Autostart", $"Reading the Run value failed: {ex.Message}");
             return null;
         }
     }

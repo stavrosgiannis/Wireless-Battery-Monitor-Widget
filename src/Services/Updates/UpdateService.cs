@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Wireless_Battery_Monitor_Widget.Services.Settings;
 
 namespace Wireless_Battery_Monitor_Widget.Services.Updates;
@@ -104,7 +103,7 @@ public sealed class UpdateService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Updates] Check failed: {ex.Message}");
+            UpdateLog.Fail($"Check failed: {ex.Message}");
             result = new UpdateCheckResult(UpdateCheckStatus.Failed);
         }
 
@@ -162,7 +161,7 @@ public sealed class UpdateService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Updates] Install failed: {ex}");
+            UpdateLog.Fail($"Install failed: {ex}");
             result = new UpdatePrepareResult(null, UpdateInstallError.DownloadFailed);
         }
 

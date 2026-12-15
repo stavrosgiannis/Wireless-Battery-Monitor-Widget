@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using Windows.Devices.Enumeration;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
 
@@ -70,13 +70,13 @@ internal sealed class HidDeviceWatcher : IDisposable
             lock (_gate) slot.Failures = 0;
             if (before is null) return;
             var now = slot.SnapshotPresent();
-            Debug.WriteLine($"[HidWatcher] {filter.UsagePage:X4}/{filter.Usage:X4} restarted");
+            AppLog.Info("HidWatcher", $"{filter.UsagePage:X4}/{filter.Usage:X4} restarted");
             foreach (var path in now.Except(before, StringComparer.OrdinalIgnoreCase)) Report(path, arrived: true);
             foreach (var path in before.Except(now, StringComparer.OrdinalIgnoreCase)) Report(path, arrived: false);
         };
         watcher.Stopped += (_, _) =>
         {
-            Debug.WriteLine($"[HidWatcher] {filter.UsagePage:X4}/{filter.Usage:X4} stopped ({watcher.Status})");
+            AppLog.Info("HidWatcher", $"{filter.UsagePage:X4}/{filter.Usage:X4} stopped ({watcher.Status})");
             if (watcher.Status == DeviceWatcherStatus.Aborted) ScheduleRestart(slot, watcher);
         };
         slot.Watcher = watcher;
@@ -86,7 +86,7 @@ internal sealed class HidDeviceWatcher : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[HidWatcher] {filter.UsagePage:X4}/{filter.Usage:X4} could not start: {ex.Message}");
+            AppLog.Warn("HidWatcher", $"{filter.UsagePage:X4}/{filter.Usage:X4} could not start: {ex.Message}");
             ScheduleRestart(slot, watcher);
         }
     }
@@ -101,7 +101,7 @@ internal sealed class HidDeviceWatcher : IDisposable
             delay = TimeSpan.FromTicks(Math.Min(MaxRestartDelay.Ticks, FirstRestartDelay.Ticks << Math.Min(slot.Failures, 10)));
             slot.Failures++;
         }
-        Debug.WriteLine($"[HidWatcher] restarting in {delay.TotalSeconds:0} s");
+        AppLog.Warn("HidWatcher", $"{slot.Filter.UsagePage:X4}/{slot.Filter.Usage:X4} restarting in {delay.TotalSeconds:0} s");
         _ = Task.Delay(delay).ContinueWith(_ =>
         {
             lock (_gate)
@@ -121,7 +121,7 @@ internal sealed class HidDeviceWatcher : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[HidWatcher] Handler failed: {ex}");
+            AppLog.Error("HidWatcher", $"Handler failed: {ex}");
         }
     }
 

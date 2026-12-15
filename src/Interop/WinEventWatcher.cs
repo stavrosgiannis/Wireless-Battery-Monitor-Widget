@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Interop;
 
@@ -44,7 +45,7 @@ internal sealed class WinEventWatcher : IDisposable
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[WinEvent] {ex}");
+            AppLog.Error("WinEvent", $"{ex}");
         }
     }
 
