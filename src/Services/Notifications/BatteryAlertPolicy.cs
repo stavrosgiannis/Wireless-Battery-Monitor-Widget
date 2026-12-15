@@ -17,7 +17,7 @@ public sealed record Alert(AlertKind Kind, WirelessDevice Device);
 /// <summary>The events of one device list, plus whether any device came or went (for the connect sounds).</summary>
 public sealed record AlertResult(IReadOnlyList<Alert> Alerts, bool AnyConnected, bool AnyDisconnected);
 
-/// <summary>Which notifications the user wants (the switches of "Benachrichtigungen").</summary>
+/// <summary>Which notifications the user wants (the switches of <c>SectionNotifications</c>).</summary>
 public sealed record AlertSwitches(bool Enabled, bool LowBattery, bool FullyCharged, bool Connection)
 {
     public bool Allows(AlertKind kind) => Enabled && kind switch

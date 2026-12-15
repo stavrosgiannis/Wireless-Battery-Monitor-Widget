@@ -57,7 +57,7 @@ public enum PillLayout
     Auto,
 }
 
-/// <summary>"Akku-Ausrichtung" of the battery icons.</summary>
+/// <summary><c>OrientationLabel</c> of the battery icons.</summary>
 public enum BatteryOrientation
 {
     Horizontal,

@@ -23,7 +23,7 @@ public sealed record SupportedFamily(string Id, string[] Models, string[] Keywor
 }
 
 /// <summary>
-/// What the providers support, for "Kompatibilität anfragen" and the query test. The table-driven vendors come
+/// What the providers support, for <c>SectionCompatibility</c> and the query test. The table-driven vendors come
 /// from <see cref="HidVendors.All"/>; only the readers with their own code (Logitech HID++, Xbox, Bluetooth) are
 /// described here. Logitech covers every HID++ 2.0 mouse and keyboard of the vendor, so its list holds common
 /// series as search help, not a complete list (its headsets come from the "logitech-headsets" table).

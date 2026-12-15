@@ -34,7 +34,7 @@ public sealed class DeviceReportBuilder(BatteryMonitor monitor)
     public Task<DeviceReport> BuildAsync() => BuildAsync(testQueries: false);
 
     /// <param name="testQueries">Also send every known device its read-only battery queries and add the answers
-    /// (<see cref="BatteryQueryTest"/>); only when the user pressed "Akku-Abfrage testen".</param>
+    /// (<see cref="BatteryQueryTest"/>); only when the user pressed <c>QueryTestButton</c>.</param>
     public async Task<DeviceReport> BuildAsync(bool testQueries)
     {
         var hid = await TryFindAsync(HidInventory.FindAsync).ConfigureAwait(false);
