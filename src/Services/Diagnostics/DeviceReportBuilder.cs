@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.Win32;
 using Wireless_Battery_Monitor_Widget.Core;
 using Wireless_Battery_Monitor_Widget.Core.Devices;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Services.Diagnostics;
 
@@ -57,7 +58,7 @@ public sealed class DeviceReportBuilder(BatteryMonitor monitor)
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[DeviceReport] query test: {ex}");
+            AppLog.Error("DeviceReport", $"query test: {ex}");
             text.AppendLine("Battery query test: failed").AppendLine();
         }
     }
@@ -71,7 +72,7 @@ public sealed class DeviceReportBuilder(BatteryMonitor monitor)
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[DeviceReport] {typeof(T).Name}: {ex}");
+            AppLog.Error("DeviceReport", $"{typeof(T).Name}: {ex}");
             return null;
         }
     }

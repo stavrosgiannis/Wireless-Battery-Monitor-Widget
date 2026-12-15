@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -112,7 +111,7 @@ public sealed class UpdateInstaller
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            Debug.WriteLine($"[Updates] Unpacking failed: {ex.Message}");
+            UpdateLog.Fail($"Unpacking failed: {ex.Message}");
             update.CleanUp();
             return Fail(ex is UnauthorizedAccessException ? UpdateInstallError.FolderNotWritable : UpdateInstallError.InvalidPackage);
         }
@@ -129,7 +128,7 @@ public sealed class UpdateInstaller
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Debug.WriteLine($"[Updates] Temp folder: {ex.Message}");
+            UpdateLog.Fail($"Temp folder: {ex.Message}");
             return Fail(UpdateInstallError.DownloadFailed);
         }
 
@@ -150,7 +149,7 @@ public sealed class UpdateInstaller
                 .ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
-                Debug.WriteLine($"[Updates] Download answered {(int)response.StatusCode}");
+                UpdateLog.Fail($"Download answered {(int)response.StatusCode}");
                 return UpdateInstallError.DownloadFailed;
             }
 
@@ -187,7 +186,7 @@ public sealed class UpdateInstaller
             string actual = Convert.ToHexStringLower(sha.GetHashAndReset());
             if ((asset.Size > 0 && written != asset.Size) || actual != asset.Sha256)
             {
-                Debug.WriteLine($"[Updates] {asset.Name}: {written} bytes, SHA-256 {actual}; expected {asset.Size}, {asset.Sha256}");
+                UpdateLog.Fail($"{asset.Name}: {written} bytes, SHA-256 {actual}; expected {asset.Size}, {asset.Sha256}");
                 TryDelete(path);
                 return UpdateInstallError.ChecksumMismatch;
             }
@@ -196,7 +195,7 @@ public sealed class UpdateInstaller
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException
                                        && !cancellationToken.IsCancellationRequested)
         {
-            Debug.WriteLine($"[Updates] Download failed: {ex.Message}");
+            UpdateLog.Fail($"Download failed: {ex.Message}");
             TryDelete(path);
             return ex is UnauthorizedAccessException ? UpdateInstallError.FolderNotWritable : UpdateInstallError.DownloadFailed;
         }
@@ -219,7 +218,7 @@ public sealed class UpdateInstaller
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Debug.WriteLine($"[Updates] Clean-up of {_tempDir} failed: {ex.Message}");
+            UpdateLog.Fail($"Clean-up of {_tempDir} failed: {ex.Message}");
             return false;
         }
     }

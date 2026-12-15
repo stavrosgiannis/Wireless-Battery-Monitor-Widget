@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Providers.Logitech;
 
@@ -35,7 +35,7 @@ internal sealed class HidppListeners : IDisposable
             if (_endpoints.ContainsKey(longPath)) continue;
             var endpoint = Endpoint.Start(longPath, shortPath, this);
             if (endpoint is not null && !_endpoints.TryAdd(longPath, endpoint)) endpoint.Dispose();
-            else if (endpoint is not null) Debug.WriteLine($"[Logitech] Listening on {longPath}");
+            else if (endpoint is not null) AppLog.Info("Logitech", $"Listening on {longPath}");
         }
 
         foreach (var gone in _endpoints.Keys.Where(k => !endpoints.ContainsKey(k)).ToList())

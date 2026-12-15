@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Wireless_Battery_Monitor_Widget.Core.Devices;
 using Wireless_Battery_Monitor_Widget.Core.Providers;
 using Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Providers.Logitech;
 
@@ -64,7 +65,7 @@ internal sealed partial class LogitechBatteryReader : IWatchingBatteryReader
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Debug.WriteLine($"[Logitech] {longPath}: {ex.Message}");
+            AppLog.Warn("Logitech", $"{longPath}: {ex.Message}");
             return [];
         }
     }

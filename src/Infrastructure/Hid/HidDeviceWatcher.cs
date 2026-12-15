@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using Windows.Devices.Enumeration;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
 
@@ -35,7 +35,7 @@ internal sealed class HidDeviceWatcher : IDisposable
                 watcher.Removed += (_, update) => Report(update.Id, arrived: false);
                 watcher.Updated += (_, _) => { }; // required for Removed to be raised
                 watcher.EnumerationCompleted += (_, _) => enumerated = true;
-                watcher.Stopped += (_, _) => Debug.WriteLine($"[HidWatcher] {filter.UsagePage:X4}/{filter.Usage:X4} stopped");
+                watcher.Stopped += (_, _) => AppLog.Info("HidWatcher", $"{filter.UsagePage:X4}/{filter.Usage:X4} stopped");
                 watcher.Start();
                 _watchers.Add(watcher);
             }
@@ -51,7 +51,7 @@ internal sealed class HidDeviceWatcher : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[HidWatcher] Handler failed: {ex}");
+            AppLog.Error("HidWatcher", $"Handler failed: {ex}");
         }
     }
 

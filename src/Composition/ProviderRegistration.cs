@@ -2,40 +2,25 @@ using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Wireless_Battery_Monitor_Widget.Core;
 using Wireless_Battery_Monitor_Widget.Core.Providers;
+using Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
 using Wireless_Battery_Monitor_Widget.Providers.Bluetooth;
-using Wireless_Battery_Monitor_Widget.Providers.Audeze;
-using Wireless_Battery_Monitor_Widget.Providers.Corsair;
-using Wireless_Battery_Monitor_Widget.Providers.Epos;
-using Wireless_Battery_Monitor_Widget.Providers.Razer;
-using Wireless_Battery_Monitor_Widget.Providers.Sony;
-using Wireless_Battery_Monitor_Widget.Providers.PlayStation;
 using Wireless_Battery_Monitor_Widget.Providers.Xbox;
-using Wireless_Battery_Monitor_Widget.Providers.HyperX;
-using Wireless_Battery_Monitor_Widget.Providers.Jabra;
 using Wireless_Battery_Monitor_Widget.Providers.Logitech;
-using Wireless_Battery_Monitor_Widget.Providers.SteelSeries;
 
 namespace Wireless_Battery_Monitor_Widget.Composition;
 
 /// <summary>
-/// Composition root for the battery side of the app. Adding a provider means one line in
-/// <see cref="AddBatteryProviders"/>; the monitor and the UI pick it up from the container.
+/// Composition root for the battery side of the app. A table-driven HID vendor is one entry in
+/// <see cref="HidVendors.All"/>; a provider with its own code is one line in <see cref="AddBatteryProviders"/>.
+/// The monitor and the UI pick them up from the container.
 /// </summary>
 internal static class ProviderRegistration
 {
     public static IServiceCollection AddBatteryProviders(this IServiceCollection services) => services
+        .AddSingleton<IHidTransport>(WindowsHidTransport.Instance)
         .AddProvider<BluetoothBatteryProvider>()
         .AddReader<LogitechBatteryReader>()
-        .AddReader<LogitechHeadsetReader>()
-        .AddReader<SteelSeriesBatteryReader>()
-        .AddReader<HyperXBatteryReader>()
-        .AddReader<CorsairBatteryReader>()
-        .AddReader<RazerBatteryReader>()
-        .AddReader<SonyBatteryReader>()
-        .AddReader<EposBatteryReader>()
-        .AddReader<AudezeBatteryReader>()
-        .AddReader<JabraBatteryReader>()
-        .AddReader<PlayStationBatteryReader>()
+        .AddHidVendors()
         .AddReader<XboxBatteryReader>()
         .AddSingleton<BatteryMonitor>();
 
@@ -49,4 +34,13 @@ internal static class ProviderRegistration
     private static IServiceCollection AddReader<TReader>(this IServiceCollection services)
         where TReader : class, IBatteryReader, new() =>
         services.AddSingleton<IBatteryProvider>(_ => new ReaderBatteryProvider(new TReader()));
+
+    /// <summary>One shared <see cref="Providers.HidProtocols.HidProtocolReader"/> provider per <see cref="HidVendors.All"/> entry, in that order.</summary>
+    private static IServiceCollection AddHidVendors(this IServiceCollection services)
+    {
+        foreach (var vendor in HidVendors.All)
+            services.AddSingleton<IBatteryProvider>(sp =>
+                new ReaderBatteryProvider(vendor.CreateReader(sp.GetRequiredService<IHidTransport>())));
+        return services;
+    }
 }

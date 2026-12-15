@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Wireless_Battery_Monitor_Widget.Core.Devices;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Core.Providers;
 
@@ -57,7 +58,7 @@ public sealed class ReaderBatteryProvider : IBatteryProvider
             catch (Exception ex)
             {
                 // Without its watchers the reader still works through the safety poll.
-                Debug.WriteLine($"[{Info.Id}] Could not start watching: {ex}");
+                AppLog.Error(Info.Id, $"Could not start watching: {ex}");
             }
         }
         _pollTimer = _time.CreateTimer(_ => _ = RefreshNowAsync("poll"), null, TimeSpan.Zero, _interval);
@@ -73,7 +74,7 @@ public sealed class ReaderBatteryProvider : IBatteryProvider
         {
             var started = Stopwatch.GetTimestamp();
             var result = await _reader.ReadAllAsync(PublishFound, _shutdown.Token).ConfigureAwait(false);
-            Debug.WriteLine($"{DateTime.Now:HH:mm:ss.fff} [{Info.Id}] read ({reason}): {result.Count} device(s) " +
+            AppLog.Trace(Info.Id, $"read ({reason}): {result.Count} device(s) " +
                 $"in {Stopwatch.GetElapsedTime(started).TotalMilliseconds:0} ms");
             Publish(result);
         }
@@ -83,7 +84,7 @@ public sealed class ReaderBatteryProvider : IBatteryProvider
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[{Info.Id}] Refresh failed: {ex}");
+            AppLog.Error(Info.Id, $"Refresh failed: {ex}");
         }
         finally
         {
@@ -94,7 +95,7 @@ public sealed class ReaderBatteryProvider : IBatteryProvider
     private void OnReaderEvent(object? sender, ReaderEvent e)
     {
         if (_shutdown.IsCancellationRequested) return;
-        Debug.WriteLine($"{DateTime.Now:HH:mm:ss.fff} [{Info.Id}] event: {e.Reason}");
+        AppLog.Trace(Info.Id, $"event: {e.Reason}");
         switch (e)
         {
             case ReaderEvent.RefreshRequested request:
@@ -130,7 +131,7 @@ public sealed class ReaderBatteryProvider : IBatteryProvider
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[{Info.Id}] Update failed: {ex}");
+            AppLog.Error(Info.Id, $"Update failed: {ex}");
         }
         finally
         {
@@ -166,14 +167,14 @@ public sealed class ReaderBatteryProvider : IBatteryProvider
                 if (_devices.Any(d => string.Equals(d.Id, device.Id, StringComparison.OrdinalIgnoreCase)
                     || (d.Kind == device.Kind && string.Equals(d.Name, device.Name, StringComparison.OrdinalIgnoreCase))))
                     return;
-                Debug.WriteLine($"{DateTime.Now:HH:mm:ss.fff} [{Info.Id}] found early: {device.Name}");
+                AppLog.Trace(Info.Id, $"found early: {device.Name}");
                 _devices = [.. _devices, device];
                 DevicesChanged?.Invoke(this, _devices);
             }
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[{Info.Id}] Early publish failed: {ex}");
+            AppLog.Error(Info.Id, $"Early publish failed: {ex}");
         }
     }
 

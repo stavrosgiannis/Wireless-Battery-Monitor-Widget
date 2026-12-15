@@ -1,4 +1,7 @@
-# Compile check (packaged Debug build, x64) and unit tests for pushes and pull requests to master.
+# Compile check (packaged Debug build, x64) and unit tests for pushes and pull requests to master, plus the
+# Release publish of the portable app (trimmed, ReadyToRun) per architecture, so that trimming and ReadyToRun
+# problems show up on the pull request and not only in release.yml.
+# The job ids and names are required status checks of the master branch protection: do not rename them.
 name: Build
 
 on:
@@ -9,6 +12,11 @@ on:
 
 permissions:
   contents: read
+
+# A new push to a pull request cancels its running check; pushes to master always run to the end.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   DOTNET_NOLOGO: true
@@ -24,7 +32,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          global-json-file: global.json # the SDK floor and roll-forward policy live there
 
       - name: Build
         shell: pwsh
@@ -46,3 +54,38 @@ jobs:
       - name: Test
         shell: pwsh
         run: dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj -c Debug
+
+  publish:
+    name: Release publish (${{ matrix.arch }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false # one architecture failing should not cancel the other
+      matrix:
+        include:
+          - arch: x64
+            platform: x64
+          - arch: arm64
+            platform: ARM64
+    env:
+      PROJECT: src/Wireless Battery Monitor Widget.csproj
+      # A fixed version: this job checks that the Release publish works; release.yml passes the real one.
+      VERSION: 0.0.0
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # Same command as the "Publish (unpackaged, self-contained)" step of release.yml: keep them in step.
+      - name: Publish (unpackaged, self-contained)
+        shell: pwsh
+        run: |
+          dotnet publish "$env:PROJECT" -c Release `
+            -p:Platform=${{ matrix.platform }} -p:RuntimeIdentifier=win-${{ matrix.arch }} `
+            -p:Portable=true -p:Version=$env:VERSION `
+            -o out/app
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = Get-ChildItem out/app -Filter *.exe
+          if (-not $exe) { throw 'No .exe in out/app' }
+          $exe | Format-Table Name, Length

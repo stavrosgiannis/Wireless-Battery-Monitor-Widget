@@ -8,6 +8,9 @@
 # Or with a tag:     git tag v1.2.0 && git push origin v1.2.0
 # The version is passed to the build as -p:Version (src/build/Versioning.targets stamps the assembly and the
 # MSIX manifest); nothing is committed, Package.appxmanifest keeps its placeholder version.
+# Releases are made only from commits on master, and only after the unit tests pass. An exact version must
+# be higher than the last v* tag. The GitHub release is created as a draft, gets its files, and is published
+# last: the in-app updater reads releases/latest, which must never be a release without its downloads.
 #
 # MSIX signing secrets (Settings → Secrets and variables → Actions):
 #   MSIX_CERT_PFX_BASE64  the code-signing PFX, base64; its subject must equal Publisher in Package.appxmanifest
@@ -62,12 +65,17 @@ jobs:
           INPUT_BUMP: ${{ inputs.bump }}
           REF_NAME: ${{ github.ref_name }}
         run: |
+          # Only commits on master are released (a tag pushed on a feature branch is refused).
+          git fetch --no-tags origin +refs/heads/master:refs/remotes/origin/master
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+            echo "::error::Commit $GITHUB_SHA is not on master. Releases are made from master only."; exit 1
+          fi
+          last=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
           if [ "$EVENT" != "workflow_dispatch" ]; then
             v="${REF_NAME#v}"
           elif [ -n "$INPUT_VERSION" ]; then
             v="${INPUT_VERSION#v}"
           else
-            last=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
             IFS=. read -r major minor patch <<< "${last#v}"
             major=${major:-0}; minor=${minor:-0}; patch=${patch:-0}
             case "${INPUT_BUMP:-patch}" in
@@ -87,11 +95,33 @@ jobs:
           if [ "$EVENT" = "workflow_dispatch" ] && git rev-parse -q --verify "refs/tags/v$v" > /dev/null; then
             echo "::error::Tag v$v already exists."; exit 1
           fi
+          # An exact version must be newer than every release, or the in-app updater would never offer it.
+          if [ "$EVENT" = "workflow_dispatch" ] && [ -n "$INPUT_VERSION" ] && [ -n "$last" ]; then
+            highest=$(printf '%s\n%s\n' "${last#v}" "$v" | sort -V | tail -n 1)
+            if [ "$v" = "${last#v}" ] || [ "$highest" != "$v" ]; then
+              echo "::error::Version $v is not higher than the last release tag $last."; exit 1
+            fi
+          fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "### Release $v" >> "$GITHUB_STEP_SUMMARY"
 
-  portable:
+  test:
     needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # Same command as the Test step of build.yml.
+      - name: Test
+        shell: pwsh
+        run: dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj -c Debug
+
+  portable:
+    needs: [version, test]
     runs-on: windows-latest
     strategy:
       fail-fast: false # one architecture failing should not cancel the other
@@ -108,7 +138,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          global-json-file: global.json
 
       - name: Publish (unpackaged, self-contained)
         shell: pwsh
@@ -133,9 +163,10 @@ jobs:
           name: zip-${{ matrix.arch }}
           path: dist/*.zip
           if-no-files-found: error
+          retention-days: 7 # only carries the files to the release job
 
   msix:
-    needs: version
+    needs: [version, test]
     runs-on: windows-latest
     strategy:
       fail-fast: false # one architecture failing should not cancel the other
@@ -159,7 +190,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         if: env.HAS_CERT == 'true'
         with:
-          dotnet-version: 10.0.x
+          global-json-file: global.json
 
       - name: Build MSIX (unsigned)
         if: env.HAS_CERT == 'true'
@@ -192,8 +223,9 @@ jobs:
           catch { throw "MSIX_CERT_PFX_BASE64 is not valid Base64 (length $($b64.Length)): $($_.Exception.Message)" }
 
           # Diagnostics (not secret): compare with the local PFX to tell a wrong secret from a pipeline fault.
+          # Nothing about the password is logged, not even its length.
           $sha = [BitConverter]::ToString([Security.Cryptography.SHA256]::HashData($bytes)) -replace '-', ''
-          Write-Host "PFX bytes=$($bytes.Length) SHA256=$sha; password length=$($pw.Length)"
+          Write-Host "PFX bytes=$($bytes.Length) SHA256=$sha"
 
           $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
           [IO.File]::WriteAllBytes($pfx, $bytes)
@@ -228,7 +260,8 @@ jobs:
             throw "MSIX has version $($packaged.Package.Identity.Version), expected $env:VERSION.0"
           }
 
-          & $signtool.FullName sign /fd SHA256 /f $pfx /p $pw $msix.FullName
+          # RFC 3161 timestamp: the signature stays valid after the certificate expires.
+          & $signtool.FullName sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f $pfx /p $pw $msix.FullName
           if ($LASTEXITCODE -ne 0) { throw "signtool failed ($LASTEXITCODE)" }
 
           New-Item -ItemType Directory -Force dist | Out-Null
@@ -249,6 +282,7 @@ jobs:
           name: msix-${{ matrix.arch }}
           path: dist/*
           if-no-files-found: error
+          retention-days: 7 # only carries the files to the release job
 
   release:
     needs: [version, portable, msix]
@@ -270,12 +304,33 @@ jobs:
       - name: List files
         run: ls -l dist
 
-      - uses: softprops/action-gh-release@v2
+      # A draft first: drafts are invisible to releases/latest (the in-app updater) and, for a new tag, the
+      # tag is only created when the release is published.
+      - id: draft
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION }}
           target_commitish: ${{ github.sha }}
           name: Wireless Battery Monitor ${{ env.VERSION }}
           body_path: .github/release-files/notes.md
           generate_release_notes: true
+          draft: true
           files: dist/*
           fail_on_unmatched_files: true
+
+      - name: Publish the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ steps.draft.outputs.id }}
+        run: |
+          set -euo pipefail
+          # Every file in dist must be on the release before it goes public.
+          expected=$(find dist -maxdepth 1 -type f | wc -l)
+          uploaded=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '[.assets[] | select(.state == "uploaded")] | length')
+          echo "Files in dist: $expected; assets on the draft release: $uploaded"
+          if [ "$uploaded" -lt "$expected" ]; then
+            echo "::error::The draft release has $uploaded assets, expected $expected; it stays a draft."; exit 1
+          fi
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false -f make_latest=true --jq '.html_url'
+

@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using Windows.Storage;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Services.Settings;
 
@@ -21,7 +21,7 @@ public sealed class LocalSettingsStore : ISettingsStore
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Settings] LocalSettings unavailable, keeping settings in memory: {ex.Message}");
+            AppLog.Warn("Settings", $"LocalSettings unavailable, keeping settings in memory: {ex.Message}");
             _values = new Dictionary<string, object>();
         }
     }
@@ -38,7 +38,7 @@ public sealed class LocalSettingsStore : ISettingsStore
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Settings] Reading '{key}' failed: {ex.Message}");
+            AppLog.Warn("Settings", $"Reading '{key}' failed: {ex.Message}");
         }
         value = default!;
         return false;
@@ -52,7 +52,7 @@ public sealed class LocalSettingsStore : ISettingsStore
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Settings] Writing '{key}' failed: {ex.Message}");
+            AppLog.Warn("Settings", $"Writing '{key}' failed: {ex.Message}");
         }
     }
 
@@ -64,7 +64,7 @@ public sealed class LocalSettingsStore : ISettingsStore
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Settings] Removing '{key}' failed: {ex.Message}");
+            AppLog.Warn("Settings", $"Removing '{key}' failed: {ex.Message}");
         }
     }
 }

@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Interop;
 
@@ -59,7 +59,7 @@ internal sealed class SystemResumeWatcher : IDisposable
         Marshal.WriteIntPtr(_subscribeParameters, Marshal.GetFunctionPointerForDelegate(_powerCallback));
         Marshal.WriteIntPtr(_subscribeParameters, nint.Size, 0);
         if (PowerRegisterSuspendResumeNotification(DEVICE_NOTIFY_CALLBACK, _subscribeParameters, out _powerRegistration) != 0)
-            Debug.WriteLine("[Resume] Suspend/resume notification unavailable");
+            AppLog.Warn("Resume", "Suspend/resume notification unavailable");
 
         var wc = new WNDCLASSEX
         {
@@ -71,7 +71,7 @@ internal sealed class SystemResumeWatcher : IDisposable
         RegisterClassEx(ref wc); // fails harmlessly if already registered
         _window = CreateWindowEx(0, WindowClassName, WindowClassName, 0, 0, 0, 0, 0, HWND_MESSAGE, 0, wc.hInstance, 0);
         if (_window == 0 || !WTSRegisterSessionNotification(_window, NOTIFY_FOR_THIS_SESSION))
-            Debug.WriteLine("[Resume] Session unlock notification unavailable");
+            AppLog.Warn("Resume", "Session unlock notification unavailable");
         // Without it the display simply counts as always on.
         if (_window != 0)
             _displayRegistration = RegisterPowerSettingNotification(_window, GUID_CONSOLE_DISPLAY_STATE, DEVICE_NOTIFY_WINDOW_HANDLE);
@@ -111,7 +111,7 @@ internal sealed class SystemResumeWatcher : IDisposable
     {
         if (_disposed || activity == Activity) return;
         Activity = activity;
-        Debug.WriteLine($"[Resume] Session locked: {activity.IsSessionLocked}, display off: {activity.IsDisplayOff}");
+        AppLog.Info("Resume", $"Session locked: {activity.IsSessionLocked}, display off: {activity.IsDisplayOff}");
         // Exceptions must not escape into native code: that would end the process.
         try
         {
@@ -119,7 +119,7 @@ internal sealed class SystemResumeWatcher : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Resume] {ex}");
+            AppLog.Error("Resume", $"{ex}");
         }
     }
 
@@ -133,7 +133,7 @@ internal sealed class SystemResumeWatcher : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Resume] {ex}");
+            AppLog.Error("Resume", $"{ex}");
         }
     }
 
