@@ -17,8 +17,12 @@ src/                             the app project: Wireless Battery Monitor Widge
 ```
 
 ```
-Program.cs, App.xaml(.cs)        entry point, composition, tray menu, app lifetime
+Program.cs, App.xaml(.cs)        entry point; App builds the container, wires windows, tray and updates, owns
+                                 start / restart / quit and the resume refresh
 Composition/
+  AppRegistration.cs             DI registration of the app services: AppSettings, NotificationService, BatteryAlerts,
+                                 DeviceReportBuilder, UpdateChecker / UpdateInstaller (HTTP clients, app folder,
+                                 package kind), UpdateService, UpdateCoordinator; the UI thread's DispatcherQueue
   ProviderRegistration.cs        DI registration of all providers + BatteryMonitor (IHidTransport once; one
                                  HidProtocolReader per HidVendors entry)
   HidVendors.cs                  every table-driven HID vendor, declared once (HidVendor: provider info, table,
@@ -75,6 +79,8 @@ UI/                              TaskbarWindow (.Placement.cs: which taskbar and
                                  content, one row / two, candidate arrangements), TaskbarWindow.Effects.cs
                                  (connect / disconnect effects, ghosts, pulse), MonitorChoice (monitor list for the dropdown),
                                  FlyoutWindow (the app window: header, tabs, placement), DeviceCard,
+                                 TrayController (tray icon, its menu and tooltip; TrayActions: what App does
+                                 for it), TrayToolTip (the tooltip text, no WinUI),
                                  Glyphs, Strings (resource lookup for code)
   Views/                         one page per tab: DevicesView ("Geräte"), GeneralView ("Allgemein";
                                  .Position/.Notifications/.System/.Compatibility.cs), AppearanceView
@@ -91,7 +97,7 @@ Services/                        app services: AppIdentity (packaged?), SingleIn
   Autostart/                     IAutostartService: StartupTaskAutostart (MSIX), RegistryAutostart (HKCU Run)
   Settings/                      ISettingsStore: LocalSettingsStore (ApplicationData LocalSettings, packaged),
                                  JsonFileSettingsStore (JSON file, unpackaged), AppSettings (+ .Values.cs, .Appearance.cs: typed
-                                 settings, defaults, Changed event, reset), SettingTypes; registered in DI by App
+                                 settings, defaults, Changed event, reset), SettingTypes; registered in DI (AppRegistration)
   Notifications/                 NotificationService (AppNotificationManager), BatteryAlertPolicy (when to
                                  notify, no UI), BatteryAlerts (applies the switches, shows them, sounds)
   Diagnostics/                   HidInventory, BluetoothInventory, DeviceReport, DeviceReportBuilder, IssueLink,
@@ -113,6 +119,8 @@ tests/ (repo root)               unit tests of the logic above (see "Tests"); Fi
   `Strings/<language>/Resources.resw` (German is the default and fallback, English the second language):
   XAML uses `x:Uid` (`Key.Property` entries), code uses `Strings.Get` / `Strings.Format`. A new string
   goes into both files.
+- The views get what they use through `GeneralViewServices` / `AppearanceViewServices` (settings, the update
+  state, the report builder, and callbacks such as the test notification or a restart), never through `App`.
 - **Composition** is the only place that names concrete providers.
 - Providers raise `DevicesChanged` on background threads; windows marshal to their dispatcher.
 - User settings go through `AppSettings`, never through `ISettingsStore` directly (see below).
@@ -162,7 +170,7 @@ debounce, merging duplicates, `AppLog`), the protocol decoders (HID++, SteelSeri
 `HidProtocolReader` against `FakeHidTransport` (no hardware), the device tables, `BatteryAlertPolicy`,
 `AppSettings` and `JsonFileSettingsStore`, pill placement math, the issue link and the update check
 (`ReleaseVersion`, `UpdateChecker` and `ReleaseInfo` against `FakeHttpHandler` with recorded GitHub answers, `UpdateService`,
-`UpdateInstaller`, the file swap of `PortableUpdate` in temporary folders, the helper's command line). The app is a WinUI exe,
+`UpdateInstaller`, the file swap of `PortableUpdate` in temporary folders, the helper's command line, `UpdateErrorText`), the tray tooltip text (`TrayToolTip`). The app is a WinUI exe,
 which a test project can't reference cleanly, so the test project compiles those source files itself
 (linked in its .csproj): a file it links must not use WinUI. Timers and clocks are injected as
 `TimeProvider` (`ReaderBatteryProvider`, `HidProtocolReader`, `BatteryAlertPolicy`), so tests drive time with
@@ -259,6 +267,12 @@ works), with no timer or retry. The start check that finds a release newer than 
 `UpdateFound` once per version (stored); the app shows a notification (master switch applies) with
 "Jetzt installieren" and "Was ist neu?" (opens `releases/tag/v<version>`), and the tray menu gets
 "Update auf X installieren" while it is newer.
+
+`UpdateCoordinator` (`Services/Updates`, created by DI, started by `App`) is the workflow around
+`UpdateService`: the notifications (found, failed, restored), "Jetzt installieren" from the notification
+and the tray, starting App Installer or the portable helper (then `QuitRequested`, which `App` answers by
+quitting), and the steps after an update (mark started, clean-up retries). `UpdateErrorText` maps an
+`UpdateInstallError` to its resource key for the notification and the settings panel.
 
 ### Self-update
 
@@ -455,7 +469,8 @@ feature band), which the workflows install via `global-json-file`; the build-too
 
 ## Data flow
 
-1. `App` builds the DI container (`AddBatteryProviders`) and resolves `BatteryMonitor`.
+1. `App` builds the DI container (`AddBatteryProviders`, `AddAppIdentityServices`, `AddAppServices`) and
+   resolves `BatteryMonitor`.
 2. `BatteryMonitor.Start()` starts every `IBatteryProvider`.
    - Event-driven providers (Bluetooth) run their own watchers.
    - HID sources implement `IBatteryReader`; `ReaderBatteryProvider` reads them at start, one read at a

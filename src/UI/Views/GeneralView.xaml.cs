@@ -1,17 +1,22 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Wireless_Battery_Monitor_Widget.Services.Diagnostics;
-using Wireless_Battery_Monitor_Widget.Services.Notifications;
 using Wireless_Battery_Monitor_Widget.Services.Settings;
 using Wireless_Battery_Monitor_Widget.Services.Updates;
 
 namespace Wireless_Battery_Monitor_Widget.UI.Views;
 
-/// <summary>What the "Allgemein" tab works with.</summary>
+/// <summary>
+/// What the "Allgemein" tab works with. Notifications come in as the two things the tab needs (whether Windows
+/// shows them, and the test notification), not as the services behind them.
+/// </summary>
+/// <param name="Updates">The update check and download, whose state the "System" panel shows.</param>
+/// <param name="NotificationsAvailable">False when Windows refused the notification registration: the tab says so.</param>
+/// <param name="ShowTestNotification">"Test senden": sends a sample notification; false if Windows did not show it.</param>
 /// <param name="Restart">Restarts the app (after a language change).</param>
 public sealed record GeneralViewServices(
-    AppSettings Settings, BatteryAlerts Alerts, NotificationService Notifications, DeviceReportBuilder Reports,
-    UpdateService Updates, Action Restart);
+    AppSettings Settings, DeviceReportBuilder Reports, UpdateService Updates,
+    bool NotificationsAvailable, Func<bool> ShowTestNotification, Action Restart);
 
 /// <summary>
 /// The "Allgemein" tab: Widget-Position, Verhalten, Benachrichtigungen, System and Kompatibilität
@@ -50,7 +55,7 @@ public sealed partial class GeneralView : UserControl
             [UpdateCheckToggle] = (() => s.CheckForUpdates, v => s.CheckForUpdates = v),
         };
         FooterText.Text = Strings.Format("GeneralFooter", DeviceReportBuilder.AppVersion);
-        NotificationsUnavailableText.Visibility = services.Notifications.IsAvailable ? Visibility.Collapsed : Visibility.Visible;
+        NotificationsUnavailableText.Visibility = services.NotificationsAvailable ? Visibility.Collapsed : Visibility.Visible;
         s.Changed += (_, _) => DispatcherQueue.TryEnqueue(Refresh);
         services.Updates.StateChanged += (_, _) => DispatcherQueue.TryEnqueue(RefreshUpdates);
         Refresh();
