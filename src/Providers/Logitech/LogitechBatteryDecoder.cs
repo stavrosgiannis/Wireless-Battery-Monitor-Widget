@@ -1,4 +1,5 @@
 using Wireless_Battery_Monitor_Widget.Core.Devices;
+using Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 
 namespace Wireless_Battery_Monitor_Widget.Providers.Logitech;
 
@@ -43,7 +44,7 @@ internal static class LogitechBatteryDecoder
                 _ => (bool?)null,
             }),
             // voltage (big endian mV), flags (bit 7 = external power connected)
-            FeatureBatteryVoltage => (PercentFromVoltage((p[0] << 8) | p[1]), (p[2] & 0x80) != 0),
+            FeatureBatteryVoltage => (LiIonCurve.Percent((p[0] << 8) | p[1]), (p[2] & 0x80) != 0),
             _ => (Invalid, null),
         };
         if (percent == Unknown) return previous is null ? null : new BatteryState(previous.Percent, charging);
@@ -68,21 +69,9 @@ internal static class LogitechBatteryDecoder
         (flags & 0x08) != 0 ? 100 : (flags & 0x04) != 0 ? 60 : (flags & 0x02) != 0 ? 20 : (flags & 0x01) != 0 ? 5 : Unknown;
 
     /// <summary>Typical single-cell Li-ion discharge curve (mV → %), as used by Logitech's own software.</summary>
-    private static int PercentFromVoltage(int millivolts)
-    {
-        ReadOnlySpan<(int Mv, int Percent)> curve =
-        [
-            (4186, 100), (4067, 90), (3989, 80), (3922, 70), (3859, 60), (3811, 50),
-            (3778, 40), (3751, 30), (3717, 20), (3671, 10), (3646, 5), (3579, 2), (3500, 0),
-        ];
-        if (millivolts >= curve[0].Mv) return 100;
-        for (int i = 1; i < curve.Length; i++)
-        {
-            if (millivolts < curve[i].Mv) continue;
-            var (hiMv, hiP) = curve[i - 1];
-            var (loMv, loP) = curve[i];
-            return loP + (millivolts - loMv) * (hiP - loP) / (hiMv - loMv);
-        }
-        return 0;
-    }
+    private static readonly VoltageCurve LiIonCurve = new(
+    [
+        (4186, 100), (4067, 90), (3989, 80), (3922, 70), (3859, 60), (3811, 50),
+        (3778, 40), (3751, 30), (3717, 20), (3671, 10), (3646, 5), (3579, 2), (3500, 0),
+    ]);
 }
