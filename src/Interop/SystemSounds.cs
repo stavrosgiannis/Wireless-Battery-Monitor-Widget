@@ -4,7 +4,7 @@ using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 namespace Wireless_Battery_Monitor_Widget.Interop;
 
 /// <summary>
-/// The Windows sounds "Gerät verbunden" / "Gerät getrennt" (Settings › Sound › sound scheme), played
+/// The Windows sounds "Device connect" / "Device disconnect" (Settings › Sound › sound scheme), played
 /// asynchronously. A sound the user set to "(none)" stays silent.
 /// </summary>
 internal static class SystemSounds

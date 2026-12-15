@@ -21,27 +21,34 @@ namespace Wireless_Battery_Monitor_Widget.Providers.PlayStation;
 /// 31. Switching would break games that read the basic report through DirectInput, so this protocol never does it:
 /// a controller in basic mode is shown without a level. The DUALSHOCK 3 sends nothing on Windows without a driver
 /// that starts it (Sony's Sixaxis driver, DsHidMini in SXS mode; in its DS4Windows mode DsHidMini shows a DUALSHOCK 4).
+/// <para>One instance per <see cref="PlayStationLayout"/>; its id is <see cref="IdOf"/> of the layout.</para>
 /// </summary>
-internal sealed class PlayStationControllerProtocol : IHidBatteryProtocol
+internal sealed class PlayStationControllerProtocol(PlayStationLayout layout) : IHidBatteryProtocol
 {
-    public const string ProtocolId = "playstation-controller";
+    /// <summary>The protocol id of a layout, which table entries name.</summary>
+    public static string IdOf(PlayStationLayout layout) => layout switch
+    {
+        PlayStationLayout.DualShock3 => "playstation-ds3",
+        PlayStationLayout.DualShock4 => "playstation-ds4",
+        PlayStationLayout.DualShock4Adapter => "playstation-ds4-adapter",
+        PlayStationLayout.DualSense => "playstation-dualsense",
+        _ => throw new ArgumentOutOfRangeException(nameof(layout)),
+    };
 
     /// <summary>Part of every classic Bluetooth HID path (the HID service class id).</summary>
     private const string BluetoothHidService = "00001124-0000-1000-8000-00805f9b34fb";
 
     private static readonly int[] DualShock3Levels = [0, 1, 25, 50, 75, 100];
 
-    public string Id => ProtocolId;
+    public string Id { get; } = IdOf(layout);
 
     public IReadOnlyList<HidQuery> Queries(DeviceDescriptor device) =>
-        [new([], r => r.Length > 0 && ReportIds(Layout(device)).Contains(r[0])) { Kind = HidQueryKind.Input }];
+        [new([], r => r.Length > 0 && ReportIds(layout).Contains(r[0])) { Kind = HidQueryKind.Input }];
 
     /// <summary>A controller in Bluetooth basic mode only reports on input; the last reading stays meanwhile.</summary>
     public bool KeepLastWhenSilent => true;
 
     public static bool IsBluetooth(string path) => path.Contains(BluetoothHidService, StringComparison.OrdinalIgnoreCase);
-
-    private static PlayStationLayout Layout(DeviceDescriptor device) => (PlayStationLayout)device.Variant;
 
     private static byte[] ReportIds(PlayStationLayout layout) => layout switch
     {
@@ -64,7 +71,6 @@ internal sealed class PlayStationControllerProtocol : IHidBatteryProtocol
     public WirelessDevice? ToDevice(DeviceDescriptor device, string path, IReadOnlyList<byte[]> replies)
     {
         var report = replies[0];
-        var layout = Layout(device);
         bool bluetooth = IsBluetooth(path);
         if (layout == PlayStationLayout.DualShock4Adapter && report.Length > 31 && (report[31] & 0x04) != 0)
             return null; // adapter without a controller
@@ -118,7 +124,7 @@ internal sealed class PlayStationControllerProtocol : IHidBatteryProtocol
 
     public byte[] Fingerprint(DeviceDescriptor device, byte[] reply)
     {
-        int offset = reply.Length > 0 ? Math.Max(BatteryOffset(Layout(device), reply[0], false), BatteryOffset(Layout(device), reply[0], true)) : -1;
+        int offset = reply.Length > 0 ? Math.Max(BatteryOffset(layout, reply[0], false), BatteryOffset(layout, reply[0], true)) : -1;
         return HidReport.Pick(reply, 0, offset);
     }
 

@@ -4,8 +4,8 @@ namespace Wireless_Battery_Monitor_Widget.Services.Updates;
 
 /// <summary>
 /// Runs the update check: once right at the start of the app (when the switch is on), and when the
-/// user presses "Jetzt prüfen", and, when the user asks for it ("Jetzt installieren"), the download of the
-/// new version (<see cref="InstallAsync"/>). Nothing is ever installed without that click. Used on the UI
+/// user presses <c>UpdateCheckNowButton</c>, and, when the user asks for it (<c>UpdateInstallButton</c>), the
+/// download of the new version (<see cref="InstallAsync"/>). Nothing is ever installed without that click. Used on the UI
 /// thread: the settings are read and written there (the awaited request continues on it).
 /// </summary>
 public sealed class UpdateService
@@ -32,7 +32,7 @@ public sealed class UpdateService
 
     /// <summary>
     /// The check at the start found a release that is newer than the app and newer than any release found
-    /// before: show the notification. Raised once per version, never for "Jetzt prüfen".
+    /// before: show the notification. Raised once per version, never for <c>UpdateCheckNowButton</c>.
     /// </summary>
     public event EventHandler<ReleaseVersion>? UpdateFound;
 
@@ -54,7 +54,7 @@ public sealed class UpdateService
 
     public bool IsChecking => _isChecking;
 
-    /// <summary>"Jetzt installieren" is offered: a newer version is known and this app can replace itself.</summary>
+    /// <summary><c>UpdateInstallButton</c> is offered: a newer version is known and this app can replace itself.</summary>
     public bool CanInstall => _installer is not null && AvailableVersion is not null;
 
     /// <summary>True while the new version is downloaded and checked.</summary>
@@ -63,7 +63,7 @@ public sealed class UpdateService
     /// <summary>Download progress 0…1 while <see cref="IsInstalling"/>; null when the size is not known yet.</summary>
     public double? InstallProgress { get; private set; }
 
-    /// <summary>Why the last "Jetzt installieren" failed; null after a success or before the first.</summary>
+    /// <summary>Why the last <c>UpdateInstallButton</c> press failed; null after a success or before the first.</summary>
     public UpdateInstallError? LastInstallError { get; private set; }
 
     /// <summary>
@@ -72,7 +72,7 @@ public sealed class UpdateService
     /// </summary>
     public event EventHandler<PreparedUpdate>? UpdateReady;
 
-    /// <summary>"Jetzt installieren" failed (<see cref="LastInstallError"/>); nothing was changed.</summary>
+    /// <summary><c>UpdateInstallButton</c> failed (<see cref="LastInstallError"/>); nothing was changed.</summary>
     public event EventHandler<UpdateInstallError>? InstallFailed;
 
     /// <summary>How the last check of this session ended; null before the first.</summary>
@@ -82,7 +82,7 @@ public sealed class UpdateService
     public Task StartAsync() =>
         _settings.CheckForUpdates && CanCheck ? RunAsync(manual: false) : Task.CompletedTask;
 
-    /// <summary>"Jetzt prüfen": checks at once, also with the automatic check switched off.</summary>
+    /// <summary><c>UpdateCheckNowButton</c>: checks at once, also with the automatic check switched off.</summary>
     public Task<UpdateCheckResult> CheckNowAsync() => RunAsync(manual: true);
 
     private Task<UpdateCheckResult> RunAsync(bool manual)
@@ -128,7 +128,7 @@ public sealed class UpdateService
     }
 
     /// <summary>
-    /// "Jetzt installieren": downloads the newer version found by the last check and raises
+    /// <c>UpdateInstallButton</c>: downloads the newer version found by the last check and raises
     /// <see cref="UpdateReady"/> or <see cref="InstallFailed"/>. A second call while it runs joins the first.
     /// </summary>
     public Task<UpdatePrepareResult> InstallAsync()
@@ -161,6 +161,8 @@ public sealed class UpdateService
         }
         catch (Exception ex)
         {
+            // The installer maps every failure it expects (network, checksum, folder, package) itself; what gets
+            // here is unexpected and could have happened in any step. "Try again later" is the safest advice.
             UpdateLog.Fail($"Install failed: {ex}");
             result = new UpdatePrepareResult(null, UpdateInstallError.DownloadFailed);
         }

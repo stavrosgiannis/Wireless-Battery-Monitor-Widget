@@ -77,6 +77,12 @@ public class LogitechBatteryDecoderTests
     [InlineData(4300, 100)] // above it
     [InlineData(3811, 50)]  // exact curve point
     [InlineData(3835, 55)]  // halfway between 3811 (50 %) and 3859 (60 %)
+    [InlineData(4185, 99)]  // just below the top, rounded down
+    [InlineData(4126, 94)]
+    [InlineData(3700, 16)]
+    [InlineData(3610, 3)]
+    [InlineData(3540, 1)]
+    [InlineData(3501, 0)]
     [InlineData(3500, 0)]   // bottom of the curve
     [InlineData(3400, 0)]   // below it
     public void BatteryVoltage_follows_the_discharge_curve(int millivolts, int expected)

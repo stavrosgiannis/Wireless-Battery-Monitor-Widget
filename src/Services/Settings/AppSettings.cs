@@ -65,7 +65,10 @@ public sealed partial class AppSettings(ISettingsStore store, IAutostartService 
         internal static readonly string[] BatteryLook =
             [LowBatteryThreshold, BatteryOrientation, BatteryColorHigh, BatteryColorMedium, BatteryColorLow];
 
-        /// <summary>Settings stored under their own key (everything but the pill position and autostart).</summary>
+        /// <summary>
+        /// Settings stored under their own key, which <see cref="ResetToDefaults"/> removes. A new key belongs here
+        /// unless it is listed in <see cref="NotSimple"/> (a test checks that every key is in exactly one).
+        /// </summary>
         internal static readonly string[] Simple =
         [
             PillMode, PillMonitor, WarnWhenNoRoom, AlwaysOnTop, HideOnHover, PillInteractive,
@@ -74,6 +77,13 @@ public sealed partial class AppSettings(ISettingsStore store, IAutostartService 
             Theme, PillStyle, PillContent, PillLayout, BatteryOrientation, BackgroundOpacity, IconSizeAuto,
             IconScale, ConnectionEffect, ConnectionSound, BatteryColorHigh, BatteryColorMedium, BatteryColorLow,
         ];
+
+        /// <summary>
+        /// Keys that are not one stored value: the pill position is stored under the older keys
+        /// <c>TaskbarPill.Anchor</c> / <c>.OffsetDip</c> / <c>.Monitor</c> and reset on its own; autostart is owned by
+        /// Windows and never reset.
+        /// </summary>
+        internal static readonly string[] NotSimple = [PillPosition, StartWithWindows];
     }
 
     // Stored separately so that the position written by earlier versions is still read.

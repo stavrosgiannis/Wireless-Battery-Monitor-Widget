@@ -8,12 +8,24 @@ namespace Wireless_Battery_Monitor_Widget.Providers.Epos;
 /// then little-endian words version 1, type 4 (request), target, payload length, CRC-8 of the payload, and the
 /// payload [group, command, values…]. Target 1 is the dongle or the cabled headset, 5 the headset behind the dongle;
 /// a reply carries target − 1. Queries used: 01 09 (dongle: headset connected?) and 12 03 (battery percent).
+/// <para>
+/// One instance per connection: <see cref="Dongle"/> asks the dongle whether the headset is there and then the
+/// headset behind it; <see cref="Cable"/> asks the cabled headset directly.
+/// </para>
 /// </summary>
 internal sealed class EposH3ProProtocol : IHidBatteryProtocol
 {
-    public const string ProtocolId = "epos-h3pro";
-    /// <summary><see cref="DeviceDescriptor.Variant"/> of the dongle (ask whether the headset is there first).</summary>
-    public const int Dongle = 1;
+    /// <summary>The headset behind its dongle.</summary>
+    public const string DongleProtocolId = "epos-h3pro-dongle";
+    /// <summary>The headset on its USB cable.</summary>
+    public const string CableProtocolId = "epos-h3pro-cable";
+
+    public static readonly EposH3ProProtocol Dongle = new(DongleProtocolId, dongle: true);
+    public static readonly EposH3ProProtocol Cable = new(CableProtocolId, dongle: false);
+
+    private readonly bool _dongle;
+
+    private EposH3ProProtocol(string id, bool dongle) => (Id, _dongle) = (id, dongle);
 
     private const byte ReportId = 0x01;
     private const ushort TargetDevice = 0x0001;
@@ -22,11 +34,11 @@ internal sealed class EposH3ProProtocol : IHidBatteryProtocol
     private static readonly (ushort Group, ushort Id) Connected = (0x01, 0x09);
     private static readonly (ushort Group, ushort Id) Battery = (0x12, 0x03);
 
-    public string Id => ProtocolId;
+    public string Id { get; }
 
     public IReadOnlyList<HidQuery> Queries(DeviceDescriptor device)
     {
-        if (device.Variant != Dongle) return [Query(TargetDevice, Battery)];
+        if (!_dongle) return [Query(TargetDevice, Battery)];
         return [Query(TargetDevice, Connected) with { StopIf = r => Frame(r) is not { Values: [not 0, ..] } }, Query(TargetHeadset, Battery)];
     }
 
@@ -70,7 +82,7 @@ internal sealed class EposH3ProProtocol : IHidBatteryProtocol
     public WirelessDevice? ToDevice(DeviceDescriptor device, string path, IReadOnlyList<byte[]> replies)
     {
         if (Frame(replies[^1]) is not { Group: 0x12 } battery) return null; // the dongle said: no headset
-        ushort expected = (ushort)((device.Variant == Dongle ? TargetHeadset : TargetDevice) - 1);
+        ushort expected = (ushort)((_dongle ? TargetHeadset : TargetDevice) - 1);
         if (battery.Target != expected || battery.Values is not [var level, ..] || level > 100) return null;
         return new WirelessDevice(path, device.Name, device.Kind, device.Connection, new BatteryState(level, null));
     }

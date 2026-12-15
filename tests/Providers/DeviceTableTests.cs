@@ -26,10 +26,13 @@ public class DeviceTableTests
         ["hyperx-cloud2"] = ["06FFBB02", "06FFBB03"], // CMD_GET_BATTERY_LEVEL, CMD_GET_BATTERY_CHARGING
         ["hyperx-alpha2"] = ["5201", "5002"],         // connection, battery
         ["corsair-void"] = ["C964"],                  // status request (Linux corsair-void: STATUS_REQUEST)
-        // ckb-next BRAGI_GET of BRAGI_BATTERY_LEVEL / BRAGI_BATTERY_STATUS / BRAGI_PID, on the device (08) or behind a receiver (09).
-        ["corsair-bragi"] = ["0008020F", "00080210", "0009020F", "00090210", "00090212"],
+        // ckb-next BRAGI_GET of BRAGI_BATTERY_LEVEL / BRAGI_BATTERY_STATUS, on the device (08); behind a receiver (09)
+        // also BRAGI_PID.
+        ["corsair-bragi"] = ["0008020F", "00080210"],
+        ["corsair-bragi-receiver"] = ["0009020F", "00090210", "00090212"],
         // HeadsetControl corsair_virtuoso_xt.hpp readProperty: the same Bragi GETs on report 02.
-        ["corsair-bragi-headset"] = ["0208020F", "02080210", "0209020F", "02090210"],
+        ["corsair-bragi-headset"] = ["0209020F", "02090210"],
+        ["corsair-bragi-headset-direct"] = ["0208020F", "02080210"],
         ["logitech-headset-g633"] = ["11FF080A"],     // HID++ battery voltage, getBatteryInfo
         ["logitech-headset-gpro"] = ["11FF060D"],
         ["logitech-headset-g533"] = ["11FF0701"],
@@ -40,9 +43,12 @@ public class DeviceTableTests
         // The same three for the PRO X 3, whose frames start with 50 23 instead of 51 (pro-x-3-lightspeed.json).
         ["logitech-centurion-x3"] = ["5023050000010003", "50230A00001100050000010104", "5023080000110003000001"],
         // HeadsetControl test_epos_h3pro_hybrid.cpp: DONGLE_CONNECTED_REQUEST, battery to the headset / over cable.
-        ["epos-h3pro"] = ["01EBFE01000400010004007A0001000900", "01EBFE0100040005000400A50012000300", "01EBFE0100040001000400A50012000300"],
+        ["epos-h3pro-dongle"] = ["01EBFE01000400010004007A0001000900", "01EBFE0100040005000400A50012000300"],
+        ["epos-h3pro-cable"] = ["01EBFE0100040001000400A50012000300"],
         ["audeze-maxwell"] = ["060780055A0300D60C00"], // HeadsetControl getBattery: D6 0C 00 to the headset
-        ["jabra-gnp"] = ["0504005A461202", "0508005A461202"], // HeadsetControl: GET STATUS/HS_BATTERY
+        // HeadsetControl: GET STATUS/HS_BATTERY to the headset behind the dongle (04) or on USB (08).
+        ["jabra-gnp-dongle"] = ["0504005A461202"],
+        ["jabra-gnp-usb"] = ["0508005A461202"],
         ["sony-inzone"] = ["020C0100FC0896C341040102" + "00A1"], // HeadsetControl getSonyBattery: GET BATTERY_INFO, transaction 2
         // openrazer / razer-battery-report: 07 80 get battery, 07 84 get charging status, per transaction id.
         ["razer"] = [.. new byte[] { 0x1F, 0x3F, 0x9F, 0xFF }.SelectMany(tid => new[] { RazerQuery(tid, 0x80), RazerQuery(tid, 0x84) })],

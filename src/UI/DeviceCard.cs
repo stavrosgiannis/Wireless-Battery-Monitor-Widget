@@ -7,8 +7,9 @@ using Wireless_Battery_Monitor_Widget.UI.Controls;
 namespace Wireless_Battery_Monitor_Widget.UI;
 
 /// <summary>
-/// One device on the "Geräte" tab: icon tile, name, "Verbunden · LIGHTSPEED" (· ⚡ Lädt), extra batteries
-/// such as "Akku in der Basis 80%", and on the right the battery icon with the level.
+/// One device on the <c>TabDevices</c> tab: icon tile, name, <c>DeviceConnected</c> · LIGHTSPEED
+/// (· ⚡ <c>DeviceCharging</c>), extra batteries such as <c>ExtraBatteryChargingSlot</c> 80%, and on the right the
+/// battery icon with the level.
 /// </summary>
 internal static class DeviceCard
 {
@@ -55,7 +56,7 @@ internal static class DeviceCard
         return card;
     }
 
-    /// <summary>"Verbunden · LIGHTSPEED", followed by "· ⚡ Lädt" while charging.</summary>
+    /// <summary><c>DeviceConnected</c> · LIGHTSPEED, followed by · ⚡ <c>DeviceCharging</c> while charging.</summary>
     private static FrameworkElement CreateDetailLine(WirelessDevice device, Styles styles)
     {
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
@@ -69,7 +70,7 @@ internal static class DeviceCard
         return line;
     }
 
-    /// <summary>"🔋 Akku in der Basis 100% · Lädt", e.g. for the spare battery in a base station's slot.</summary>
+    /// <summary>🔋 <c>ExtraBatteryChargingSlot</c> 100% · <c>DeviceCharging</c>, e.g. for the spare battery in a base station's slot.</summary>
     private static FrameworkElement CreateExtraBatteryLine(ExtraBattery extra, Styles styles)
     {
         int percent = extra.State.Percent;
@@ -80,7 +81,7 @@ internal static class DeviceCard
         return line;
     }
 
-    /// <summary>"ⓘ Modell noch nicht bestätigt", with a tooltip that asks for a report if the value looks wrong.</summary>
+    /// <summary>ⓘ <c>DeviceUnconfirmed</c>, with a tooltip (<c>DeviceUnconfirmedTooltip</c>) that asks for a report if the value looks wrong.</summary>
     private static FrameworkElement CreateUnconfirmedLine(Styles styles)
     {
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 2, 0, 0) };

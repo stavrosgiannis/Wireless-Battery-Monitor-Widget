@@ -1,6 +1,6 @@
 namespace Wireless_Battery_Monitor_Widget.Services.Settings;
 
-/// <summary>The simple settings of the "Allgemein" tab: one stored key each, with its default.</summary>
+/// <summary>The simple settings of the <c>TabGeneral</c> tab: one stored key each, with its default.</summary>
 public sealed partial class AppSettings
 {
     public const int MinLowBatteryThreshold = 5;
