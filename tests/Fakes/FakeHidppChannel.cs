@@ -10,7 +10,7 @@ namespace Wireless_Battery_Monitor_Widget.Tests.Fakes;
 /// </summary>
 internal sealed class FakeHidppChannel(string path, bool isDirect = false) : IHidppChannel
 {
-    private const byte UnifiedBatteryIndex = 0x06;
+    public const byte UnifiedBatteryIndex = 0x06;
     private const byte NameIndex = 0x03;
 
     public string Path { get; } = path;
