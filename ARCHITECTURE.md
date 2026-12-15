@@ -188,9 +188,12 @@ keys or a lookup function.
 - User settings go through `AppSettings`, never through `ISettingsStore` directly (see below).
 
 The project split enforces the WinUI boundary at compile time (the library has no WinUI to reference).
-`tests/Architecture/LayeringTests.cs` checks the rest on the compiled library: no type references
-`Microsoft.UI.*` or `Microsoft.Windows.*` (Windows App SDK), `Core` references no other namespace of the
-app, and no namespace outside `UI` references `UI`.
+`tests/Layering/LayeringTests.cs` checks the rest on the compiled library (by reflection over every type's
+signatures and the type / member tokens of its IL, so lambdas and async methods count): it references only
+the BCL and the Windows Runtime projection (no WinUI, no Windows App SDK, no new package without changing
+the test), `Core` references no other namespace of the app, `Infrastructure` only `Core`, a provider only
+`Core`, `Infrastructure`, `Providers.HidProtocols` and its own folder, and nothing outside `UI` references
+`UI`. A violation fails with the list of offending `type -> type` pairs.
 
 ## Logging
 
@@ -242,7 +245,7 @@ watch release, dispose), the shared `HidProtocolReader` and the Logitech HID++ r
 placement math, the issue link and the update check (`ReleaseVersion`, `UpdateChecker` and `ReleaseInfo`
 against `FakeHttpHandler` with recorded GitHub answers, `UpdateService`, `UpdateInstaller`, the file swap of
 `PortableUpdate` in temporary folders, the helper's command line, `UpdateErrorText`), the tray tooltip text
-(`TrayToolTip`), and the layering of the library itself (`Architecture/LayeringTests`, see "Layers and
+(`TrayToolTip`), and the layering of the library itself (`Layering/LayeringTests`, see "Layers and
 rules"). The tests see the library's internals (`InternalsVisibleTo`); a new file in the library needs no
 change to the test project. The WinUI app (`src/`) is not referenced and not tested. Timers and clocks are
 injected as `TimeProvider` (`ReaderBatteryProvider`, `BluetoothBatteryProvider`, `HidProtocolReader`,
