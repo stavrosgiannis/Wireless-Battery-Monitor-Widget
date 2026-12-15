@@ -39,10 +39,16 @@ internal sealed class FakeHidTransport : IHidTransport
             if (filters.Any(f => f.Matches(path))) onChange(new HidDeviceChange(path, false));
     }
 
-    public Task<IReadOnlyList<string>> FindAsync(HidDeviceFilter filter) =>
-        Task.FromResult<IReadOnlyList<string>>([.. _collections.Values
+    /// <summary>Number of <see cref="FindAsync"/> calls (each one a PnP enumeration on Windows).</summary>
+    public int FindCount;
+
+    public Task<IReadOnlyList<string>> FindAsync(HidDeviceFilter filter)
+    {
+        Interlocked.Increment(ref FindCount);
+        return Task.FromResult<IReadOnlyList<string>>([.. _collections.Values
             .Where(c => c.UsagePage == filter.UsagePage && c.Usage == filter.Usage && filter.Matches(c.Path))
             .Select(c => c.Path)]);
+    }
 
     public IHidConnection? TryOpen(string path, HidOpenMode mode = HidOpenMode.ReadWrite)
     {

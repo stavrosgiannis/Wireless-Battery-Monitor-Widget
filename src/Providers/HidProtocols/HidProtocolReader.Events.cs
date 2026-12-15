@@ -31,9 +31,14 @@ internal partial class HidProtocolReader
         lock (_watchGate)
         {
             if (_arrivals is not null) return;
-            _arrivals = _transport.WatchArrivals(Filters, change => Raise(new ReaderEvent.RefreshRequested(
-                $"HID {(change.Arrived ? "arrival" : "removal")} {HidPath.ProductId(change.Path):X4}", HidChangeDelay)));
+            _arrivals = _transport.WatchArrivals(Filters, change =>
+            {
+                ForgetPresence(isChange: true);
+                Raise(new ReaderEvent.RefreshRequested(
+                    $"HID {(change.Arrived ? "arrival" : "removal")} {HidPath.ProductId(change.Path):X4}", HidChangeDelay));
+            });
         }
+        ForgetPresence(isChange: false); // nothing was watched before: what was found then may be stale
     }
 
     public void StopWatching()
@@ -45,6 +50,18 @@ internal partial class HidProtocolReader
             foreach (var path in _listeners.Keys.ToList())
                 if (_listeners.TryRemove(path, out var listener)) listener.Dispose();
         }
+        ForgetPresence(isChange: false); // changes are no longer reported
+    }
+
+    /// <summary>Per path: how many reads of it are under way (normally 0 or 1).</summary>
+    private readonly ConcurrentDictionary<string, int> _readsInProgress = new(StringComparer.OrdinalIgnoreCase);
+
+    private void BeginRead(string path) => _readsInProgress.AddOrUpdate(path, 1, (_, n) => n + 1);
+
+    private void EndRead(string path)
+    {
+        if (_readsInProgress.AddOrUpdate(path, 0, (_, n) => n - 1) <= 0)
+            _readsInProgress.TryRemove(new KeyValuePair<string, int>(path, 0));
     }
 
     private void RememberReplies(string path, IHidBatteryProtocol protocol, DeviceDescriptor device, IReadOnlyList<byte[]> replies) =>
@@ -65,6 +82,7 @@ internal partial class HidProtocolReader
                 {
                     if (listener is not null) _listeners.TryRemove(new KeyValuePair<string, IDisposable>(path, listener));
                     _lastReplies.TryRemove(path, out _);
+                    ForgetPresence(isChange: true);
                     Raise(new ReaderEvent.RefreshRequested("collection lost", HidChangeDelay)); // ~2 s before PnP
                 });
                 if (listener is not null) _listeners[path] = listener;
@@ -88,6 +106,9 @@ internal partial class HidProtocolReader
         int index = Enumerable.Range(0, queries.Count).FirstOrDefault(i => queries[i].IsReply(report), -1);
         if (index >= 0)
         {
+            // Our own read of this path is under way: its listener sees the replies to our queries too, before
+            // the read has stored their fingerprints. The read reports whatever they say; no second read.
+            if (_readsInProgress.ContainsKey(path)) return;
             // Usually the answer to our own query, already known; the vendor software's queries may bring news.
             if (_lastReplies.TryGetValue(path, out var last) && index < last.Length
                 && last[index].SequenceEqual(protocol.Fingerprint(device, report)))

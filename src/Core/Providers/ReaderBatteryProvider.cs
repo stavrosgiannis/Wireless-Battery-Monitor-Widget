@@ -63,7 +63,11 @@ public sealed class ReaderBatteryProvider : IBatteryProvider
         _pollTimer = _time.CreateTimer(_ => _ = RefreshNowAsync("poll"), null, TimeSpan.Zero, _interval);
     }
 
-    public Task RefreshNowAsync() => RefreshNowAsync("manual");
+    public Task RefreshNowAsync()
+    {
+        _watching?.RescanOnNextRead(); // manual or after resume: don't trust what the watchers reported
+        return RefreshNowAsync("manual");
+    }
 
     private async Task RefreshNowAsync(string reason)
     {

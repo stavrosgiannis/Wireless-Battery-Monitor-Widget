@@ -59,18 +59,18 @@ internal partial class HidProtocolReader : IWatchingBatteryReader
     public Task<IReadOnlyList<WirelessDevice>> ReadAllAsync(CancellationToken token) => ReadAllAsync(_ => { }, token);
 
     /// <summary>
-    /// Finds the collections of every table group at once and then reads all present devices at once (each
+    /// Finds the collections of every table group at once (or takes them from the presence cache, see
+    /// HidProtocolReader.Presence.cs) and then reads all present devices at once (each
     /// collection is its own handle), so one device that is slow to answer or never does (up to the reply
     /// timeout) doesn't hold back the others. <paramref name="found"/> gets each device as soon as it is read.
     /// </summary>
     public async Task<IReadOnlyList<WirelessDevice>> ReadAllAsync(Action<WirelessDevice> found, CancellationToken token)
     {
-        var groups = await Task.WhenAll(_collections.Select(async c =>
-            (c.Devices, Paths: await _transport.FindAsync(c.Filter).ConfigureAwait(false)))).ConfigureAwait(false);
+        var paths = await FindPresentAsync().ConfigureAwait(false);
         var present = new List<(string Path, DeviceDescriptor Device)>();
-        foreach (var (devices, paths) in groups)
-            foreach (string path in paths)
-                if (Describe(devices, path) is { } device) present.Add((path, device));
+        for (int i = 0; i < _collections.Count; i++)
+            foreach (string path in paths[i])
+                if (Describe(_collections[i].Devices, path) is { } device) present.Add((path, device));
 
         var reads = await Task.WhenAll(present.Select(p => ReadAndReportAsync(p.Path, p.Device, found, token)))
             .ConfigureAwait(false);
@@ -107,10 +107,15 @@ internal partial class HidProtocolReader : IWatchingBatteryReader
     {
         var protocol = _protocols[device.Protocol];
         var queries = protocol.Queries(device);
+        BeginRead(path);
         try
         {
             using var connection = _transport.TryOpen(path, OpenModeOf(queries));
-            if (connection is null) return null;
+            if (connection is null)
+            {
+                ForgetPresence(isChange: false); // maybe gone unnoticed: the next read looks again
+                return null;
+            }
 
             var replies = new List<byte[]>();
             foreach (var template in queries)
@@ -139,7 +144,12 @@ internal partial class HidProtocolReader : IWatchingBatteryReader
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
         {
             Debug.WriteLine($"[{Info.Id}] {path}: {ex.Message}");
+            ForgetPresence(isChange: false);
             return null;
+        }
+        finally
+        {
+            EndRead(path);
         }
     }
 
