@@ -49,7 +49,7 @@ internal sealed class PnpBatteryWatch : IDisposable
 /// GATT Battery Level notifications of one BLE device, for devices whose level is not in the PnP property.
 /// Holds the device and characteristic open while subscribed; <see cref="Level"/> is the latest value.
 /// </summary>
-internal sealed class GattBatterySubscription : IDisposable
+internal sealed class GattBatterySubscription : IGattBatterySubscription
 {
     private readonly BluetoothLEDevice _device;
     private readonly GattDeviceService _service;
