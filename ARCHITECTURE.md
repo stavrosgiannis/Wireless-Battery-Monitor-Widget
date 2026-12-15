@@ -41,7 +41,11 @@ Providers/                       one self-contained folder per source
                                  StatusQueryProtocol (one query, values at fixed offsets: StatusLayout), VoltageCurve,
                                  HidProtocolReader (find, query, timeout; .Events.cs: arrivals + listeners),
                                  HidVendor (one vendor's declaration; CreateReader)
-  Bluetooth/                     endpoint watcher, PnP battery property watch / GATT notifications
+  Bluetooth/                     BluetoothBatteryProvider (scheduling: debounce, coalesced reads, watcher restart;
+                                 .Windows.cs: the app's constructor), BluetoothSnapshot + BluetoothEndpoint (pure:
+                                 grouping dual-mode endpoints, PnP-then-GATT order, clamping, property merge),
+                                 IBluetoothSource (the seam tests fake; WindowsBluetoothSource: AEP watcher, PnP
+                                 read, GATT, classification), PnP battery property watch / GATT notifications
   Logitech/                      HID++ 2.0 channel, notification parser + listeners, battery reader
                                  (.Events.cs: watchers; all HID access through an injected IHidTransport,
                                  .Windows.cs: the app's constructor with WindowsHidTransport), decoder, receiver
@@ -161,7 +165,9 @@ Tests: the test assembly points `AppLog.Default` and `UpdateLog` at a temporary 
 
 `tests/WirelessBatteryMonitor.Tests.csproj` (xUnit v3 on Microsoft.Testing.Platform, opted in by
 `global.json`) tests the logic that needs no WinUI: Core (merge, change detection, read scheduling and
-debounce, merging duplicates, `AppLog`), the protocol decoders (HID++, SteelSeries status, Bluetooth kind), the shared
+debounce, merging duplicates, `AppLog`), the protocol decoders (HID++, SteelSeries status, Bluetooth kind), the
+Bluetooth provider (`BluetoothSnapshot` / `BluetoothEndpoint`, and `BluetoothBatteryProvider` against
+`FakeBluetoothSource`: debounce, coalesced reads, watcher restart backoff, watch release, dispose), the shared
 `HidProtocolReader` and the Logitech HID++ reader (`LogitechBatteryReader` with the real `HidppChannel`,
 fed by `FakeHidppWire`) against `FakeHidTransport` (no hardware), the device tables, `BatteryAlertPolicy`,
 `AppSettings` and `JsonFileSettingsStore`, pill placement math, the issue link and the update check
@@ -169,8 +175,9 @@ fed by `FakeHidppWire`) against `FakeHidTransport` (no hardware), the device tab
 `UpdateInstaller`, the file swap of `PortableUpdate` in temporary folders, the helper's command line). The app is a WinUI exe,
 which a test project can't reference cleanly, so the test project compiles those source files itself
 (linked in its .csproj): a file it links must not use WinUI. Timers and clocks are injected as
-`TimeProvider` (`ReaderBatteryProvider`, `HidProtocolReader`, `BatteryAlertPolicy`), so tests drive time with
-`FakeTimeProvider`. It builds and runs on any OS: `dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj`.
+`TimeProvider` (`ReaderBatteryProvider`, `BluetoothBatteryProvider`, `HidProtocolReader`, `BatteryAlertPolicy`), so tests drive time with
+`FakeTimeProvider`. Not covered (WinRT, no fake possible on Linux): `WindowsBluetoothSource`, `PnpBatteryWatch`,
+`GattBatterySubscription`. It builds and runs on any OS: `dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj`.
 CI runs it after the build.
 
 Every table-driven model is covered by data, not by new test code:
@@ -552,7 +559,8 @@ so tests can run it against `FakeHidTransport`.
 **A source with its own events (another Bluetooth stack, a vendor SDK, a service)**
 
 Implement `IBatteryProvider` directly (see `BluetoothBatteryProvider`) and register it with
-`.AddProvider<T>()`.
+`.AddProvider<T>()`. Keep the platform calls behind a small interface (like `IBluetoothSource`) and take a `TimeProvider`, so
+the scheduling can be tested with fakes.
 
 **A new device of a supported vendor**
 

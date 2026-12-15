@@ -42,6 +42,12 @@
     <Compile Include="..\src\Infrastructure\Hid\IHidTransport.cs" LinkBase="App\Infrastructure" />
     <Compile Include="..\src\Providers\HidProtocols\*.cs" LinkBase="App\Providers\HidProtocols" />
     <Compile Include="..\src\Providers\Bluetooth\BluetoothKindClassifier.cs" LinkBase="App\Providers" />
+    <!-- The Bluetooth provider on its WinRT-free seam (WindowsBluetoothSource, the watches and the app's
+         constructor in BluetoothBatteryProvider.Windows.cs stay out). -->
+    <Compile Include="..\src\Providers\Bluetooth\BluetoothBatteryProvider.cs" LinkBase="App\Providers" />
+    <Compile Include="..\src\Providers\Bluetooth\BluetoothEndpoint.cs" LinkBase="App\Providers" />
+    <Compile Include="..\src\Providers\Bluetooth\BluetoothSnapshot.cs" LinkBase="App\Providers" />
+    <Compile Include="..\src\Providers\Bluetooth\IBluetoothSource.cs" LinkBase="App\Providers" />
     <Compile Include="..\src\Providers\Logitech\LogitechBatteryDecoder.cs" LinkBase="App\Providers" />
     <Compile Include="..\src\Providers\Logitech\HidppNotification.cs" LinkBase="App\Providers" />
     <Compile Include="..\src\Providers\Logitech\IHidppChannel.cs" LinkBase="App\Providers" />
