@@ -12,6 +12,7 @@ and repository-level files stay at the root.
 
 ```
 Wireless Battery Monitor Widget.slnx  solution (app, library, tests); global.json pins the SDK floor and opts `dotnet test` into Microsoft.Testing.Platform
+Directory.Build.props, .editorconfig  build settings and code style of every project (see "Build settings and code style")
 src/                             the app project (WinUI exe): Wireless Battery Monitor Widget.csproj, Package.appxmanifest,
                                  app.manifest, Assets/ (icons; Source/: SVG sources + export.py), Properties/,
                                  build/Versioning.targets, Strings/, and the WinUI / Win32 code below
@@ -167,6 +168,36 @@ worth testing, split the logic out into the library and leave the WinUI part thi
 `PillActivity` / `TaskbarWindow`, `TaskbarFreeSpace` / `TaskbarOccupancy` do); strings come in as resource
 keys or a lookup function.
 
+## Build settings and code style
+
+`Directory.Build.props` (repository root) holds what every project shares: `Nullable`, `ImplicitUsings`,
+the .NET analyzers at `AnalysisLevel` `latest-recommended`, `EnforceCodeStyleInBuild` (the IDE rules that
+`.editorconfig` sets to warning run in the build too) and `GenerateDocumentationFile` (IDE0005, unused
+usings, needs it; it also checks every `cref` and `paramref` of the doc comments). **Warnings are errors**
+(`TreatWarningsAsErrors`) in the library and the tests, so the Linux build of the tests is as strict as CI.
+NuGet audit warnings (NU1901-NU1904, a new advisory for a package) stay warnings, so a published advisory
+does not break every build at once. The app project turns warnings-as-errors and the documentation file off
+again: it builds only on Windows, so its warnings are seen on CI only; they stay visible in the build log
+without failing it (to be turned on once that log is clean), and no XML file ends up in the MSIX or the ZIP.
+
+`.editorconfig` describes the style the code already has: 4 spaces (2 in XML, JSON and YAML files), UTF-8
+without BOM, a final newline, line endings left to `.gitattributes`; usings outside the namespace with
+`System.*` first; file-scoped namespaces (a suggestion: a few WinUI code-behind files still use blocks);
+private fields `_camelCase`, mutable private static fields `s_camelCase`, constants and static readonly
+fields PascalCase; no `this.`, `int` not `Int32`. `var`, braces around one-line guards and expression bodies
+are left to judgment (no rule). The build enforces naming (IDE1006), unused usings (IDE0005) and using
+placement (IDE0065). Analyzer rules that do not fit are turned off there with the reason: CA1707
+(underscores: the root namespace and the sentence-style test names), CA1716 (`ISettingsStore.Set`, C# only),
+CA1000 (`ValueList<T>.Empty`), CS1591 / CS1573 (doc comments describe what needs describing, not every
+member or parameter). A single justified exception is a `[SuppressMessage]` on the type, with the reason
+(`UpdateChecker`, `LogitechBatteryReader`: CA1001). Text meant for the device report or a log is formatted
+with `CultureInfo.InvariantCulture` (CA1305), so it reads the same on a German and an English Windows.
+
+`dotnet format <project> --verify-no-changes` (library and tests; the app project needs the Windows
+tooling to load, `dotnet format whitespace --folder . --verify-no-changes` checks its whitespace on any OS)
+reports what the build does not: whitespace, the order of the usings, the BOM, `this.` and `Int32`.
+`dotnet format <project>` fixes it.
+
 ## Layers and rules
 
 - **Core** defines the model and the provider contract. It references neither WinUI nor a vendor, nor any
@@ -252,6 +283,11 @@ injected as `TimeProvider` (`ReaderBatteryProvider`, `BluetoothBatteryProvider`,
 `BatteryAlertPolicy`), so tests drive time with `FakeTimeProvider`. Not covered (WinRT, no fake possible on
 Linux): `WindowsBluetoothSource`, `PnpBatteryWatch`, `GattBatterySubscription`, `WindowsHidTransport`. It builds
 and runs on any OS: `dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj`. CI runs it after the build.
+Code coverage comes from `Microsoft.Testing.Extensions.CodeCoverage` (off unless asked for):
+`dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj --coverage --coverage-output-format cobertura
+--results-directory TestResults` writes a Cobertura file of the library (the test assembly is left out). The
+test exe started directly (`dotnet WirelessBatteryMonitor.Tests.dll`) uses xUnit's own console runner, which
+has no coverage option: go through `dotnet test`.
 
 Every table-driven model is covered by data, not by new test code:
 
