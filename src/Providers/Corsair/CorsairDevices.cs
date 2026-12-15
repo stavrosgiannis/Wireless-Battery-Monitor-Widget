@@ -14,7 +14,7 @@ internal static class CorsairDevices
 {
     public const ushort VendorId = 0x1B1C;
 
-    public static readonly IReadOnlyList<IHidBatteryProtocol> Protocols = [new CorsairVoidProtocol(), new CorsairBragiProtocol(), CorsairBragiProtocol.Headset()];
+    public static readonly IReadOnlyList<IHidBatteryProtocol> Protocols = [new CorsairVoidProtocol(), .. CorsairBragiProtocol.All];
 
     private static readonly ushort[] VoidProductIds =
     [
@@ -66,14 +66,13 @@ internal static class CorsairDevices
         .. VoidProductIds.Select(pid => new DeviceDescriptor(VendorId, pid, "Corsair Void Wireless", DeviceKind.Headphones,
             CorsairVoidProtocol.ProtocolId, 0xFFC5, 0x0001)),
         .. BragiWireless.Select(d => new DeviceDescriptor(VendorId, d.ProductId, d.Name, d.Kind,
-            CorsairBragiProtocol.ProtocolId, BragiUsagePage, BragiUsage) { Connection = ConnectionType.UsbCable }),
+            CorsairBragiProtocol.DeviceProtocolId, BragiUsagePage, BragiUsage) { Connection = ConnectionType.UsbCable }),
         // The kind is a guess until the receiver says which device is behind it (most Slipstream devices are mice).
         .. BragiReceivers.Select(r => new DeviceDescriptor(VendorId, r.ProductId, r.Name, DeviceKind.Mouse,
-            CorsairBragiProtocol.ProtocolId, BragiUsagePage, BragiUsage) { Variant = CorsairBragiProtocol.ReceiverChild }),
+            CorsairBragiProtocol.ReceiverProtocolId, BragiUsagePage, BragiUsage)),
         .. BragiHeadsets.Select(h => new DeviceDescriptor(VendorId, h.ProductId, h.Name, DeviceKind.Headphones,
-            CorsairBragiProtocol.HeadsetProtocolId, BragiUsagePage, BragiUsage)
+            h.Self ? CorsairBragiProtocol.HeadsetDirectProtocolId : CorsairBragiProtocol.HeadsetProtocolId, BragiUsagePage, BragiUsage)
         {
-            Variant = h.Self ? 0 : CorsairBragiProtocol.ReceiverChild,
             Connection = h.Wired ? ConnectionType.UsbCable : ConnectionType.UsbReceiver,
         }),
     ];

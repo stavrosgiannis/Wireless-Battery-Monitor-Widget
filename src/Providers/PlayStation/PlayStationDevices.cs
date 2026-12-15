@@ -16,7 +16,8 @@ internal static class PlayStationDevices
     public const ushort Joystick = 0x0004;
     public const string AdapterName = "DUALSHOCK 4 USB Wireless Adaptor";
 
-    public static readonly IReadOnlyList<IHidBatteryProtocol> Protocols = [new PlayStationControllerProtocol()];
+    public static readonly IReadOnlyList<IHidBatteryProtocol> Protocols =
+        [.. Enum.GetValues<PlayStationLayout>().Select(layout => new PlayStationControllerProtocol(layout))];
 
     public static readonly IReadOnlyList<DeviceDescriptor> Table =
     [
@@ -42,14 +43,13 @@ internal static class PlayStationDevices
     };
 
     private static DeviceDescriptor Pad(ushort productId, string name, PlayStationLayout layout, ushort usage = GamePad) =>
-        new(VendorId, productId, name, DeviceKind.Gamepad, PlayStationControllerProtocol.ProtocolId, GenericDesktop, usage)
+        new(VendorId, productId, name, DeviceKind.Gamepad, PlayStationControllerProtocol.IdOf(layout), GenericDesktop, usage)
         {
-            Variant = (int)layout,
             Connection = layout == PlayStationLayout.DualShock4Adapter ? ConnectionType.UsbReceiver : ConnectionType.UsbCable,
         };
 }
 
-/// <summary>Which input report layout a table entry streams (<see cref="DeviceDescriptor.Variant"/>).</summary>
+/// <summary>Which input report layout a table entry streams; one <see cref="PlayStationControllerProtocol"/> each.</summary>
 internal enum PlayStationLayout
 {
     DualShock3,

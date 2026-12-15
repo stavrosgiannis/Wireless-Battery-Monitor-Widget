@@ -511,7 +511,9 @@ events.
    keeps a sleeping device's last reading while its collection is present; a `UsbCable` reading hides the
    reading of the same device behind its receiver.
 3. Add the device table (`<Vendor>Devices.cs`): `Table` (one `DeviceDescriptor` per product id and
-   collection: name, kind, protocol id, usage page / usage, `SupportLevel`) and `Protocols`.
+   collection: name, kind, protocol id, usage page / usage, `SupportLevel`) and `Protocols`. Models that differ
+   in how they are asked (report layout, address behind a receiver or on the cable) get one protocol instance
+   each, with its own id (e.g. `JabraGnpProtocol.Dongle` / `.Usb`); a table entry carries no protocol-specific data.
 4. Add one `HidVendor` to `Composition/HidVendors.All`: `ProviderInfo` (id, name, capabilities), `Table`,
    `Protocols`, safety poll, search family and keywords. That is the whole declaration: the app registers a
    `HidProtocolReader` for it, and `DeviceCatalog.HidTables` (query test, safety tests) and

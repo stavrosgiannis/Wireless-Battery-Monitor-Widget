@@ -4,7 +4,9 @@ namespace Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 
 /// <summary>
 /// One supported product in a vendor's device table: which HID collection to talk to and which
-/// <see cref="IHidBatteryProtocol"/> reads it. A new model of a known protocol is one more entry.
+/// <see cref="IHidBatteryProtocol"/> reads it. A new model of a known protocol is one more entry. What differs
+/// between models of one protocol (report layout, address, receiver or cable) is a protocol instance of its own
+/// with its own id, so an entry carries no protocol-specific data.
 /// </summary>
 /// <param name="ProductId">USB product id of the collection's device (dongle or base station for wireless products).</param>
 /// <param name="Name">Display name of the wireless device behind it.</param>
@@ -22,9 +24,6 @@ internal sealed record DeviceDescriptor(
     ushort Usage,
     SupportLevel Support = SupportLevel.Untested)
 {
-    /// <summary>Protocol-specific variant (a report layout, a transaction id, …); 0 when the protocol has none.</summary>
-    public int Variant { get; init; }
-
     /// <summary>How the wireless device reaches the collection: a USB receiver (default) or a base station.</summary>
     public ConnectionType Connection { get; init; } = ConnectionType.UsbReceiver;
 }
