@@ -46,6 +46,11 @@
     <Compile Include="..\src\Providers\Logitech\HidppNotification.cs" LinkBase="App\Providers" />
     <Compile Include="..\src\Providers\Logitech\IHidppChannel.cs" LinkBase="App\Providers" />
     <Compile Include="..\src\Providers\Logitech\HidppEndpointReader.cs" LinkBase="App\Providers" />
+    <Compile Include="..\src\Providers\Logitech\HidppChannel.cs" LinkBase="App\Providers" />
+    <Compile Include="..\src\Providers\Logitech\HidppListeners.cs" LinkBase="App\Providers" />
+    <!-- The HID++ reader on an injected transport (the app passes the real one from the container). -->
+    <Compile Include="..\src\Providers\Logitech\LogitechBatteryReader.cs" LinkBase="App\Providers" />
+    <Compile Include="..\src\Providers\Logitech\LogitechBatteryReader.Events.cs" LinkBase="App\Providers" />
     <Compile Include="..\src\Providers\Logitech\LogitechDevices.cs" LinkBase="App\Providers" />
     <Compile Include="..\src\Providers\SteelSeries\SteelSeriesDevices.cs" LinkBase="App\Providers" />
     <Compile Include="..\src\Providers\SteelSeries\SteelSeriesNovaProProtocol.cs" LinkBase="App\Providers" />
