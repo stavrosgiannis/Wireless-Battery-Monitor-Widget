@@ -11,7 +11,7 @@ using Wireless_Battery_Monitor_Widget.Providers.Razer;
 using Wireless_Battery_Monitor_Widget.Providers.Sony;
 using Wireless_Battery_Monitor_Widget.Providers.SteelSeries;
 
-namespace Wireless_Battery_Monitor_Widget.Composition;
+namespace Wireless_Battery_Monitor_Widget.Catalog;
 
 /// <summary>
 /// Every table-driven HID vendor, declared once. <c>ProviderRegistration</c> turns each entry into a

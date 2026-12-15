@@ -1,4 +1,4 @@
-namespace Wireless_Battery_Monitor_Widget.UI;
+namespace Wireless_Battery_Monitor_Widget.Services.Settings;
 
 public enum TaskbarEdge
 {

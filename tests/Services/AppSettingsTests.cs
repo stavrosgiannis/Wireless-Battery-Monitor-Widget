@@ -2,7 +2,6 @@ using Windows.ApplicationModel;
 using Windows.UI;
 using Wireless_Battery_Monitor_Widget.Services.Settings;
 using Wireless_Battery_Monitor_Widget.Tests.Fakes;
-using Wireless_Battery_Monitor_Widget.UI;
 
 namespace Wireless_Battery_Monitor_Widget.Tests.Services;
 

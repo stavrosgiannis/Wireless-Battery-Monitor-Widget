@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Wireless_Battery_Monitor_Widget.Services.Settings;
 
 namespace Wireless_Battery_Monitor_Widget.UI.Controls;
 

@@ -1,6 +1,5 @@
 using System.Globalization;
 using Windows.UI;
-using Wireless_Battery_Monitor_Widget.UI.Controls;
 
 namespace Wireless_Battery_Monitor_Widget.Services.Settings;
 

@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Wireless_Battery_Monitor_Widget.Core.Devices;
 using Wireless_Battery_Monitor_Widget.UI.Controls;
+using Wireless_Battery_Monitor_Widget.Services.Settings;
 
 namespace Wireless_Battery_Monitor_Widget.UI;
 

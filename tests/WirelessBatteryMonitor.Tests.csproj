@@ -36,8 +36,7 @@
   <!-- The code under test, compiled into this assembly (so internal types are visible too). -->
   <ItemGroup>
     <Compile Include="..\src\Core\**\*.cs" LinkBase="App\Core" />
-    <Compile Include="..\src\Composition\DeviceCatalog.cs" LinkBase="App\Composition" />
-    <Compile Include="..\src\Composition\HidVendors.cs" LinkBase="App\Composition" />
+    <Compile Include="..\src\Catalog\*.cs" LinkBase="App\Catalog" />
     <Compile Include="..\src\Infrastructure\Hid\HidDeviceFilter.cs" LinkBase="App\Infrastructure" />
     <Compile Include="..\src\Infrastructure\Hid\IHidTransport.cs" LinkBase="App\Infrastructure" />
     <Compile Include="..\src\Providers\HidProtocols\*.cs" LinkBase="App\Providers\HidProtocols" />
@@ -83,12 +82,12 @@
     <Compile Include="..\src\Services\Settings\ISettingsStore.cs" LinkBase="App\Services" />
     <Compile Include="..\src\Services\Settings\JsonFileSettingsStore.cs" LinkBase="App\Services" />
     <Compile Include="..\src\Services\Settings\SettingTypes.cs" LinkBase="App\Services" />
+    <Compile Include="..\src\Services\Settings\BatteryLevels.cs" LinkBase="App\Services" />
+    <Compile Include="..\src\Services\Settings\BatteryLook.cs" LinkBase="App\Services" />
+    <Compile Include="..\src\Services\Settings\TaskbarPillPosition.cs" LinkBase="App\Services" />
     <!-- UpdateCoordinator shows notifications and starts processes (WinUI, Strings): not under test. -->
     <Compile Include="..\src\Services\Updates\*.cs" Exclude="..\src\Services\Updates\UpdateCoordinator.cs" LinkBase="App\Services\Updates" />
-    <Compile Include="..\src\UI\Controls\BatteryLevels.cs" LinkBase="App\UI" />
-    <Compile Include="..\src\UI\Controls\BatteryLook.cs" LinkBase="App\UI" />
     <Compile Include="..\src\UI\TaskbarFreeSpace.cs" LinkBase="App\UI" />
-    <Compile Include="..\src\UI\TaskbarPillPosition.cs" LinkBase="App\UI" />
     <Compile Include="..\src\UI\TrayToolTip.cs" LinkBase="App\UI" />
     <Compile Include="..\src\UI\PillActivity.cs" LinkBase="App\UI" />
     <Compile Include="..\src\Interop\SystemActivity.cs" LinkBase="App\Interop" />

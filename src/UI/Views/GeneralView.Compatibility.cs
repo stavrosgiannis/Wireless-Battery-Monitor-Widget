@@ -1,7 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.ApplicationModel.DataTransfer;
-using Wireless_Battery_Monitor_Widget.Composition;
+using Wireless_Battery_Monitor_Widget.Catalog;
 using Wireless_Battery_Monitor_Widget.Services.Diagnostics;
 using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 

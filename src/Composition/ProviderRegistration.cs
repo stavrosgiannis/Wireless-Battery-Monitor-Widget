@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Wireless_Battery_Monitor_Widget.Core;
 using Wireless_Battery_Monitor_Widget.Core.Providers;
 using Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
+using Wireless_Battery_Monitor_Widget.Catalog;
 using Wireless_Battery_Monitor_Widget.Providers.Bluetooth;
 using Wireless_Battery_Monitor_Widget.Providers.Xbox;
 using Wireless_Battery_Monitor_Widget.Providers.Logitech;

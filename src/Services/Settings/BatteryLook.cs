@@ -1,6 +1,6 @@
 using Windows.UI;
 
-namespace Wireless_Battery_Monitor_Widget.UI.Controls;
+namespace Wireless_Battery_Monitor_Widget.Services.Settings;
 
 /// <summary>
 /// The user's battery level colors (<c>ColorsLabel</c>): high (above the warning threshold), medium (at
