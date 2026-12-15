@@ -19,10 +19,14 @@ src/                             the app project: Wireless Battery Monitor Widge
 ```
 Program.cs, App.xaml(.cs)        entry point, composition, tray menu, app lifetime
 Composition/
-  ProviderRegistration.cs        DI registration of all providers + BatteryMonitor
+  ProviderRegistration.cs        DI registration of all providers + BatteryMonitor (IHidTransport once; one
+                                 HidProtocolReader per HidVendors entry)
+  HidVendors.cs                  every table-driven HID vendor, declared once (HidVendor: provider info, table,
+                                 protocols, poll, search family + keywords)
   PackagingRegistration.cs       settings store + autostart for packaged / unpackaged (see "Packaging")
   DeviceCatalog.cs               HidTables (every table-driven device table + its protocols) and the
-                                 supported device families for the compatibility search (from those tables)
+                                 supported device families for the compatibility search, both derived from
+                                 HidVendors (plus the Logitech HID++, Xbox and Bluetooth families)
 Core/                            no WinUI, no vendor knowledge
   Devices/                       WirelessDevice, BatteryState, ExtraBattery, DeviceKind, ConnectionType
   Providers/                     IBatteryProvider, IBatteryReader, IWatchingBatteryReader + ReaderEvent,
@@ -35,27 +39,28 @@ Providers/                       one self-contained folder per source
   HidProtocols/                  shared table-driven HID reader: DeviceDescriptor (one table entry, SupportLevel),
                                  IHidBatteryProtocol (queries + reply decoding, pure; HidQuery, HidReport),
                                  StatusQueryProtocol (one query, values at fixed offsets: StatusLayout), VoltageCurve,
-                                 HidProtocolReader (find, query, timeout; .Events.cs: arrivals + listeners)
+                                 HidProtocolReader (find, query, timeout; .Events.cs: arrivals + listeners),
+                                 HidVendor (one vendor's declaration; CreateReader)
   Bluetooth/                     endpoint watcher, PnP battery property watch / GATT notifications
   Logitech/                      HID++ 2.0 channel, notification parser + listeners, battery reader
                                  (.Events.cs: watchers), decoder, receiver table; Bluetooth LE devices through
                                  their HID++ collection FF43 / 0202 (LogitechDevices.BleReports, Bluetooth paths only)
   SteelSeries/                   device table + protocols (SteelSeriesDevices: Arctis / Nova layouts), Nova Pro
-                                 protocol and its reply decoder (SteelSeriesStatus), GameBuds protocol, reader
-  HyperX/, Corsair/              device table, protocols, reader (same pattern); Corsair holds the Void headsets
+                                 protocol and its reply decoder (SteelSeriesStatus), GameBuds protocol
+  HyperX/, Corsair/              device table, protocols (same pattern); Corsair holds the Void headsets
                                  and the Bragi mice / keyboards (CorsairBragiProtocol: property queries, receiver
                                  child 1 named by the product id it reports)
-  Epos/, Audeze/, Jabra/         device table, protocol, reader (EPOS: CRC-8 frames; Audeze: polled input reports,
+  Epos/, Audeze/, Jabra/         device table, protocol (EPOS: CRC-8 frames; Audeze: polled input reports,
                                  HidQueryKind.PolledInput; Jabra: GN protocol with a fixed sequence number)
-  Sony/                          SonyDevices + SonyInzoneProtocol (vendor HCI over HID, fixed transaction id), reader
+  Sony/                          SonyDevices + SonyInzoneProtocol (vendor HCI over HID, fixed transaction id)
   PlayStation/                   PlayStationDevices + PlayStationControllerProtocol: the battery byte of the streamed
                                  gamepad reports (HidQueryKind.Input: nothing sent, no listener, polled every 30 s)
   Xbox/                          XboxBatteryReader over IXInput (XInputNative: xinput1_4.dll, ordinal 108 for VID/PID);
                                  plain reader, polled every 60 s
   Razer/                         RazerDevices (model list: transaction id, reply delay, charging query) +
-                                 RazerProtocol (90-byte feature reports on the mouse collection), reader
+                                 RazerProtocol (90-byte feature reports on the mouse collection)
   Logitech/ (headsets)           LogitechHeadsetDevices + LogitechHeadsetProtocol (HID++ at a fixed feature index,
-                                 voltage curve per model), LogitechHeadsetReader
+                                 voltage curve per model); provider "logitech-headsets", search family "logitech"
 Infrastructure/Hid/              shared HID transport: IHidTransport / IHidConnection (the seam tests fake),
                                  WindowsHidTransport (the real one), HidDevice (overlapped I/O; features-only handles
                                  for mouse / keyboard collections), HidDeviceFilter
@@ -507,12 +512,12 @@ events.
    reading of the same device behind its receiver.
 3. Add the device table (`<Vendor>Devices.cs`): `Table` (one `DeviceDescriptor` per product id and
    collection: name, kind, protocol id, usage page / usage, `SupportLevel`) and `Protocols`.
-4. Add the reader: `internal sealed class <Vendor>BatteryReader() : HidProtocolReader(info, Table, Protocols,
-   WindowsHidTransport.Instance, safetyPollInterval)` (see `SteelSeriesBatteryReader`).
-5. Register it in `Composition/ProviderRegistration.cs` (`.AddReader<VendorBatteryReader>()`), add the table
-   to `DeviceCatalog.HidTables` and a family to `DeviceCatalog.Families` (+ its `Catalog_<id>_Title` /
-   `_Detail` texts in both .resw files).
-6. Tests: link the protocol and table files in `tests/WirelessBatteryMonitor.Tests.csproj`, add one fixture per
+4. Add one `HidVendor` to `Composition/HidVendors.All`: `ProviderInfo` (id, name, capabilities), `Table`,
+   `Protocols`, safety poll, search family and keywords. That is the whole declaration: the app registers a
+   `HidProtocolReader` for it, and `DeviceCatalog.HidTables` (query test, safety tests) and
+   `DeviceCatalog.Families` come from the same list. A new family needs its `Catalog_<id>_Title` / `_Detail`
+   texts in both .resw files.
+5. Tests: link the protocol and table files in `tests/WirelessBatteryMonitor.Tests.csproj`, add one fixture per
    model under `tests/Fixtures/<Vendor>/`, and add the reviewed status request to `DeviceTableTests.KnownQueries`.
 
 Nothing in `Core` or `UI` changes. Extra batteries go into `ExtraBatteries` (add an `ExtraBatteryKind` + its
