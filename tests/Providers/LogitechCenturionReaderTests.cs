@@ -23,7 +23,7 @@ public class LogitechCenturionReaderTests
 
     private HidProtocolReader CreateReader()
     {
-        var reader = new HidProtocolReader(new ProviderInfo("test", "Test", ProviderCapabilities.None),
+        var reader = new HidProtocolReader(new ProviderInfo("test", "Test"),
             LogitechHeadsetDevices.Table, LogitechHeadsetDevices.Protocols, _transport, TimeSpan.FromSeconds(60), time: _time);
         reader.Changed += (_, e) => _events.Add(e);
         return reader;

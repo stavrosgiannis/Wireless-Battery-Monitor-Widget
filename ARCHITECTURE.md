@@ -73,7 +73,7 @@ Services/                        what needs the Windows App SDK or the UI thread
 Core/                            no vendor knowledge
   Devices/                       WirelessDevice, BatteryState, ExtraBattery, DeviceKind, ConnectionType
   Providers/                     IBatteryProvider, IBatteryReader, IWatchingBatteryReader + ReaderEvent,
-                                 ProviderInfo/Capabilities, ReaderBatteryProvider (events, debounce,
+                                 ProviderInfo, ReaderBatteryProvider (events, debounce,
                                  safety poll, change detection for readers)
   Diagnostics/AppLog.cs          the app's log file (see "Logging"), LogLevel
   BatteryMonitor.cs              merges all providers: dedup by id and by kind + name across providers, sort
@@ -625,7 +625,7 @@ events.
    collection: name, kind, protocol id, usage page / usage, `SupportLevel`) and `Protocols`. Models that differ
    in how they are asked (report layout, address behind a receiver or on the cable) get one protocol instance
    each, with its own id (e.g. `JabraGnpProtocol.Dongle` / `.Usb`); a table entry carries no protocol-specific data.
-4. Add one `HidVendor` to `Catalog/HidVendors.All`: `ProviderInfo` (id, name, capabilities), `Table`,
+4. Add one `HidVendor` to `Catalog/HidVendors.All`: `ProviderInfo` (id, name), `Table`,
    `Protocols`, safety poll, search family and keywords. That is the whole declaration: the app registers a
    `HidProtocolReader` for it, and `DeviceCatalog.HidTables` (query test, safety tests) and
    `DeviceCatalog.Families` come from the same list. A new family needs its `Catalog_<id>_Title` / `_Detail`

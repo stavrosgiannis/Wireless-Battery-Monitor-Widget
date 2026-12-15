@@ -19,7 +19,7 @@ public class PolledInputReaderTests
     }
 
     private static HidProtocolReader Reader(FakeHidTransport transport) =>
-        new(new ProviderInfo("audeze", "Audeze", ProviderCapabilities.None),
+        new(new ProviderInfo("audeze", "Audeze"),
             Wireless_Battery_Monitor_Widget.Providers.Audeze.AudezeDevices.Table,
             Wireless_Battery_Monitor_Widget.Providers.Audeze.AudezeDevices.Protocols, transport, TimeSpan.FromMinutes(1));
 

@@ -20,7 +20,7 @@ internal sealed partial class XboxBatteryReader(IXInput xinput) : IBatteryReader
     private const byte BatteryDisconnected = 0;
     private const byte BatteryWired = 1;
 
-    public ProviderInfo Info { get; } = new("xbox", "Xbox (XInput)", ProviderCapabilities.None);
+    public ProviderInfo Info { get; } = new("xbox", "Xbox (XInput)");
 
     public Task<IReadOnlyList<WirelessDevice>> ReadAllAsync(CancellationToken token)
     {

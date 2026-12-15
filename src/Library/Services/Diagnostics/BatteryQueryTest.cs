@@ -26,7 +26,7 @@ internal static class BatteryQueryTest
         foreach (var (vendor, devices, protocols) in DeviceCatalog.HidTables)
         {
             var recorder = new RecordingTransport(transport);
-            var reader = new HidProtocolReader(new ProviderInfo($"test-{vendor}", vendor, ProviderCapabilities.None),
+            var reader = new HidProtocolReader(new ProviderInfo($"test-{vendor}", vendor),
                 devices, protocols, recorder, TimeSpan.FromMinutes(1), replyTimeout);
             IReadOnlyList<WirelessDevice> read;
             try

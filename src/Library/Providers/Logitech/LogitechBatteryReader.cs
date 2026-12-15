@@ -28,8 +28,7 @@ internal sealed partial class LogitechBatteryReader : IWatchingBatteryReader
     /// <summary>Receiver-slot ids hidden behind their cable entry; replaced (never mutated) by each read.</summary>
     private volatile HashSet<string> _hiddenDuplicates = [];
 
-    public ProviderInfo Info { get; } = new("logitech", "Logitech HID++",
-        ProviderCapabilities.ChargingState | ProviderCapabilities.ConnectionEvents);
+    public ProviderInfo Info { get; } = new("logitech", "Logitech HID++");
 
     public Task<IReadOnlyList<WirelessDevice>> ReadAllAsync(CancellationToken token) => ReadAllAsync(_ => { }, token);
 

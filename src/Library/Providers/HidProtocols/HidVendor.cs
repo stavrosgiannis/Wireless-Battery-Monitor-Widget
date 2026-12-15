@@ -10,7 +10,7 @@ namespace Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 /// declaration of a vendor; registration, the query test and the search are derived from it, so a vendor
 /// can't be read by the app without its queries being reviewed.
 /// </summary>
-/// <param name="Info">The provider's id (logs, <c>BatteryMonitor.Providers</c>), display name and capabilities.</param>
+/// <param name="Info">The provider's id (logs, <c>BatteryMonitor.Providers</c>) and display name.</param>
 /// <param name="Table">One <see cref="DeviceDescriptor"/> per product id and collection.</param>
 /// <param name="Protocols">A protocol for every <see cref="DeviceDescriptor.Protocol"/> in <paramref name="Table"/>.</param>
 /// <param name="PollInterval">The reader's safety poll (short for devices that push nothing).</param>
