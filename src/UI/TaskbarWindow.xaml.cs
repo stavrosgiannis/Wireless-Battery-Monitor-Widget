@@ -44,6 +44,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
         private bool _hasContent;
         private bool _isVisible;
         private bool _isClosed;
+        private SystemActivity _system; // session locked / display off: see SetSystemActivity
 
         /// <param name="onSegmentClick">Called with the pill's screen bounds when it is clicked (opens the flyout above it).</param>
         /// <param name="isQuiet">True while devices come and go anyway (start, resume): no connect effects.</param>
@@ -72,6 +73,11 @@ namespace Wireless_Battery_Monitor_Widget.UI
             _hoverTimer = DispatcherQueue.CreateTimer();
             _hoverTimer.Interval = HoverPollInterval;
             _hoverTimer.Tick += (_, _) => CheckHover();
+            // The cursor coming onto the pill is heard here; only its leaving (the pill hidden) needs the poll.
+            Root.PointerEntered += (_, _) => { if (_hideOnHover) CheckHover(); };
+            _pulseTimer = DispatcherQueue.CreateTimer();
+            _pulseTimer.Interval = PillActivity.PulseBurstInterval;
+            _pulseTimer.Tick += (_, _) => BeginPulses();
             LoadSettings();
             ApplyTheme();
             InitializeDrag();
@@ -89,24 +95,28 @@ namespace Wireless_Battery_Monitor_Widget.UI
                 _settings.Changed -= OnSettingChanged;
                 _placementTimer?.Stop();
                 _hoverTimer.Stop();
+                _pulseTimer.Stop();
                 _occupancySettleTimer?.Stop();
                 _ghostTimer?.Stop();
                 _shellWatcher?.Dispose();
                 _occupancy.Dispose();
             };
 
-            // The taskbar re-asserts its own z-order when clicked, can move or resize, Explorer can
-            // restart, and full-screen apps come and go, so placement is re-checked regularly. It's cheap.
+            // The taskbar re-asserts its own z-order when clicked, can move or resize or auto-hide,
+            // Explorer can restart, and full-screen apps come and go (also within the same foreground
+            // window, e.g. F11), so placement is re-checked regularly. It's cheap. The foreground hook
+            // below only covers foreground changes, so the interval stays short. It only runs while
+            // the pill has content and someone can see it (UpdateActivity).
             _placementTimer = DispatcherQueue.CreateTimer();
             _placementTimer.Interval = PlacementInterval;
             _placementTimer.Tick += (_, _) =>
             {
                 if (ApplyTheme()) Render(_monitor.Devices);
                 if (!IsCursorOverPill()) EndAllHover();
+                else if (_hideOnHover) CheckHover(); // in case the pill missed the pointer coming
                 UpdatePlacement();
                 if (++_ticksSinceOccupancyRefresh >= OccupancyRefreshTicks) RefreshOccupancy();
             };
-            _placementTimer.Start();
 
             // An app that opens or closes usually changes the foreground window, and its taskbar button
             // appears or vanishes shortly after, with an animation: re-scan the taskbar buttons then,
@@ -125,7 +135,8 @@ namespace Wireless_Battery_Monitor_Widget.UI
             // and re-checks the full-screen state for the new foreground window.
             _shellWatcher = new WinEventWatcher(_ =>
                 {
-                    if (_isClosed) return;
+                    // Placement paused (no content, locked, display off): it catches up when it resumes.
+                    if (_isClosed || !_placementTimer.IsRunning) return;
                     UpdatePlacement();
                     _settleScansLeft = OccupancySettleScans;
                     _occupancySettleTimer.Stop();
@@ -134,6 +145,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
                 WinEventWatcher.EVENT_SYSTEM_FOREGROUND);
 
             Render(_monitor.Devices);
+            UpdateActivity();
         }
 
         private void OnDevicesChanged(object? sender, IReadOnlyList<WirelessDevice> devices) =>
@@ -147,6 +159,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
         private void Render(IReadOnlyList<WirelessDevice> devices)
         {
             if (_isClosed) return; // a queued update may arrive after the window was closed
+            ApplyTheme(); // it may have changed while the placement tick was paused
             var shown = devices.Where(d => d.Battery is not null).DistinctBy(d => d.Id).ToList();
             NoticeConnections(shown);
             _items = PillItems(shown);
@@ -159,6 +172,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
             bool hadContent = _hasContent;
             _hasContent = _items.Count > 0;
             if (_isPressed) ShowToolTips(false); // new segments while the pill is held
+            if (_hasContent != hadContent) UpdateActivity();
             if (_hasContent && !hadContent) RefreshOccupancy(all: true);
             UpdatePlacement();
         }
@@ -169,6 +183,50 @@ namespace Wireless_Battery_Monitor_Widget.UI
             if (visible) AppWindow.Show(false); // show without taking focus
             else AppWindow.Hide();
             _isVisible = visible;
+            UpdateActivity();
+        }
+
+        /// <summary>
+        /// The session was locked or unlocked, or the display turned off or on (from
+        /// <see cref="SystemResumeWatcher.ActivityChanged"/>). Nobody sees the pill meanwhile, so its
+        /// timers and animations pause; afterwards it catches up at once on what changed.
+        /// </summary>
+        internal void SetSystemActivity(SystemActivity activity)
+        {
+            if (_isClosed || activity == _system) return;
+            bool wasActive = _system.IsActive;
+            _system = activity;
+            UpdateActivity();
+            if (!activity.IsActive || wasActive) return;
+
+            if (ApplyTheme()) Render(_monitor.Devices);
+            RefreshOccupancy(all: true); // taskbars and their buttons may have changed meanwhile
+            UpdatePlacement();
+        }
+
+        /// <summary>Starts or stops the placement tick, the hover poll and the pulse (<see cref="PillActivity"/>).</summary>
+        private void UpdateActivity()
+        {
+            if (_isClosed || _placementTimer is null) return; // still in the constructor
+            var activity = new PillActivity(_system.IsActive, _hasContent, _isVisible, _hideOnHover, _isHoverHidden);
+
+            if (activity.RunsPlacement)
+            {
+                if (!_placementTimer.IsRunning) _placementTimer.Start();
+            }
+            else
+            {
+                _placementTimer.Stop();
+                _occupancySettleTimer?.Stop();
+            }
+
+            if (activity.PollsHover)
+            {
+                if (!_hoverTimer.IsRunning) _hoverTimer.Start();
+            }
+            else _hoverTimer.Stop();
+
+            SetPulsesActive(activity.PlaysPulse);
         }
 
         /// <summary>
