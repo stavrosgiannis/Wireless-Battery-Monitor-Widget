@@ -1,3 +1,4 @@
+using System.Globalization;
 using Wireless_Battery_Monitor_Widget.Catalog;
 using Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 
@@ -57,8 +58,8 @@ public class DeviceTableTests
     /// <summary>A Razer get query, spelled out: report id 0, status 0 (new), transaction id, data size 2, class 07,
     /// the command id, no arguments, then the XOR checksum of bytes 2..87 at byte 88 and a zero byte.</summary>
     private static string RazerQuery(byte tid, byte command) =>
-        "00" + "00" + tid.ToString("X2") + "000000" + "02" + "07" + command.ToString("X2")
-        + new string('0', 80 * 2) + (0x02 ^ 0x07 ^ command).ToString("X2") + "00";
+        "00" + "00" + tid.ToString("X2", CultureInfo.InvariantCulture) + "000000" + "02" + "07" + command.ToString("X2", CultureInfo.InvariantCulture)
+        + new string('0', 80 * 2) + (0x02 ^ 0x07 ^ command).ToString("X2", CultureInfo.InvariantCulture) + "00";
 
     private static IEnumerable<(string Vendor, DeviceDescriptor Device, IReadOnlyList<IHidBatteryProtocol> Protocols)> All() =>
         DeviceCatalog.HidTables.SelectMany(t => t.Devices.Select(d => (t.Vendor, d, t.Protocols)));

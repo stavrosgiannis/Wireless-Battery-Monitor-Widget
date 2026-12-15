@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
-using Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
 using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
+using Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
 
 namespace Wireless_Battery_Monitor_Widget.Providers.Logitech;
 

@@ -32,7 +32,7 @@ public interface IWatchingBatteryReader : IBatteryReader
 /// <param name="Reason">Short text for the log, e.g. "HID arrival" or "HID++ battery event".</param>
 public abstract record ReaderEvent(string Reason)
 {
-    /// <summary>Something changed that only a full <see cref="IBatteryReader.ReadAllAsync"/> can tell.</summary>
+    /// <summary>Something changed that only a full <see cref="IBatteryReader.ReadAllAsync(CancellationToken)"/> can tell.</summary>
     /// <param name="Delay">Debounce time: further requests within it are merged into one read.</param>
     public sealed record RefreshRequested(string Reason, TimeSpan Delay) : ReaderEvent(Reason);
 

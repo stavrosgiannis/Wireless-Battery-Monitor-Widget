@@ -1,5 +1,5 @@
-using StartupTaskState = Windows.ApplicationModel.StartupTaskState;
 using Wireless_Battery_Monitor_Widget.Services.Autostart;
+using StartupTaskState = Windows.ApplicationModel.StartupTaskState;
 
 namespace Wireless_Battery_Monitor_Widget.Services.Settings;
 

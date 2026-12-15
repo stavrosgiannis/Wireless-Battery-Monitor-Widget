@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 

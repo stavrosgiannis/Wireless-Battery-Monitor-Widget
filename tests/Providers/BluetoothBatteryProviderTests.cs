@@ -166,7 +166,7 @@ public class BluetoothBatteryProviderTests
         await provider.RefreshNowAsync();
 
         Assert.Equal(25, Assert.Single(provider.Devices).Battery?.Percent);
-        Assert.Equal(["subscribe:le", "gatt:le"], _source.Calls.Where(c => !c.StartsWith("pnp:")));
+        Assert.Equal(["subscribe:le", "gatt:le"], _source.Calls.Where(c => !c.StartsWith("pnp:", StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -258,7 +258,8 @@ public class BluetoothBatteryProviderTests
         _source.FailWatcherStart = true; // every watcher fails to start
         using var provider = Create();
         provider.Start();
-        TimeSpan[] delays = new[] { 5, 10, 20, 40, 80, 160, 300, 300 }.Select(s => TimeSpan.FromSeconds(s)).ToArray();
+        int[] seconds = [5, 10, 20, 40, 80, 160, 300, 300];
+        TimeSpan[] delays = seconds.Select(s => TimeSpan.FromSeconds(s)).ToArray();
         for (int i = 0; i < delays.Length; i++)
         {
             _time.Advance(delays[i] - TimeSpan.FromMilliseconds(1));

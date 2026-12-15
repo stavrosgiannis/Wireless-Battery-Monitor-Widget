@@ -57,7 +57,7 @@ internal sealed class PlayStationControllerProtocol(PlayStationLayout layout) : 
         _ => [0x01],
     };
 
-    /// <summary>Where the battery byte is in <paramref name="report"/>; -1 when this report has none (Bluetooth basic mode).</summary>
+    /// <summary>Where the battery byte is in report <paramref name="reportId"/>; -1 when this report has none (Bluetooth basic mode).</summary>
     private static int BatteryOffset(PlayStationLayout layout, byte reportId, bool bluetooth) => (layout, reportId) switch
     {
         (PlayStationLayout.DualShock3, 0x01) => 30,

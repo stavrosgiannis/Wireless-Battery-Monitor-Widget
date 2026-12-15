@@ -30,7 +30,7 @@ public sealed record AlertSwitches(bool Enabled, bool LowBattery, bool FullyChar
 }
 
 /// <summary>
-/// The rules behind <see cref="BatteryAlerts"/>, without any UI: given each new device list it returns
+/// The rules behind <c>BatteryAlerts</c> (in the app), without any UI: given each new device list it returns
 /// the events that happened, whatever the user's switches say (those are applied by the caller with
 /// <see cref="AlertSwitches"/>), so turning a notification on never fires for an old event.
 /// <list type="bullet">

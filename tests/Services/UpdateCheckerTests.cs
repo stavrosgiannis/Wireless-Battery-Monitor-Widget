@@ -4,7 +4,7 @@ using Wireless_Battery_Monitor_Widget.Tests.Fakes;
 
 namespace Wireless_Battery_Monitor_Widget.Tests.Services;
 
-public class UpdateCheckerTests
+public sealed class UpdateCheckerTests : IDisposable
 {
     private static readonly ReleaseVersion V111 = new(1, 1, 1);
     private static readonly ReleaseVersion V112 = new(1, 1, 2);
@@ -20,6 +20,8 @@ public class UpdateCheckerTests
         UpdateChecker.ConfigureClient(client, "1.1.1-dev.3");
         _checker = new UpdateChecker(client);
     }
+
+    public void Dispose() => _handler.Dispose();
 
     /// <summary>A real answer of GET /repos/…/releases/latest (v1.1.2; body shortened, uploaders removed).</summary>
     private static string RecordedAnswer() =>

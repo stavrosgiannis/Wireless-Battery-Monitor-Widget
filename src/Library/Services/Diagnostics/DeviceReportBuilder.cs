@@ -100,7 +100,7 @@ public sealed class DeviceReportBuilder(BatteryMonitor monitor)
             string connection = d.ReceiverName is { } receiver ? $"{d.Connection} ({receiver})" : d.Connection.ToString();
             string battery = d.Battery is { } b ? $"{b.Percent}%" + (b.IsCharging == true ? ", charging" : "") : "no level";
             string unconfirmed = d.Unconfirmed ? " · not confirmed" : "";
-            text.AppendLine($"- {BluetoothInventory.RedactPersonalName(d.Name)} · {d.Kind} · {connection} · {battery}{unconfirmed}");
+            text.AppendLine(CultureInfo.InvariantCulture, $"- {BluetoothInventory.RedactPersonalName(d.Name)} · {d.Kind} · {connection} · {battery}{unconfirmed}");
         }
         text.AppendLine();
     }
@@ -114,11 +114,11 @@ public sealed class DeviceReportBuilder(BatteryMonitor monitor)
         {
             string manufacturer = device.Select(c => c.Manufacturer).FirstOrDefault(s => s is not null) ?? "?";
             string product = device.Select(c => c.Product).FirstOrDefault(s => s is not null) ?? "?";
-            text.AppendLine($"- {device.Key.VendorId:X4}:{device.Key.ProductId:X4} \"{manufacturer}\" \"{product}\"");
+            text.AppendLine(CultureInfo.InvariantCulture, $"- {device.Key.VendorId:X4}:{device.Key.ProductId:X4} \"{manufacturer}\" \"{product}\"");
             foreach (var c in device)
             {
                 string mi = c.Interface is int i ? $"MI {i:X2} · " : "";
-                text.AppendLine($"  {mi}usage {c.UsagePage:X4}:{c.Usage:X4} · in {c.InputLength} / out {c.OutputLength} / feature {c.FeatureLength}");
+                text.AppendLine(CultureInfo.InvariantCulture, $"  {mi}usage {c.UsagePage:X4}:{c.Usage:X4} · in {c.InputLength} / out {c.OutputLength} / feature {c.FeatureLength}");
             }
         }
         text.AppendLine();
@@ -133,7 +133,7 @@ public sealed class DeviceReportBuilder(BatteryMonitor monitor)
         {
             string kind = d.IsLowEnergy ? "LE" : "Classic";
             string cls = d.ClassOrAppearance is { } c ? $" · {(d.IsLowEnergy ? "appearance" : "class")} {c}" : "";
-            text.AppendLine($"- {d.Name} · {kind}{cls} · battery in Windows: {(d.HasBatteryValue ? "yes" : "no")}");
+            text.AppendLine(CultureInfo.InvariantCulture, $"- {d.Name} · {kind}{cls} · battery in Windows: {(d.HasBatteryValue ? "yes" : "no")}");
         }
     }
 }

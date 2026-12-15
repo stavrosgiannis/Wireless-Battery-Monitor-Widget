@@ -1,4 +1,4 @@
-﻿using Microsoft.UI.Dispatching;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Extensions.DependencyInjection;
 using Wireless_Battery_Monitor_Widget.Composition;

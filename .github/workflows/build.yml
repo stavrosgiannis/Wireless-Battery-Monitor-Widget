@@ -51,15 +51,16 @@ jobs:
           Write-Host "git describe: $describe; package version: $actual ($($manifest.FullName))"
           if ($actual -ne $expected) { throw "Package version $actual, expected $expected" }
 
-      # The TRX and Markdown reports are built into xUnit v3 (no extra package). Code coverage would need the
-      # Microsoft.Testing.Extensions.CodeCoverage package in the test project, which it does not reference yet.
+      # The TRX and Markdown reports are built into xUnit v3 (no extra package); code coverage comes from the
+      # Microsoft.Testing.Extensions.CodeCoverage package in the test project (Cobertura, library only).
       - name: Test
         shell: pwsh
         run: |
           dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj -c Debug `
             --results-directory "$env:GITHUB_WORKSPACE/TestResults" `
             --report-xunit-trx --report-xunit-trx-filename tests.trx `
-            --report-xunit-markdown --report-xunit-markdown-filename tests.md
+            --report-xunit-markdown --report-xunit-markdown-filename tests.md `
+            --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
 
       - name: Test summary
         if: always()
