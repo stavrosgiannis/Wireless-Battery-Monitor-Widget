@@ -19,7 +19,8 @@ internal static class ProviderRegistration
     public static IServiceCollection AddBatteryProviders(this IServiceCollection services) => services
         .AddSingleton<IHidTransport>(WindowsHidTransport.Instance)
         .AddProvider<BluetoothBatteryProvider>()
-        .AddReader<LogitechBatteryReader>()
+        .AddSingleton<IBatteryProvider>(sp =>
+            new ReaderBatteryProvider(new LogitechBatteryReader(sp.GetRequiredService<IHidTransport>())))
         .AddHidVendors()
         .AddReader<XboxBatteryReader>()
         .AddSingleton<BatteryMonitor>();

@@ -130,6 +130,8 @@ namespace Wireless_Battery_Monitor_Widget
 
                 // Device states can change unseen while the PC sleeps or the session is locked.
                 _resumeWatcher = new SystemResumeWatcher(OnSystemResumed);
+                // Nobody sees the pill while locked or with the display off: it pauses its timers and animations.
+                _resumeWatcher.ActivityChanged += (_, activity) => _taskbarWindow?.SetSystemActivity(activity);
 
                 // A second start of the app is redirected here (see Program.Main).
                 SingleInstance.OnRedirected(() => _dispatcher.TryEnqueue(ShowFlyout));

@@ -8,7 +8,9 @@ namespace Wireless_Battery_Monitor_Widget.Core.Providers;
 /// Turns an <see cref="IBatteryReader"/> into a provider. Reads right after start; after that a plain reader
 /// is polled every <see cref="DefaultInterval"/>, while an <see cref="IWatchingBatteryReader"/> is re-read
 /// (debounced) when it reports a change and only polled at its safety interval. One read or update runs
-/// at a time; a failing reader yields an unchanged device list instead of an exception. A device the reader
+/// at a time; a poll or event read that comes while another read runs does not queue up behind it but is
+/// merged into one follow-up read when the running one is done (see <see cref="RefreshCoalescedAsync"/>);
+/// a failing reader yields an unchanged device list instead of an exception. A device the reader
 /// finds that is not shown yet is shown at once, before the rest of the read is done (devices already shown
 /// are updated, and devices gone are removed, when the read is complete).
 /// </summary>
@@ -28,6 +30,12 @@ public sealed class ReaderBatteryProvider : IBatteryProvider
     private ITimer? _debounceTimer;
     private IReadOnlyList<WirelessDevice> _devices = [];
 
+    /// <summary>
+    /// 1 when a poll or event read was asked for while the refresh lock was busy; the next one to release the
+    /// lock runs it. Interlocked, because timer callbacks and lock holders race on it.
+    /// </summary>
+    private int _pending;
+
     /// <param name="time">Clock for the poll and debounce timers; the system clock by default (tests pass a fake).</param>
     public ReaderBatteryProvider(IBatteryReader reader, TimeSpan? interval = null, TimeProvider? time = null)
     {
@@ -46,7 +54,7 @@ public sealed class ReaderBatteryProvider : IBatteryProvider
     public void Start()
     {
         if (_pollTimer is not null) return;
-        _debounceTimer = _time.CreateTimer(_ => _ = RefreshNowAsync("event"), null,
+        _debounceTimer = _time.CreateTimer(_ => _ = RefreshCoalescedAsync("event"), null,
             Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         if (_watching is not null)
         {
@@ -61,15 +69,69 @@ public sealed class ReaderBatteryProvider : IBatteryProvider
                 AppLog.Error(Info.Id, $"Could not start watching: {ex}");
             }
         }
-        _pollTimer = _time.CreateTimer(_ => _ = RefreshNowAsync("poll"), null, TimeSpan.Zero, _interval);
+        _pollTimer = _time.CreateTimer(_ => _ = RefreshCoalescedAsync("poll"), null, TimeSpan.Zero, _interval);
     }
 
-    public Task RefreshNowAsync() => RefreshNowAsync("manual");
-
-    private async Task RefreshNowAsync(string reason)
+    /// <summary>A manual refresh waits for a running read and then reads again itself.</summary>
+    public async Task RefreshNowAsync()
     {
         if (_shutdown.IsCancellationRequested) return;
         await _refreshLock.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            await ReadLockedAsync("manual").ConfigureAwait(false);
+        }
+        finally
+        {
+            ReleaseLock();
+        }
+    }
+
+    /// <summary>
+    /// A read for a timer (poll or debounced event). These must not wait for the lock: when a read is slower
+    /// than the interval (a hanging device, a slow Bluetooth stack) every tick would add one more waiter, and
+    /// they would all run back to back. Instead the request is marked pending, and whoever holds the lock
+    /// runs exactly one follow-up read when it is done, however many requests came in meanwhile.
+    /// </summary>
+    private Task RefreshCoalescedAsync(string reason)
+    {
+        // Mark first, then try the lock: either we get it, or the holder sees the mark after its release.
+        Interlocked.Exchange(ref _pending, 1);
+        return RunPendingAsync(reason);
+    }
+
+    /// <summary>Runs pending reads while there are any and the lock is free; never waits for the lock.</summary>
+    private async Task RunPendingAsync(string reason)
+    {
+        while (!_shutdown.IsCancellationRequested && Volatile.Read(ref _pending) == 1 && _refreshLock.Wait(0))
+        {
+            try
+            {
+                if (Interlocked.Exchange(ref _pending, 0) == 1)
+                    await ReadLockedAsync(reason).ConfigureAwait(false);
+            }
+            finally
+            {
+                _refreshLock.Release();
+            }
+            reason = "pending";
+        }
+    }
+
+    /// <summary>
+    /// Releases the refresh lock after a manual read or a pushed update, then runs a read that was asked for
+    /// meanwhile (the coalesced reads release the lock themselves and loop instead).
+    /// </summary>
+    private void ReleaseLock()
+    {
+        _refreshLock.Release();
+        if (Volatile.Read(ref _pending) == 1 && !_shutdown.IsCancellationRequested)
+            _ = RunPendingAsync("pending");
+    }
+
+    /// <summary>One read and publish. Call under the refresh lock.</summary>
+    private async Task ReadLockedAsync(string reason)
+    {
         try
         {
             var started = Stopwatch.GetTimestamp();
@@ -85,10 +147,6 @@ public sealed class ReaderBatteryProvider : IBatteryProvider
         catch (Exception ex)
         {
             AppLog.Error(Info.Id, $"Refresh failed: {ex}");
-        }
-        finally
-        {
-            _refreshLock.Release();
         }
     }
 
@@ -135,7 +193,7 @@ public sealed class ReaderBatteryProvider : IBatteryProvider
         }
         finally
         {
-            _refreshLock.Release();
+            ReleaseLock();
         }
         if (!found) ScheduleRefresh(TimeSpan.FromMilliseconds(300));
     }

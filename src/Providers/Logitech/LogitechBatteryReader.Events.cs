@@ -17,12 +17,12 @@ namespace Wireless_Battery_Monitor_Widget.Providers.Logitech;
 /// </summary>
 internal sealed partial class LogitechBatteryReader
 {
-    private static readonly TimeSpan HidChangeDelay = TimeSpan.FromMilliseconds(500);
-    private static readonly TimeSpan LinkUpDelay = TimeSpan.FromMilliseconds(1000); // device needs a moment to answer
-    private static readonly TimeSpan LinkDownDelay = TimeSpan.FromMilliseconds(300);
+    internal static readonly TimeSpan HidChangeDelay = TimeSpan.FromMilliseconds(500);
+    internal static readonly TimeSpan LinkUpDelay = TimeSpan.FromMilliseconds(1000); // device needs a moment to answer
+    internal static readonly TimeSpan LinkDownDelay = TimeSpan.FromMilliseconds(300);
 
     private readonly Lock _watchGate = new();
-    private HidDeviceWatcher? _hidWatcher;
+    private IDisposable? _hidWatcher;
     private HidppListeners? _listeners;
 
     public TimeSpan SafetyPollInterval { get; } = TimeSpan.FromMinutes(5);
@@ -34,12 +34,11 @@ internal sealed partial class LogitechBatteryReader
         lock (_watchGate)
         {
             if (_hidWatcher is not null) return;
-            _listeners = new HidppListeners(OnNotification, path => Raise(new ReaderEvent.RefreshRequested(
+            _listeners = new HidppListeners(_transport, OnNotification, path => Raise(new ReaderEvent.RefreshRequested(
                 $"HID++ endpoint lost {HidPath.ProductId(path):X4}", HidChangeDelay)));
-            _hidWatcher = new HidDeviceWatcher(LogitechDevices.LongReports, LogitechDevices.BleReports);
-            _hidWatcher.Changed += (_, change) => Raise(new ReaderEvent.RefreshRequested(
-                $"HID {(change.Arrived ? "arrival" : "removal")} {HidPath.ProductId(change.Path):X4}", HidChangeDelay));
-            _hidWatcher.Start();
+            _hidWatcher = _transport.WatchArrivals([LogitechDevices.LongReports, LogitechDevices.BleReports],
+                change => Raise(new ReaderEvent.RefreshRequested(
+                    $"HID {(change.Arrived ? "arrival" : "removal")} {HidPath.ProductId(change.Path):X4}", HidChangeDelay)));
         }
     }
 
