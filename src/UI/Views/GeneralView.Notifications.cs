@@ -49,7 +49,7 @@ public sealed partial class GeneralView
 
     private void TestNotificationButton_Click(object sender, RoutedEventArgs e)
     {
-        bool shown = _services!.Alerts.ShowTest();
+        bool shown = _services!.ShowTestNotification();
         TestNotificationStatus.Text = Strings.Get(shown ? "TestNotificationSent" : "TestNotificationFailed");
     }
 }

@@ -77,7 +77,7 @@ public sealed partial class AppSettings
         set => SetEnum(Keys.ConnectionEffect, value, ConnectionEffect.None);
     }
 
-    /// <summary>Play the Windows sounds "Gerät verbunden / getrennt" when a device comes or goes.</summary>
+    /// <summary>Play the Windows sounds "Device connect" / "Device disconnect" when a device comes or goes.</summary>
     public bool ConnectionSound
     {
         get => GetBool(Keys.ConnectionSound, false);

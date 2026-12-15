@@ -6,8 +6,8 @@ using Wireless_Battery_Monitor_Widget.UI.Controls;
 namespace Wireless_Battery_Monitor_Widget.UI.Views;
 
 /// <summary>
-/// The "Geräte" tab: one card per connected device, an empty state, the time of the last update and
-/// "Fehlt ein Gerät?". Updates reuse the card of every device that did not change and only move,
+/// The <c>TabDevices</c> tab: one card per connected device, an empty state, the time of the last update and
+/// <c>MissingDeviceExpander</c>. Updates reuse the card of every device that did not change and only move,
 /// add or remove the others, so a live update does not rebuild (or flicker) the whole list.
 /// </summary>
 public sealed partial class DevicesView : UserControl
@@ -20,7 +20,7 @@ public sealed partial class DevicesView : UserControl
         InitializeComponent();
     }
 
-    /// <summary>"Kompatibilität anfragen" was clicked.</summary>
+    /// <summary><c>MissingDeviceButton</c> was clicked.</summary>
     public event EventHandler? CompatibilityRequested;
 
     /// <param name="look">Battery thresholds, colors and orientation; when they change, every card is rebuilt.</param>

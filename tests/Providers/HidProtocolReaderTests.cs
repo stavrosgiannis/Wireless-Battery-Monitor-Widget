@@ -386,125 +386,157 @@ public class HidProtocolReaderTests
         _transport.Push(Alpha2, [0x51, 0x02, 0x3F, 0x00]);
         Assert.Single(_events);
     }
-}
 
-/// <summary>Corsair Bragi through the shared reader: the receiver names the device behind it.</summary>
-public class CorsairBragiReaderTests
-{
-    /// <summary>An input report as Windows reads it: report id 0, then 64 bytes.</summary>
-    private static byte[] Report(params byte[] start)
-    {
-        var report = new byte[65];
-        start.CopyTo(report, 0);
-        return report;
-    }
+    // ---- presence cache: no enumeration while nothing changes ----
 
-    private const string Receiver = @"\\?\HID#VID_1B1C&PID_1BA6&MI_01&Col02#8&aaa&0&0001#{4d1e55b2-f16f-11cf-88cb-001111000030}";
+    /// <summary>A station plugged in and reported to the watchers.</summary>
+    private void Arrive(string path, byte[] status) =>
+        _transport.Arrive(path, UsagePage, Usage).Answer = request => request is [0x06, 0xB0, ..] ? [status] : [];
+
+    private int Scans(HidProtocolReader reader) => _transport.FindCount / reader.Filters.Count;
 
     [Fact]
-    public async Task Names_the_device_behind_a_generic_receiver_and_ignores_its_own_replies()
+    public async Task Without_watching_every_read_enumerates()
     {
-        var transport = new FakeHidTransport();
-        var receiver = transport.Add(Receiver, 0xFF42, 0x0001);
-        receiver.Answer = request => request switch
-        {
-            [0x00, 0x09, 0x02, 0x12] => [Report(0x00, 0x09, 0x02, 0x00, 0xB6, 0x1B)],
-            [0x00, 0x09, 0x02, 0x0F] => [Report(0x00, 0x09, 0x02, 0x00, 0x84, 0x03)], // 900
-            [0x00, 0x09, 0x02, 0x10] => [Report(0x00, 0x09, 0x02, 0x00, 0x02, 0x00)],
-            _ => [],
-        };
-        var reader = new HidProtocolReader(new ProviderInfo("corsair", "Corsair", ProviderCapabilities.ChargingState),
-            Wireless_Battery_Monitor_Widget.Providers.Corsair.CorsairDevices.Table,
-            Wireless_Battery_Monitor_Widget.Providers.Corsair.CorsairDevices.Protocols, transport, TimeSpan.FromSeconds(60));
-        var events = new List<ReaderEvent>();
-        reader.Changed += (_, e) => events.Add(e);
+        var reader = CreateReader();
+        await Read(reader);
+        await Read(reader);
+        Assert.Equal(2, Scans(reader));
+    }
+
+    [Fact]
+    public async Task While_watching_with_nothing_present_polls_do_no_enumeration()
+    {
+        var reader = CreateReader();
         reader.StartWatching();
-
-        var device = Assert.Single(await reader.ReadAllAsync(TestContext.Current.CancellationToken));
-        Assert.Equal("Corsair K70 PRO MINI Wireless", device.Name);
-        Assert.Equal(DeviceKind.Keyboard, device.Kind);
-        Assert.Equal(new BatteryState(90, false), device.Battery);
-
-        // The listener sees the same replies (another program's queries): no read storm.
-        transport.Push(Receiver, Report(0x00, 0x09, 0x02, 0x00, 0x84, 0x03));
-        transport.Push(Receiver, Report(0x00, 0x09, 0x01, 0x36, 0x02)); // a notification
-        Assert.Empty(events);
-    }
-}
-
-public class SonyInzoneProtocolTests
-{
-    private static readonly DeviceDescriptor H5 = Wireless_Battery_Monitor_Widget.Providers.Sony.SonyDevices.Table[0];
-    private static readonly Wireless_Battery_Monitor_Widget.Providers.Sony.SonyInzoneProtocol Protocol = new();
-
-    /// <summary>A vendor event to the PC with a correct checksum, padded to the 64-byte report.</summary>
-    private static byte[] Event(byte eventId, byte type, ushort transaction, params byte[] payload)
-    {
-        int length = 12 + payload.Length;
-        var report = new byte[64];
-        byte[] head = [0x02, (byte)length, 0x04, 0xFF, (byte)(8 + payload.Length), 0x00, 0x96, 0xC3, 0x14, eventId, type, (byte)transaction, (byte)(transaction >> 8)];
-        head.CopyTo(report, 0);
-        payload.CopyTo(report, 13);
-        int sum = 0;
-        for (int i = 5; i <= length; i++) sum += report[i];
-        report[length + 1] = (byte)sum;
-        return report;
+        await Read(reader); // the first read always scans
+        for (int i = 0; i < 10; i++)
+        {
+            _time.Advance(TimeSpan.FromSeconds(5));
+            Assert.Empty(await Read(reader));
+        }
+        Assert.Equal(1, Scans(reader));
     }
 
     [Fact]
-    public void A_push_from_the_dongle_is_not_the_reply_but_a_battery_push_is_news()
+    public async Task Arrival_brings_back_the_enumeration_and_finds_the_device()
     {
-        var query = Protocol.Queries(H5)[0];
-        var push = Event(0x04, 0xA0, 1, 0, 60);
-        Assert.False(query.IsReply(push));
-        Assert.False(Protocol.IsOtherReply(H5, push));
-        Assert.True(Protocol.IsOtherReply(H5, Event(0x22, 0xA0, 1, 30))); // chat mix
+        var reader = CreateReader();
+        reader.StartWatching();
+        await Read(reader);
+
+        Station(Base1, Status(level: 6));
+        Assert.Empty(await Read(reader)); // plugged in, but not reported yet: still cached
+        Arrive(Base1, Status(level: 6));
+        Assert.Single(await Read(reader));
+        Assert.Equal(2, Scans(reader));
+
+        // Right after a change scans are not trusted (a collection may enumerate late) …
+        _time.Advance(TimeSpan.FromSeconds(5));
+        await Read(reader);
+        Assert.Equal(3, Scans(reader));
+        // … after the settle time the found path is kept, and polls only read the device.
+        _time.Advance(HidProtocolReader.PresenceSettleTime);
+        await Read(reader);
+        Assert.Single(await Read(reader));
+        Assert.Equal(4, Scans(reader));
     }
 
     [Fact]
-    public void A_bad_checksum_is_no_reply()
+    public async Task Known_paths_are_read_without_enumeration_until_a_removal()
     {
-        var reply = Event(0x04, 0x10, 2, 0, 60);
-        reply[15] ^= 0xFF;
-        Assert.False(Protocol.Queries(H5)[0].IsReply(reply));
-    }
-}
+        var station = Station(Base1, Status());
+        var reader = CreateReader();
+        reader.StartWatching();
+        await Read(reader);
+        Assert.Single(await Read(reader));
+        Assert.Equal(1, Scans(reader));
+        Assert.Equal(2, station.Requests.Count);
 
-/// <summary>Polled input reports through the shared reader (Audeze Maxwell).</summary>
-public class PolledInputReaderTests
-{
-    private const string Dongle = @"\\?\HID#VID_3329&PID_4B19&MI_03#8&aaa&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}";
-
-    private static byte[] Report(params byte[] message)
-    {
-        var r = new byte[63];
-        r[0] = 0x07; r[1] = (byte)message.Length; r[2] = 0x80;
-        message.CopyTo(r, 3);
-        return r;
-    }
-
-    private static HidProtocolReader Reader(FakeHidTransport transport) =>
-        new(new ProviderInfo("audeze", "Audeze", ProviderCapabilities.None),
-            Wireless_Battery_Monitor_Widget.Providers.Audeze.AudezeDevices.Table,
-            Wireless_Battery_Monitor_Widget.Providers.Audeze.AudezeDevices.Protocols, transport, TimeSpan.FromMinutes(1));
-
-    [Fact]
-    public async Task Skips_the_acknowledgement_and_reads_the_result()
-    {
-        var transport = new FakeHidTransport();
-        var dongle = transport.Add(Dongle, 0xFF13, 0x0001);
-        dongle.Answer = _ => [Report(0x05, 0x5B, 0x03, 0x00, 0xD6, 0x0C, 0x00), Report(0x05, 0x5D, 0x05, 0x00, 0xD6, 0x0C, 0x00, 0x00, 0x42)];
-
-        var device = Assert.Single(await Reader(transport).ReadAllAsync(TestContext.Current.CancellationToken));
-        Assert.Equal(new BatteryState(66, null), device.Battery);
-        Assert.Single(dongle.Requests);
+        _transport.Remove(Base1);
+        Assert.Empty(await Read(reader));
+        Assert.Equal(2, Scans(reader));
     }
 
     [Fact]
-    public async Task A_switched_off_headset_gives_no_reading()
+    public async Task Ended_listener_and_unopenable_collection_drop_the_cache()
     {
-        var transport = new FakeHidTransport();
-        transport.Add(Dongle, 0xFF13, 0x0001);
-        Assert.Empty(await Reader(transport).ReadAllAsync(TestContext.Current.CancellationToken));
+        var station = Station(Base1, Status());
+        var reader = CreateReader();
+        reader.StartWatching();
+        await Read(reader);
+
+        _transport.Listeners[0].End();
+        await Read(reader);
+        Assert.Equal(2, Scans(reader));
+
+        _time.Advance(HidProtocolReader.PresenceSettleTime);
+        await Read(reader); // scans and caches again
+        station.CanOpen = false;
+        await Read(reader); // cached path can't be opened …
+        await Read(reader); // … so this one looks again
+        Assert.Equal(4, Scans(reader));
+    }
+
+    [Fact]
+    public async Task Rescan_request_and_the_full_scan_interval_enumerate_again()
+    {
+        var reader = CreateReader();
+        reader.StartWatching();
+        await Read(reader);
+
+        reader.RescanOnNextRead();
+        await Read(reader);
+        Assert.Equal(2, Scans(reader));
+
+        _time.Advance(HidProtocolReader.FullScanInterval);
+        await Read(reader);
+        await Read(reader);
+        Assert.Equal(3, Scans(reader));
+    }
+
+    [Fact]
+    public async Task Provider_polls_cost_nothing_without_a_device_but_manual_refresh_and_arrival_scan()
+    {
+        var reader = new HidProtocolReader(new ProviderInfo("test", "Test", ProviderCapabilities.None),
+            SteelSeriesDevices.Table, SteelSeriesDevices.Protocols, _transport, TimeSpan.FromSeconds(5), time: _time);
+        using var provider = new ReaderBatteryProvider(reader, time: _time);
+        provider.Start(); // first read at once
+        for (int i = 0; i < 12; i++) _time.Advance(TimeSpan.FromSeconds(5));
+        Assert.Equal(1, Scans(reader));
+
+        await provider.RefreshNowAsync(); // tray "refresh", resume from sleep
+        Assert.Equal(2, Scans(reader));
+
+        Arrive(Base1, Status());
+        _time.Advance(HidProtocolReader.HidChangeDelay);
+        Assert.Equal(3, Scans(reader));
+        Assert.Single(provider.Devices);
+    }
+
+    [Fact]
+    public async Task The_devices_own_reply_to_our_query_does_not_trigger_another_read()
+    {
+        var station = Station(Base1, Status(level: 6));
+        var reader = CreateReader();
+        reader.StartWatching();
+        await Read(reader); // opens the listener
+
+        // Windows hands the reply to every open handle: the listener sees it too, while our read is under way.
+        var changed = Status(level: 5);
+        station.Answer = request =>
+        {
+            if (request is not [0x06, 0xB0, ..]) return [];
+            _transport.Push(Base1, changed);
+            return [changed];
+        };
+        Assert.Equal(new BatteryState(62, false), Assert.Single(await Read(reader)).Battery);
+        Assert.Empty(_events);
+
+        // Afterwards the same values are known; new ones (another program's query) still are news.
+        _transport.Push(Base1, changed);
+        Assert.Empty(_events);
+        _transport.Push(Base1, Status(level: 4));
+        Assert.Single(_events);
     }
 }

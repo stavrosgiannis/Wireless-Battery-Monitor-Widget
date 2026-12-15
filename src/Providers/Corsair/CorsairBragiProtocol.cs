@@ -17,20 +17,33 @@ namespace Wireless_Battery_Monitor_Widget.Providers.Corsair;
 /// Their receivers answer identity properties for themselves even without a headset, so they are not asked which
 /// device is behind them: the battery level is the probe, and silence or an error means the headset is off.
 /// </para>
+/// <para>
+/// One instance per framing and addressed device: <paramref name="behindReceiver"/> asks the first device behind a
+/// receiver (device 1) instead of the device itself (device 0).
+/// </para>
 /// </summary>
-internal sealed class CorsairBragiProtocol(string id = CorsairBragiProtocol.ProtocolId, byte outReportId = 0, byte? inReportId = null)
+internal sealed class CorsairBragiProtocol(string id, bool behindReceiver, byte outReportId = 0, byte? inReportId = null)
     : IHidBatteryProtocol
 {
-    public const string ProtocolId = "corsair-bragi";
-    /// <summary>The Virtuoso SE / XT headsets: Bragi on numbered reports 02 (out) and 01 (in).</summary>
+    /// <summary>A mouse or keyboard on its cable.</summary>
+    public const string DeviceProtocolId = "corsair-bragi";
+    /// <summary>A Slipstream receiver: asks which device is behind it, then that device.</summary>
+    public const string ReceiverProtocolId = "corsair-bragi-receiver";
+    /// <summary>The Virtuoso SE / XT headsets behind their receiver: Bragi on numbered reports 02 (out) and 01 (in).</summary>
     public const string HeadsetProtocolId = "corsair-bragi-headset";
+    /// <summary>A Virtuoso headset that answers for itself (the XT on its cable).</summary>
+    public const string HeadsetDirectProtocolId = "corsair-bragi-headset-direct";
 
-    public static CorsairBragiProtocol Headset() => new(HeadsetProtocolId, 0x02, 0x01);
+    public static readonly IReadOnlyList<CorsairBragiProtocol> All =
+    [
+        new(DeviceProtocolId, behindReceiver: false),
+        new(ReceiverProtocolId, behindReceiver: true),
+        new(HeadsetProtocolId, behindReceiver: true, 0x02, 0x01),
+        new(HeadsetDirectProtocolId, behindReceiver: false, 0x02, 0x01),
+    ];
 
     /// <summary>Volume events the Virtuoso headsets send by themselves.</summary>
     private const byte VolumeEventReport = 0x0E;
-    /// <summary><see cref="DeviceDescriptor.Variant"/> of a receiver: ask the first device behind it.</summary>
-    public const int ReceiverChild = 1;
 
     private const byte Magic = 0x08;
     private const byte Get = 0x02;
@@ -43,15 +56,17 @@ internal sealed class CorsairBragiProtocol(string id = CorsairBragiProtocol.Prot
     /// <summary>Offset of the device byte in a reply: 1 after a report id, else 0.</summary>
     private readonly int at = inReportId is null ? 0 : 1;
 
+    /// <summary>The Bragi device number asked: 0 the device itself, 1 the first device behind a receiver.</summary>
+    private readonly int child = behindReceiver ? 1 : 0;
+
     public string Id => id;
 
     public IReadOnlyList<HidQuery> Queries(DeviceDescriptor device)
     {
-        int child = device.Variant;
         HidQuery level = Query(child, PropertyBatteryLevel), status = Query(child, PropertyBatteryStatus);
         if (inReportId is not null) return [level with { StopIf = r => r[at + 2] != 0 }, status];
         // Behind a receiver, ask first which device is there; an error or 0 means none is connected.
-        return child == 0 ? [level, status]
+        return !behindReceiver ? [level, status]
             : [Query(child, PropertyProductId) with { StopIf = r => r[2] != 0 || Value(r) is 0 or 0xFFFF }, level, status];
     }
 
@@ -63,7 +78,7 @@ internal sealed class CorsairBragiProtocol(string id = CorsairBragiProtocol.Prot
     {
         string name = device.Name;
         var kind = device.Kind;
-        if (device.Variant != 0 && inReportId is null)
+        if (behindReceiver && inReportId is null)
         {
             if (replies.Count < 3) return null; // nothing behind the receiver
             if (CorsairDevices.Wireless(Value(replies[0])) is { } behind) (name, kind) = behind;

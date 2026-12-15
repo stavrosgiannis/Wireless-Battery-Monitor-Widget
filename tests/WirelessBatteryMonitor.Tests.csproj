@@ -83,11 +83,13 @@
     <Compile Include="..\src\Services\Settings\ISettingsStore.cs" LinkBase="App\Services" />
     <Compile Include="..\src\Services\Settings\JsonFileSettingsStore.cs" LinkBase="App\Services" />
     <Compile Include="..\src\Services\Settings\SettingTypes.cs" LinkBase="App\Services" />
-    <Compile Include="..\src\Services\Updates\*.cs" LinkBase="App\Services\Updates" />
+    <!-- UpdateCoordinator shows notifications and starts processes (WinUI, Strings): not under test. -->
+    <Compile Include="..\src\Services\Updates\*.cs" Exclude="..\src\Services\Updates\UpdateCoordinator.cs" LinkBase="App\Services\Updates" />
     <Compile Include="..\src\UI\Controls\BatteryLevels.cs" LinkBase="App\UI" />
     <Compile Include="..\src\UI\Controls\BatteryLook.cs" LinkBase="App\UI" />
     <Compile Include="..\src\UI\TaskbarFreeSpace.cs" LinkBase="App\UI" />
     <Compile Include="..\src\UI\TaskbarPillPosition.cs" LinkBase="App\UI" />
+    <Compile Include="..\src\UI\TrayToolTip.cs" LinkBase="App\UI" />
     <Compile Include="..\src\UI\PillActivity.cs" LinkBase="App\UI" />
     <Compile Include="..\src\Interop\SystemActivity.cs" LinkBase="App\Interop" />
   </ItemGroup>

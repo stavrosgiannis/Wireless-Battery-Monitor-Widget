@@ -307,6 +307,18 @@ public class AppSettingsTests
         Assert.Equal(AppSettings.Keys.Simple, _changed);
     }
 
+    [Fact]
+    public void Every_key_is_either_simple_or_explicitly_not()
+    {
+        // A new setting must land in Keys.Simple (so that the reset clears it) or, deliberately, in Keys.NotSimple.
+        var keys = typeof(AppSettings.Keys).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            .Where(f => f.IsLiteral && f.FieldType == typeof(string))
+            .Select(f => (string)f.GetRawConstantValue()!)
+            .ToList();
+        Assert.NotEmpty(keys);
+        Assert.Equal(keys.Order(), AppSettings.Keys.Simple.Concat(AppSettings.Keys.NotSimple).Order());
+    }
+
     // ---- Autostart ----
 
     [Fact]

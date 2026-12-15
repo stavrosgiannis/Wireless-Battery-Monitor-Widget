@@ -223,4 +223,12 @@ public class UpdateHelperTests
         Assert.False(UpdateHelper.TryRun(["app.exe"], out _));
         Assert.False(UpdateHelper.TryRun(["app.exe", UpdateHelper.UpdatedArgument], out _));
     }
+
+    [Fact]
+    public void A_helper_start_with_bad_arguments_changes_nothing_and_says_so()
+    {
+        Assert.True(UpdateHelper.TryRun(["app.exe", UpdateHelper.ApplyArgument, "--pid", "x"], out int exitCode));
+        Assert.Equal(HelperExitCode.InvalidArguments, (HelperExitCode)exitCode);
+        Assert.Equal(2, exitCode); // the numbers are kept stable across versions
+    }
 }

@@ -74,7 +74,7 @@ public sealed class BatteryAlerts : IDisposable
         else if (anyGone) SystemSounds.DeviceDisconnected();
     }
 
-    /// <summary>Title "🖱️ G502 X PLUS: Akku schwach", text "Noch 15 %. …".</summary>
+    /// <summary>Title <c>ToastLowTitle</c> ("🖱️ G502 X PLUS: battery low"), text <c>ToastLowText</c>.</summary>
     private void Notify(Alert alert)
     {
         (string titleKey, string textKey) = alert.Kind switch

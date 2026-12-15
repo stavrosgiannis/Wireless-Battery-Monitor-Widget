@@ -25,9 +25,9 @@ namespace Wireless_Battery_Monitor_Widget.UI
 
     /// <summary>
     /// The app window, in the style of the Windows 11 tray flyouts: borderless, acrylic, rounded, with a
-    /// header (app name, connected devices, refresh, close) and the tabs "Geräte", "Allgemein" and "Aussehen".
+    /// header (app name, connected devices, refresh, close) and the tabs <c>TabDevices</c>, <c>TabGeneral</c> and <c>TabAppearance</c>.
     /// Opened from the pill it sits above the pill, on the pill's monitor; from the tray icon, bottom-right
-    /// above the notification area. It always opens on "Geräte" and closes on Esc, on the close button or
+    /// above the notification area. It always opens on <c>TabDevices</c> and closes on Esc, on the close button or
     /// when it loses focus. Its height follows the page up to <see cref="MaxHeight"/>; longer pages scroll.
     /// The window is created once and only hidden, so reopening is instant.
     /// </summary>
@@ -140,7 +140,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
             else ShowPage(tab);
         }
 
-        /// <summary>"Allgemein", scrolled to "Kompatibilität anfragen" once the page is laid out.</summary>
+        /// <summary><c>TabGeneral</c>, scrolled to <c>SectionCompatibility</c> once the page is laid out.</summary>
         public void ShowCompatibility()
         {
             ShowTab(FlyoutTab.General);

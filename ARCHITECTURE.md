@@ -17,8 +17,12 @@ src/                             the app project: Wireless Battery Monitor Widge
 ```
 
 ```
-Program.cs, App.xaml(.cs)        entry point, composition, tray menu, app lifetime
+Program.cs, App.xaml(.cs)        entry point; App builds the container, wires windows, tray and updates, owns
+                                 start / restart / quit and the resume refresh
 Composition/
+  AppRegistration.cs             DI registration of the app services: AppSettings, NotificationService, BatteryAlerts,
+                                 DeviceReportBuilder, UpdateChecker / UpdateInstaller (HTTP clients, app folder,
+                                 package kind), UpdateService, UpdateCoordinator; the UI thread's DispatcherQueue
   ProviderRegistration.cs        DI registration of all providers + BatteryMonitor (IHidTransport once; one
                                  HidProtocolReader per HidVendors entry)
   HidVendors.cs                  every table-driven HID vendor, declared once (HidVendor: provider info, table,
@@ -39,7 +43,8 @@ Providers/                       one self-contained folder per source
   HidProtocols/                  shared table-driven HID reader: DeviceDescriptor (one table entry, SupportLevel),
                                  IHidBatteryProtocol (queries + reply decoding, pure; HidQuery, HidReport),
                                  StatusQueryProtocol (one query, values at fixed offsets: StatusLayout), VoltageCurve,
-                                 HidProtocolReader (find, query, timeout; .Events.cs: arrivals + listeners),
+                                 HidProtocolReader (find, query, timeout; .Events.cs: arrivals + listeners;
+                                 .Presence.cs: found paths cached while watching),
                                  HidVendor (one vendor's declaration; CreateReader)
   Bluetooth/                     BluetoothBatteryProvider (scheduling: debounce, coalesced reads, watcher restart;
                                  .Windows.cs: the app's constructor), BluetoothSnapshot + BluetoothEndpoint (pure:
@@ -82,6 +87,8 @@ UI/                              TaskbarWindow (.Placement.cs: which taskbar and
                                  (connect / disconnect effects, ghosts, pulse), PillActivity (which timers and
                                  animations may run), MonitorChoice (monitor list for the dropdown),
                                  FlyoutWindow (the app window: header, tabs, placement), DeviceCard,
+                                 TrayController (tray icon, its menu and tooltip; TrayActions: what App does
+                                 for it), TrayToolTip (the tooltip text, no WinUI),
                                  Glyphs, Strings (resource lookup for code)
   Views/                         one page per tab: DevicesView ("Geräte"), GeneralView ("Allgemein";
                                  .Position/.Notifications/.System/.Compatibility.cs), AppearanceView
@@ -98,7 +105,7 @@ Services/                        app services: AppIdentity (packaged?), SingleIn
   Autostart/                     IAutostartService: StartupTaskAutostart (MSIX), RegistryAutostart (HKCU Run)
   Settings/                      ISettingsStore: LocalSettingsStore (ApplicationData LocalSettings, packaged),
                                  JsonFileSettingsStore (JSON file, unpackaged), AppSettings (+ .Values.cs, .Appearance.cs: typed
-                                 settings, defaults, Changed event, reset), SettingTypes; registered in DI by App
+                                 settings, defaults, Changed event, reset), SettingTypes; registered in DI (AppRegistration)
   Notifications/                 NotificationService (AppNotificationManager), BatteryAlertPolicy (when to
                                  notify, no UI), BatteryAlerts (applies the switches, shows them, sounds)
   Diagnostics/                   HidInventory, BluetoothInventory, DeviceReport, DeviceReportBuilder, IssueLink,
@@ -120,6 +127,8 @@ tests/ (repo root)               unit tests of the logic above (see "Tests"); Fi
   `Strings/<language>/Resources.resw` (German is the default and fallback, English the second language):
   XAML uses `x:Uid` (`Key.Property` entries), code uses `Strings.Get` / `Strings.Format`. A new string
   goes into both files.
+- The views get what they use through `GeneralViewServices` / `AppearanceViewServices` (settings, the update
+  state, the report builder, and callbacks such as the test notification or a restart), never through `App`.
 - **Composition** is the only place that names concrete providers.
 - Providers raise `DevicesChanged` on background threads; windows marshal to their dispatcher.
 - User settings go through `AppSettings`, never through `ISettingsStore` directly (see below).
@@ -172,7 +181,7 @@ Bluetooth provider (`BluetoothSnapshot` / `BluetoothEndpoint`, and `BluetoothBat
 fed by `FakeHidppWire`) against `FakeHidTransport` (no hardware), the device tables, `BatteryAlertPolicy`,
 `AppSettings` and `JsonFileSettingsStore`, pill placement math, the issue link and the update check
 (`ReleaseVersion`, `UpdateChecker` and `ReleaseInfo` against `FakeHttpHandler` with recorded GitHub answers, `UpdateService`,
-`UpdateInstaller`, the file swap of `PortableUpdate` in temporary folders, the helper's command line). The app is a WinUI exe,
+`UpdateInstaller`, the file swap of `PortableUpdate` in temporary folders, the helper's command line, `UpdateErrorText`), the tray tooltip text (`TrayToolTip`). The app is a WinUI exe,
 which a test project can't reference cleanly, so the test project compiles those source files itself
 (linked in its .csproj): a file it links must not use WinUI. Timers and clocks are injected as
 `TimeProvider` (`ReaderBatteryProvider`, `BluetoothBatteryProvider`, `HidProtocolReader`, `BatteryAlertPolicy`), so tests drive time with
@@ -270,6 +279,12 @@ works), with no timer or retry. The start check that finds a release newer than 
 `UpdateFound` once per version (stored); the app shows a notification (master switch applies) with
 "Jetzt installieren" and "Was ist neu?" (opens `releases/tag/v<version>`), and the tray menu gets
 "Update auf X installieren" while it is newer.
+
+`UpdateCoordinator` (`Services/Updates`, created by DI, started by `App`) is the workflow around
+`UpdateService`: the notifications (found, failed, restored), "Jetzt installieren" from the notification
+and the tray, starting App Installer or the portable helper (then `QuitRequested`, which `App` answers by
+quitting), and the steps after an update (mark started, clean-up retries). `UpdateErrorText` maps an
+`UpdateInstallError` to its resource key for the notification and the settings panel.
 
 ### Self-update
 
@@ -476,7 +491,8 @@ feature band), which the workflows install via `global-json-file`; the build-too
 
 ## Data flow
 
-1. `App` builds the DI container (`AddBatteryProviders`) and resolves `BatteryMonitor`.
+1. `App` builds the DI container (`AddBatteryProviders`, `AddAppIdentityServices`, `AddAppServices`) and
+   resolves `BatteryMonitor`.
 2. `BatteryMonitor.Start()` starts every `IBatteryProvider`.
    - Event-driven providers (Bluetooth) run their own watchers. A `DeviceWatcher` that Windows aborts
      (Bluetooth endpoints, `HidDeviceWatcher`) is recreated after 5 s, doubling up to 5 min; what changed
@@ -487,7 +503,14 @@ feature band), which the workflows install via `global-json-file`; the build-too
      ends, so a read slower than the interval cannot pile up waiters. A manual refresh still waits. A reader that also implements
      `IWatchingBatteryReader` raises `ReaderEvent`s: `RefreshRequested` (debounced: a burst becomes one
      read) or `DeviceUpdated` (new values pushed by the hardware, applied without any I/O). Such readers
-     are only polled at their `SafetyPollInterval`; plain readers every 60 s.
+     are only polled at their `SafetyPollInterval`; plain readers every 60 s. A manual refresh (also the one
+     after resume / unlock) calls `IWatchingBatteryReader.RescanOnNextRead` first.
+   - A `HidProtocolReader` polls cheaply: while watching it keeps the collection paths its last scan found
+     (`HidProtocolReader.Presence.cs`) and does not enumerate again (PnP `FindAllAsync`, one per filter)
+     until the arrival watcher reports a change. With no table device present a poll does no I/O at all;
+     with one present it only opens and queries that device. A full scan still runs on the first read, after
+     an arrival / removal / ended listener / collection that failed to open (and for 10 s after a change,
+     as a collection may enumerate late), on `RescanOnNextRead`, and at least every 5 min.
    - `App` refreshes everything after resume from sleep (3 s later) and on session unlock
      (`SystemResumeWatcher`, which also reports lock / display off to the pill).
 3. `BatteryMonitor` merges all snapshots and raises its own
@@ -504,7 +527,7 @@ feature band), which the workflows install via `global-json-file`; the build-too
 |---|---|---|
 | Bluetooth | AEP watcher: connect / disconnect. Per connected device a `PnpBatteryWatch` (Device-kind watcher on its container, Updated on DEVPKEY_Bluetooth_Battery). BLE without that property: GATT Battery Level notifications. | 5 min |
 | Logitech | Arrival watch (`IHidTransport.WatchArrivals`, `HidDeviceWatcher` in the app): receiver / cable device plugged in or out (also LIGHTSPEED ↔ cable switch). `HidppListeners`: receiver link notifications (0x41, after enabling register 0x00 wireless notifications) and battery broadcasts (event 0 of 0x1004 / 0x1000 / 0x1001), applied directly. | 5 min |
-| SteelSeries (any `HidProtocolReader`) | `HidDeviceWatcher`: a table product plugged in or out. A listener per present collection re-reads on any unsolicited report and on a status reply with new values (another program's query); answers to other queries are ignored. The Nova Pro base was not seen to push battery or charging changes, hence the short poll. | 30 s |
+| SteelSeries (any `HidProtocolReader`) | `HidDeviceWatcher`: a table product plugged in or out. A listener per present collection re-reads on any unsolicited report and on a status reply with new values (another program's query); answers to other queries are ignored, and so are replies seen while our own read of that collection is under way (the device's answer to our query reaches the listener's handle too). The Nova Pro base was not seen to push battery or charging changes, hence the short poll; it reads only the known stations (presence cache) and is a no-op without one. | 5 s (other table readers: 30–60 s) |
 
 Listeners open their own HID handles. Windows gives every handle a copy of each input report, so the
 request/response channels (`HidppChannel`, the SteelSeries query) keep their own handles and never race
@@ -537,7 +560,9 @@ events.
    keeps a sleeping device's last reading while its collection is present; a `UsbCable` reading hides the
    reading of the same device behind its receiver.
 3. Add the device table (`<Vendor>Devices.cs`): `Table` (one `DeviceDescriptor` per product id and
-   collection: name, kind, protocol id, usage page / usage, `SupportLevel`) and `Protocols`.
+   collection: name, kind, protocol id, usage page / usage, `SupportLevel`) and `Protocols`. Models that differ
+   in how they are asked (report layout, address behind a receiver or on the cable) get one protocol instance
+   each, with its own id (e.g. `JabraGnpProtocol.Dongle` / `.Usb`); a table entry carries no protocol-specific data.
 4. Add one `HidVendor` to `Composition/HidVendors.All`: `ProviderInfo` (id, name, capabilities), `Table`,
    `Protocols`, safety poll, search family and keywords. That is the whole declaration: the app registers a
    `HidProtocolReader` for it, and `DeviceCatalog.HidTables` (query test, safety tests) and

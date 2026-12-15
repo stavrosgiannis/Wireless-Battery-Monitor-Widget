@@ -76,6 +76,7 @@ public sealed class ReaderBatteryProvider : IBatteryProvider
     public async Task RefreshNowAsync()
     {
         if (_shutdown.IsCancellationRequested) return;
+        _watching?.RescanOnNextRead(); // manual or after resume: don't trust what the watchers reported
         await _refreshLock.WaitAsync().ConfigureAwait(false);
         try
         {

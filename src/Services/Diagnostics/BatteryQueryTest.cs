@@ -8,7 +8,7 @@ using Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 namespace Wireless_Battery_Monitor_Widget.Services.Diagnostics;
 
 /// <summary>
-/// "Akku-Abfrage testen": runs every table-driven device table once (only on the user's button press) and
+/// <c>QueryTestButton</c>: runs every table-driven device table once (only on the user's button press) and
 /// writes down, per present device, the queries sent, the reports that came back and what the app made of
 /// them. That is what a developer needs to confirm or fix a model. Only the protocols' own read-only queries
 /// are sent (the ones in DeviceTableTests.KnownQueries). No paths or serial numbers: devices are named by
