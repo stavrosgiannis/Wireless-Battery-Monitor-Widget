@@ -1,0 +1,21 @@
+# Weekly update pull requests for the workflow actions and the NuGet packages.
+# Actions are pinned to commit SHAs (with the version as a comment); Dependabot updates both together.
+# Minor and patch updates come grouped in one pull request per ecosystem; a major update gets its own.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        update-types: [minor, patch]
+
+  # "/" finds the projects through the solution: the app in src/ and the tests in tests/.
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      nuget:
+        update-types: [minor, patch]
