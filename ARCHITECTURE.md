@@ -457,9 +457,13 @@ feature band), which the workflows install via `global-json-file`; the build-too
 
 1. `App` builds the DI container (`AddBatteryProviders`) and resolves `BatteryMonitor`.
 2. `BatteryMonitor.Start()` starts every `IBatteryProvider`.
-   - Event-driven providers (Bluetooth) run their own watchers.
+   - Event-driven providers (Bluetooth) run their own watchers. A `DeviceWatcher` that Windows aborts
+     (Bluetooth endpoints, `HidDeviceWatcher`) is recreated after 5 s, doubling up to 5 min; what changed
+     meanwhile is then reported like a live change.
    - HID sources implement `IBatteryReader`; `ReaderBatteryProvider` reads them at start, one read at a
-     time, and only raises `DevicesChanged` when the result differs. A reader that also implements
+     time, and only raises `DevicesChanged` when the result differs. Poll and event reads (here and in the
+     Bluetooth provider) never wait for a running read: they are merged into one follow-up read when it
+     ends, so a read slower than the interval cannot pile up waiters. A manual refresh still waits. A reader that also implements
      `IWatchingBatteryReader` raises `ReaderEvent`s: `RefreshRequested` (debounced: a burst becomes one
      read) or `DeviceUpdated` (new values pushed by the hardware, applied without any I/O). Such readers
      are only polled at their `SafetyPollInterval`; plain readers every 60 s.

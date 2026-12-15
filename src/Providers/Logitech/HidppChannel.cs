@@ -100,8 +100,11 @@ internal sealed class HidppChannel : IHidppChannel, IDisposable
         {
             cts.Cancel();
             try { await Task.WhenAll(reads).ConfigureAwait(false); }
+            // The losing reads end with whatever the handle throws when cancelled or closed under them;
+            // none of that may replace the real result (or exception) of the exchange.
             catch (OperationCanceledException) { }
             catch (IOException) { }
+            catch (ObjectDisposedException) { }
         }
     }
 

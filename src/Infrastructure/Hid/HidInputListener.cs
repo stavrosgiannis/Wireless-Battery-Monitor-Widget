@@ -60,6 +60,14 @@ internal sealed class HidInputListener : IDisposable
             if (_stop.IsCancellationRequested) return; // disposed
             AppLog.Warn("HidListener", $"{Path}: {ex.Message}");
         }
+        catch (Exception ex)
+        {
+            // Anything else (e.g. a Win32Exception from the overlapped read) must end the listener the normal
+            // way too: this task is discarded, so a fault would go unseen, onEnded would never run, and the
+            // owner would keep the dead listener registered and never reopen the device.
+            if (_stop.IsCancellationRequested) return; // disposed
+            AppLog.Error("HidListener", $"{Path}: read failed: {ex}");
+        }
 
         if (_stop.IsCancellationRequested) return;
         _device.Dispose();
