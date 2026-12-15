@@ -1,6 +1,6 @@
-using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Windows.ApplicationModel.Resources;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.UI;
 
@@ -19,7 +19,7 @@ internal static class Strings
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Strings] Resources unavailable: {ex.Message}");
+            AppLog.Warn("Strings", $"Resources unavailable: {ex.Message}");
             return null;
         }
     });
@@ -33,7 +33,7 @@ internal static class Strings
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Strings] '{key}': {ex.Message}");
+            AppLog.Warn("Strings", $"'{key}': {ex.Message}");
             return key;
         }
     }

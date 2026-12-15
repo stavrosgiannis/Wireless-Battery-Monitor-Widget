@@ -36,13 +36,25 @@
 #*.wwaproj   merge=binary
 
 ###############################################################################
-# behavior for image files
-#
-# image files are treated as binary by default.
+# Binary files: never normalize line endings, never diff or merge as text.
+# (text=auto above already guesses binary from the content; these rules make
+# it explicit, so a file that happens to look like text is never altered.)
 ###############################################################################
-#*.jpg   binary
-#*.png   binary
-#*.gif   binary
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.gif    binary
+*.bmp    binary
+*.ico    binary
+*.pfx    binary
+*.p12    binary
+*.cer    binary
+*.msix   binary
+*.msixbundle binary
+*.appx   binary
+*.zip    binary
+*.dll    binary
+*.exe    binary
 
 ###############################################################################
 # diff behavior for common document formats

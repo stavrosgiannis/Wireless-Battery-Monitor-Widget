@@ -1,7 +1,7 @@
-using System.Diagnostics;
 using Wireless_Battery_Monitor_Widget.Core.Devices;
 using Wireless_Battery_Monitor_Widget.Core.Providers;
 using Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 
@@ -143,7 +143,7 @@ internal partial class HidProtocolReader : IWatchingBatteryReader
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
         {
-            Debug.WriteLine($"[{Info.Id}] {path}: {ex.Message}");
+            AppLog.Warn(Info.Id, $"{path}: {ex.Message}");
             ForgetPresence(isChange: false);
             return null;
         }

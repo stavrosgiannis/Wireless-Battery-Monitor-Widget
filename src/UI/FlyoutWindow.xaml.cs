@@ -11,6 +11,7 @@ using Wireless_Battery_Monitor_Widget.Core.Devices;
 using Wireless_Battery_Monitor_Widget.Interop;
 using Wireless_Battery_Monitor_Widget.Services.Settings;
 using Wireless_Battery_Monitor_Widget.UI.Views;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.UI
 {
@@ -202,7 +203,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[Flyout] Refresh failed: {ex}");
+                AppLog.Error("Flyout", $"Refresh failed: {ex}");
             }
             finally
             {

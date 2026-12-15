@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using Wireless_Battery_Monitor_Widget.Core.Providers;
 using Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 
@@ -130,7 +130,7 @@ internal partial class HidProtocolReader
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[{Info.Id}] Event handler failed: {ex}");
+            AppLog.Error(Info.Id, $"Event handler failed: {ex}");
         }
     }
 }

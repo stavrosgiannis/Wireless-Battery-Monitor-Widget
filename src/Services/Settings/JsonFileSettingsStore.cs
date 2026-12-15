@@ -1,6 +1,6 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Services.Settings;
 
@@ -97,13 +97,13 @@ public sealed class JsonFileSettingsStore : ISettingsStore
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
-            Debug.WriteLine($"[Settings] {path} is not valid, starting with defaults: {ex.Message}");
+            AppLog.Warn("Settings", $"{path} is not valid, starting with defaults: {ex.Message}");
             TryKeepBadFile(path);
             values.Clear();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Debug.WriteLine($"[Settings] Reading {path} failed, starting with defaults: {ex.Message}");
+            AppLog.Warn("Settings", $"Reading {path} failed, starting with defaults: {ex.Message}");
         }
         return values;
     }
@@ -116,7 +116,7 @@ public sealed class JsonFileSettingsStore : ISettingsStore
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Debug.WriteLine($"[Settings] Keeping the bad file failed: {ex.Message}");
+            AppLog.Warn("Settings", $"Keeping the bad file failed: {ex.Message}");
         }
     }
 
@@ -141,7 +141,7 @@ public sealed class JsonFileSettingsStore : ISettingsStore
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Debug.WriteLine($"[Settings] Writing {_path} failed: {ex.Message}");
+            AppLog.Warn("Settings", $"Writing {_path} failed: {ex.Message}");
         }
     }
 

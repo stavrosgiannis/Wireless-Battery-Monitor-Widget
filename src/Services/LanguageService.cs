@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using Wireless_Battery_Monitor_Widget.Services.Settings;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Services;
 
@@ -27,7 +27,7 @@ public static class LanguageService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Language] Override '{tag}' failed: {ex.Message}");
+            AppLog.Warn("Language", $"Override '{tag}' failed: {ex.Message}");
         }
     }
 

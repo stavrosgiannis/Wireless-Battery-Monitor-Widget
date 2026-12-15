@@ -1,6 +1,6 @@
-using System.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Wireless_Battery_Monitor_Widget.Interop;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.UI;
 
@@ -59,7 +59,7 @@ internal sealed class TaskbarOccupancy : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Taskbar] UI Automation unavailable, pill placement ignores taskbar buttons: {ex.Message}");
+            AppLog.Warn("Taskbar", $"UI Automation unavailable, pill placement ignores taskbar buttons: {ex.Message}");
             return null;
         }
 
@@ -77,7 +77,7 @@ internal sealed class TaskbarOccupancy : IDisposable
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[Taskbar] Scanning taskbar {taskbar.Hwnd} failed: {ex.Message}");
+                AppLog.Warn("Taskbar", $"Scanning taskbar {taskbar.Hwnd} failed: {ex.Message}");
             }
         }
         return result;

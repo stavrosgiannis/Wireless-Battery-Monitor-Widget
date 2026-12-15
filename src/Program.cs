@@ -15,6 +15,7 @@ public static class Program
     [STAThread]
     private static int Main()
     {
+        App.LogUnhandledExceptions();
         if (UpdateHelper.TryRun(Environment.GetCommandLineArgs(), out int helperExitCode)) return helperExitCode;
 
         WinRT.ComWrappersSupport.InitializeComWrappers();
