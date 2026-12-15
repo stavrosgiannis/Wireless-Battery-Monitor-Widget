@@ -10,7 +10,7 @@ Repository layout: everything the app is built from lives in `src/` (the app pro
 `tests/`, and repository-level files stay at the root.
 
 ```
-Wireless Battery Monitor Widget.slnx  solution (app + tests); global.json opts `dotnet test` into Microsoft.Testing.Platform
+Wireless Battery Monitor Widget.slnx  solution (app + tests); global.json pins the SDK floor and opts `dotnet test` into Microsoft.Testing.Platform
 src/                             the app project: Wireless Battery Monitor Widget.csproj, Package.appxmanifest, app.manifest,
                                  Assets/ (icons; Source/: SVG sources + export.py), Properties/, build/Versioning.targets
                                  and the code below (paths in this document are relative to src/ unless they start with tests/)
@@ -93,7 +93,7 @@ Services/                        app services: AppIdentity (packaged?), SingleIn
                                  BatteryQueryTest (one-off recorded read of every device table, on button press)
 tests/ (repo root)               unit tests of the logic above (see "Tests"); Fixtures/: recorded reports per model
 .github/ISSUE_TEMPLATE/          device-request.yml (issue form the app's GitHub link fills)
-.github/workflows/               build.yml (compile check + unit tests), release.yml (ZIPs + MSIX on a v* tag)
+.github/workflows/               build.yml (compile check + unit tests + Release publish x64/ARM64), release.yml (ZIPs + MSIX on a v* tag)
 .github/release-files/           README.txt (into the ZIP), notes.md (top of the GitHub release text)
 ```
 
@@ -437,11 +437,16 @@ checked-in manifest keeps a placeholder. The app shows InformationalVersion with
 so the tag is found and fails when the built package version does not match `git describe`.
 
 `release.yml` ("Run workflow" without input: last `v*` tag + 1 patch, or the chosen `bump` minor/major, or an
-exact `version`; or a pushed tag `v1.2.3`): the run creates the tag itself. Per architecture (x64, arm64) a portable
+exact `version`, which must be higher than the last `v*` tag; or a pushed tag `v1.2.3`): the run creates the tag
+itself. Only commits on master are released, and only after the unit tests pass. Per architecture (x64, arm64) a portable
 ZIP (`WirelessBatteryMonitor-<version>-win-<arch>.zip` with LICENSE.txt and README.txt) and, when the
 secrets `MSIX_CERT_PFX_BASE64` / `MSIX_CERT_PASSWORD` exist, a signed `.msix` (package version
-`<version>.0`) plus the public `WirelessBatteryMonitor.cer`; then one GitHub release with all files and
-generated notes below `.github/release-files/notes.md`.
+`<version>.0`, signed with an RFC 3161 timestamp) plus the public `WirelessBatteryMonitor.cer`; then one
+GitHub release with all files and generated notes below `.github/release-files/notes.md`. The release is
+created as a draft, gets its files and is published last, so `releases/latest` (the in-app updater) never
+shows a release without its downloads. `build.yml` also runs the same portable Release publish (trimmed,
+ReadyToRun) for x64 and ARM64 on every pull request. `global.json` sets the SDK floor (10.0.100, latest
+feature band), which the workflows install via `global-json-file`; the build-tools packages are pinned.
 
 ## Data flow
 
