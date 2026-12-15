@@ -1,8 +1,8 @@
-using System.Diagnostics;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Bluetooth.GenericAttributeProfile;
 using Windows.Devices.Enumeration;
 using Windows.Storage.Streams;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Providers.Bluetooth;
 
@@ -110,7 +110,7 @@ internal sealed class GattBatterySubscription : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Bluetooth] GATT subscription failed for {endpointId}: {ex.Message}");
+            AppLog.Warn("Bluetooth", $"GATT subscription failed for {endpointId}: {ex.Message}");
         }
         finally
         {
