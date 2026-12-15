@@ -6,7 +6,7 @@ namespace Wireless_Battery_Monitor_Widget.Tests.Fakes;
 /// <summary>A provider whose device list the test sets.</summary>
 internal sealed class FakeProvider(string id = "fake") : IBatteryProvider
 {
-    public ProviderInfo Info { get; } = new(id, id, ProviderCapabilities.None);
+    public ProviderInfo Info { get; } = new(id, id);
 
     public event EventHandler<IReadOnlyList<WirelessDevice>>? DevicesChanged;
 

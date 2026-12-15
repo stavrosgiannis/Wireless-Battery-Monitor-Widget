@@ -1,4 +1,4 @@
-namespace Wireless_Battery_Monitor_Widget.UI.Controls;
+namespace Wireless_Battery_Monitor_Widget.Services.Settings;
 
 /// <summary>
 /// When a battery counts as low (orange) or critical (red). Low is the user's warning threshold

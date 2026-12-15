@@ -63,8 +63,7 @@ internal sealed partial class BluetoothBatteryProvider : IBatteryProvider, IBlue
         _time = time ?? TimeProvider.System;
     }
 
-    public ProviderInfo Info { get; } = new("bluetooth", "Bluetooth",
-        ProviderCapabilities.ConnectionEvents); // neither the PnP property nor GATT tells about charging
+    public ProviderInfo Info { get; } = new("bluetooth", "Bluetooth");
 
     /// <summary>Raised (on a background thread) whenever the device list or a battery value changes.</summary>
     public event EventHandler<IReadOnlyList<WirelessDevice>>? DevicesChanged;

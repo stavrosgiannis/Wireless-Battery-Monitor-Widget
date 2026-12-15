@@ -6,15 +6,28 @@ Battery data comes from independent **providers** (one per technology or vendor 
 the UI only ever sees the merged device list.
 
 
-Repository layout: everything the app is built from lives in `src/` (the app project), the unit tests in
-`tests/`, and repository-level files stay at the root.
+Repository layout: everything the app is built from lives in `src/`: the WinUI app project in `src/` itself
+and, in `src/Library/`, a class library with everything that needs no WinUI. The unit tests are in `tests/`,
+and repository-level files stay at the root.
 
 ```
-Wireless Battery Monitor Widget.slnx  solution (app + tests); global.json pins the SDK floor and opts `dotnet test` into Microsoft.Testing.Platform
-src/                             the app project: Wireless Battery Monitor Widget.csproj, Package.appxmanifest, app.manifest,
-                                 Assets/ (icons; Source/: SVG sources + export.py), Properties/, build/Versioning.targets
-                                 and the code below (paths in this document are relative to src/ unless they start with tests/)
+Wireless Battery Monitor Widget.slnx  solution (app, library, tests); global.json pins the SDK floor and opts `dotnet test` into Microsoft.Testing.Platform
+src/                             the app project (WinUI exe): Wireless Battery Monitor Widget.csproj, Package.appxmanifest,
+                                 app.manifest, Assets/ (icons; Source/: SVG sources + export.py), Properties/,
+                                 build/Versioning.targets, Strings/, and the WinUI / Win32 code below
+src/Library/                     the library project (WirelessBatteryMonitor.Library.csproj): model, providers, HID,
+                                 settings, updates, diagnostics and the pill's pure logic; no WinUI (see "Projects")
+tests/                           unit tests of the library (see "Tests"); Fixtures/: recorded reports per model
+.github/ISSUE_TEMPLATE/          device-request.yml (issue form the app's GitHub link fills)
+.github/workflows/               build.yml (compile check + unit tests + Release publish x64/ARM64), release.yml (ZIPs + MSIX on a v* tag)
+.github/release-files/           README.txt (into the ZIP), notes.md (top of the GitHub release text)
 ```
+
+`docs/images/` holds the README pictures. Paths in this document are relative to `src/` (app) or
+`src/Library/` (library). Namespaces follow the folders and did not change with the split; a few
+(`….Services`, `….UI`, `….Interop`) have files in both projects.
+
+**The app** (`src/`): windows, XAML, tray, Win32 interop, Windows App SDK services, DI wiring.
 
 ```
 Program.cs, App.xaml(.cs)        entry point; App builds the container, wires windows, tray and updates, owns
@@ -25,20 +38,52 @@ Composition/
                                  package kind), UpdateService, UpdateCoordinator; the UI thread's DispatcherQueue
   ProviderRegistration.cs        DI registration of all providers + BatteryMonitor (IHidTransport once; one
                                  HidProtocolReader per HidVendors entry)
-  HidVendors.cs                  every table-driven HID vendor, declared once (HidVendor: provider info, table,
-                                 protocols, poll, search family + keywords)
   PackagingRegistration.cs       settings store + autostart for packaged / unpackaged (see "Packaging")
-  DeviceCatalog.cs               HidTables (every table-driven device table + its protocols) and the
-                                 supported device families for the compatibility search, both derived from
-                                 HidVendors (plus the Logitech HID++, Xbox and Bluetooth families)
-Core/                            no WinUI, no vendor knowledge
+UI/                              TaskbarWindow (.Placement.cs: which taskbar and where, .Drag.cs: click
+                                 vs. drag across taskbars), TaskbarOccupancy (cached UIA button scans),
+                                 TaskbarWindow.Settings.cs (mode, monitor, topmost, hover, interactive,
+                                 blink, look, "no room" report), TaskbarWindow.Look.cs (style, plate,
+                                 content, one row / two, candidate arrangements), TaskbarWindow.Effects.cs
+                                 (connect / disconnect effects, ghosts, pulse), MonitorChoice (monitor list for
+                                 the dropdown), FlyoutWindow (the app window: header, tabs, placement), DeviceCard,
+                                 TrayController (tray icon, its menu and tooltip; TrayActions: what App does
+                                 for it), Glyphs, Strings (resource lookup for code)
+  Views/                         one page per tab: DevicesView ("Geräte"), GeneralView ("Allgemein";
+                                 .Position/.Notifications/.System/.Compatibility.cs), AppearanceView
+                                 ("Aussehen"); SettingsStyles.xaml (cards, rows, labels, switches, footer;
+                                 merged by both settings views)
+  Controls/                      BatteryIcon (+ BatteryGeometry: pixel-snapped icon path, horizontal or
+                                 vertical), CursorGrid
+Strings/                         de-DE/Resources.resw (default language) and en-US/Resources.resw
+Interop/                         Win32: Native (+ .Monitors.cs, .DisplayConfig.cs: monitor names), Taskbars (all taskbars + monitor ids),
+                                 TaskbarButtonScanner (UI Automation via vtable calls), TrayIcon, SystemTheme
+                                 (system / light / dark), SystemSounds (Windows connect / disconnect sounds),
+                                 SystemResumeWatcher, WinEventWatcher
+Services/                        what needs the Windows App SDK or the UI thread: SingleInstance (AppInstance),
+                                 LanguageService (PrimaryLanguageOverride)
+  Notifications/                 NotificationService (AppNotificationManager), BatteryAlerts (applies the switches
+                                 to BatteryAlertPolicy's verdicts, shows them with texts from Strings, sounds)
+  Updates/                       UpdateCoordinator (notifications, starting App Installer / the helper)
+```
+
+**The library** (`src/Library/`): no WinUI, no Windows App SDK; Windows Runtime APIs (`Windows.Devices.*`,
+`Windows.Storage`, `StartupTask`) and P/Invoke are fine.
+
+```
+Core/                            no vendor knowledge
   Devices/                       WirelessDevice, BatteryState, ExtraBattery, DeviceKind, ConnectionType
   Providers/                     IBatteryProvider, IBatteryReader, IWatchingBatteryReader + ReaderEvent,
-                                 ProviderInfo/Capabilities, ReaderBatteryProvider (events, debounce,
+                                 ProviderInfo, ReaderBatteryProvider (events, debounce,
                                  safety poll, change detection for readers)
   Diagnostics/AppLog.cs          the app's log file (see "Logging"), LogLevel
   BatteryMonitor.cs              merges all providers: dedup by id and by kind + name across providers, sort
   ValueList.cs                   immutable list with value equality (keeps records comparable)
+Catalog/
+  HidVendors.cs                  every table-driven HID vendor, declared once (HidVendor: provider info, table,
+                                 protocols, poll, search family + keywords)
+  DeviceCatalog.cs               HidTables (every table-driven device table + its protocols) and the
+                                 supported device families for the compatibility search, both derived from
+                                 HidVendors (plus the Logitech HID++, Xbox and Bluetooth families)
 Providers/                       one self-contained folder per source
   HidProtocols/                  shared table-driven HID reader: DeviceDescriptor (one table entry, SupportLevel),
                                  IHidBatteryProtocol (queries + reply decoding, pure; HidQuery, HidReport),
@@ -77,51 +122,60 @@ Infrastructure/Hid/              shared HID transport: IHidTransport / IHidConne
                                  for mouse / keyboard collections), HidDeviceFilter
                                  (VID / usage / PIDs), HidPath (id parsing, USB and Bluetooth paths), HidDeviceWatcher (arrival /
                                  removal), HidInputListener (own handle, pushes input reports)
-UI/                              TaskbarWindow (.Placement.cs: which taskbar and where, .Drag.cs: click
-                                 vs. drag across taskbars), TaskbarPillPosition (+ Settings: monitor id,
-                                 anchor edge + DIP offset), TaskbarOccupancy (cached UIA button scans),
-                                 TaskbarFreeSpace (free gaps between the shell's buttons),
-                                 TaskbarWindow.Settings.cs (mode, monitor, topmost, hover, interactive,
-                                 blink, look, "no room" report), TaskbarWindow.Look.cs (style, plate,
-                                 content, one row / two, candidate arrangements), TaskbarWindow.Effects.cs
-                                 (connect / disconnect effects, ghosts, pulse), PillActivity (which timers and
-                                 animations may run), MonitorChoice (monitor list for the dropdown),
-                                 FlyoutWindow (the app window: header, tabs, placement), DeviceCard,
-                                 TrayController (tray icon, its menu and tooltip; TrayActions: what App does
-                                 for it), TrayToolTip (the tooltip text, no WinUI),
-                                 Glyphs, Strings (resource lookup for code)
-  Views/                         one page per tab: DevicesView ("Geräte"), GeneralView ("Allgemein";
-                                 .Position/.Notifications/.System/.Compatibility.cs), AppearanceView
-                                 ("Aussehen"); SettingsStyles.xaml (cards, rows, labels, switches, footer;
-                                 merged by both settings views)
-  Controls/                      BatteryIcon (+ BatteryGeometry: pixel-snapped icon path, horizontal or
-                                 vertical), BatteryLevels (low / critical from the threshold), BatteryLook
-                                 (levels + BatteryPalette + orientation), CursorGrid
-Strings/                         de-DE/Resources.resw (default language) and en-US/Resources.resw
-Interop/                         Win32: Native (+ .Monitors.cs, .DisplayConfig.cs: monitor names), Taskbars (all taskbars + monitor ids),
-                                 TaskbarButtonScanner (UI Automation via vtable calls), TrayIcon, SystemTheme
-                                 (system / light / dark), SystemSounds (Windows connect / disconnect sounds)
-Services/                        app services: AppIdentity (packaged?), SingleInstance, LanguageService
+Services/                        AppIdentity (packaged?)
   Autostart/                     IAutostartService: StartupTaskAutostart (MSIX), RegistryAutostart (HKCU Run)
   Settings/                      ISettingsStore: LocalSettingsStore (ApplicationData LocalSettings, packaged),
-                                 JsonFileSettingsStore (JSON file, unpackaged), AppSettings (+ .Values.cs, .Appearance.cs: typed
-                                 settings, defaults, Changed event, reset), SettingTypes; registered in DI (AppRegistration)
-  Notifications/                 NotificationService (AppNotificationManager), BatteryAlertPolicy (when to
-                                 notify, no UI), BatteryAlerts (applies the switches, shows them, sounds)
+                                 JsonFileSettingsStore (JSON file, unpackaged), AppSettings (+ .Values.cs, .Appearance.cs,
+                                 .Updates.cs: typed settings, defaults, Changed event, reset), SettingTypes, and the
+                                 setting values the UI renders: TaskbarPillPosition (monitor id, anchor edge + DIP
+                                 offset), BatteryLevels (low / critical from the threshold), BatteryLook (levels +
+                                 BatteryPalette + orientation); registered in DI (AppRegistration)
+  Notifications/                 BatteryAlertPolicy (when to notify: low, full, connect / disconnect, quiet times)
+  Updates/                       UpdateChecker, ReleaseInfo, ReleaseVersion, UpdateService, UpdateInstaller,
+                                 PortableUpdate + UpdateHelper (the portable file swap), UpdateLog, UpdateErrorText
   Diagnostics/                   HidInventory, BluetoothInventory, DeviceReport, DeviceReportBuilder, IssueLink,
                                  BatteryQueryTest (one-off recorded read of every device table, on button press)
-tests/ (repo root)               unit tests of the logic above (see "Tests"); Fixtures/: recorded reports per model
-.github/ISSUE_TEMPLATE/          device-request.yml (issue form the app's GitHub link fills)
-.github/workflows/               build.yml (compile check + unit tests + Release publish x64/ARM64), release.yml (ZIPs + MSIX on a v* tag)
-.github/release-files/           README.txt (into the ZIP), notes.md (top of the GitHub release text)
+UI/                              the pill's logic without WinUI: TaskbarFreeSpace (free gaps between the shell's
+                                 buttons), PillActivity (which timers and animations may run), TrayToolTip (the
+                                 tooltip text; strings passed in)
+Interop/SystemActivity.cs        session locked / display off (the value; SystemResumeWatcher in the app reports it)
 ```
 
-`docs/images/` holds the README pictures.
+## Projects
+
+The split between the two projects is the WinUI boundary:
+
+- **`src/Library/WirelessBatteryMonitor.Library.csproj`** (class library, `net10.0-windows10.0.26100.0`, no
+  `UseWinUI`, no Windows App SDK package): everything that can run without a window, a dispatcher or the
+  Windows App SDK. It builds on any OS (`EnableWindowsTargeting`), so everything in it can be unit-tested,
+  and new logic there is testable by default. `IsTrimmable` turns on the trim analyzer (the app's Release
+  publish is trimmed). Internals are visible to the app and the tests (`InternalsVisibleTo`), so the move
+  did not widen any type. Assembly `WirelessBatteryMonitor.Library`, root namespace unchanged.
+- **`src/Wireless Battery Monitor Widget.csproj`** (WinUI exe) references the library. The library lives in
+  a subfolder of the app project, so the app excludes `Library\**` from its default items
+  (`DefaultItemExcludes`); the CI and release commands still build the app project only, and MSBuild builds
+  the library with it. Only the app imports `build/Versioning.targets`; the library keeps the default
+  assembly version, and `DeviceReportBuilder.AppVersion` reads the version of the entry assembly (the exe).
+- **`tests/WirelessBatteryMonitor.Tests.csproj`** references the library only (a WinUI exe can't be
+  referenced cleanly by a test project).
+
+Where a file goes: if it needs `Microsoft.UI.*` (XAML, `DispatcherQueue`, windowing), the Windows App SDK
+(`Microsoft.Windows.*`: notifications, `AppInstance`, resources, `ApplicationLanguages`) or the app's
+strings (`Strings`), it stays in the app. Everything else goes into the library. When app code has logic
+worth testing, split the logic out into the library and leave the WinUI part thin (as `TrayToolTip` /
+`TrayController`, `BatteryAlertPolicy` / `BatteryAlerts`, `UpdateService` / `UpdateCoordinator`,
+`PillActivity` / `TaskbarWindow`, `TaskbarFreeSpace` / `TaskbarOccupancy` do); strings come in as resource
+keys or a lookup function.
 
 ## Layers and rules
 
-- **Core** defines the model and the provider contract. It references neither WinUI nor a vendor.
+- **Core** defines the model and the provider contract. It references neither WinUI nor a vendor, nor any
+  other namespace of the app (only the BCL).
 - **Providers** depend on Core and Infrastructure, never on each other or on the UI.
+- **Catalog** is the one list of every table-driven vendor (`HidVendors.All`) and of the families for the
+  compatibility search; registration, the query test and the safety tests are derived from it.
+- **Services** (settings, updates, diagnostics, alert policy) depend on Core, Catalog, Providers and
+  Infrastructure, never on the UI namespace.
 - **UI** depends on Core only (`BatteryMonitor`, `WirelessDevice`) and on `AppSettings`. It does not know
   which provider produced a device. Code and comments are English; every UI string lives in
   `Strings/<language>/Resources.resw` (German is the default and fallback, English the second language):
@@ -129,15 +183,23 @@ tests/ (repo root)               unit tests of the logic above (see "Tests"); Fi
   goes into both files.
 - The views get what they use through `GeneralViewServices` / `AppearanceViewServices` (settings, the update
   state, the report builder, and callbacks such as the test notification or a restart), never through `App`.
-- **Composition** is the only place that names concrete providers.
+- **Composition** (app) is the only place that creates concrete providers.
 - Providers raise `DevicesChanged` on background threads; windows marshal to their dispatcher.
 - User settings go through `AppSettings`, never through `ISettingsStore` directly (see below).
+
+The project split enforces the WinUI boundary at compile time (the library has no WinUI to reference).
+`tests/Layering/LayeringTests.cs` checks the rest on the compiled library (by reflection over every type's
+signatures and the type / member tokens of its IL, so lambdas and async methods count): it references only
+the BCL and the Windows Runtime projection (no WinUI, no Windows App SDK, no new package without changing
+the test), `Core` references no other namespace of the app, `Infrastructure` only `Core`, a provider only
+`Core`, `Infrastructure`, `Providers.HidProtocols` and its own folder, and nothing outside `UI` references
+`UI`. A violation fails with the list of offending `type -> type` pairs.
 
 ## Logging
 
 `Debug.WriteLine` is compiled out of Release builds, so nothing in `src/` calls it directly: every failure
-that is caught and skipped goes through `AppLog` (`Core/Diagnostics/AppLog.cs`, no WinUI, linked into the
-tests with Core):
+that is caught and skipped goes through `AppLog` (`Core/Diagnostics/AppLog.cs` in the library, used by
+both projects):
 
 ```
 AppLog.Error(category, message)   unexpected failures (usually with the whole exception: {ex})
@@ -173,21 +235,23 @@ Tests: the test assembly points `AppLog.Default` and `UpdateLog` at a temporary 
 ## Tests
 
 `tests/WirelessBatteryMonitor.Tests.csproj` (xUnit v3 on Microsoft.Testing.Platform, opted in by
-`global.json`) tests the logic that needs no WinUI: Core (merge, change detection, read scheduling and
-debounce, merging duplicates, `AppLog`), the protocol decoders (HID++, SteelSeries status, Bluetooth kind), the
-Bluetooth provider (`BluetoothSnapshot` / `BluetoothEndpoint`, and `BluetoothBatteryProvider` against
-`FakeBluetoothSource`: debounce, coalesced reads, watcher restart backoff, watch release, dispose), the shared
-`HidProtocolReader` and the Logitech HID++ reader (`LogitechBatteryReader` with the real `HidppChannel`,
-fed by `FakeHidppWire`) against `FakeHidTransport` (no hardware), the device tables, `BatteryAlertPolicy`,
-`AppSettings` and `JsonFileSettingsStore`, pill placement math, the issue link and the update check
-(`ReleaseVersion`, `UpdateChecker` and `ReleaseInfo` against `FakeHttpHandler` with recorded GitHub answers, `UpdateService`,
-`UpdateInstaller`, the file swap of `PortableUpdate` in temporary folders, the helper's command line, `UpdateErrorText`), the tray tooltip text (`TrayToolTip`). The app is a WinUI exe,
-which a test project can't reference cleanly, so the test project compiles those source files itself
-(linked in its .csproj): a file it links must not use WinUI. Timers and clocks are injected as
-`TimeProvider` (`ReaderBatteryProvider`, `BluetoothBatteryProvider`, `HidProtocolReader`, `BatteryAlertPolicy`), so tests drive time with
-`FakeTimeProvider`. Not covered (WinRT, no fake possible on Linux): `WindowsBluetoothSource`, `PnpBatteryWatch`,
-`GattBatterySubscription`. It builds and runs on any OS: `dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj`.
-CI runs it after the build.
+`global.json`) references the library (`src/Library`) and tests it: Core (merge, change detection, read
+scheduling and debounce, merging duplicates, `AppLog`), the protocol decoders (HID++, SteelSeries status,
+Bluetooth kind), the Bluetooth provider (`BluetoothSnapshot` / `BluetoothEndpoint`, and
+`BluetoothBatteryProvider` against `FakeBluetoothSource`: debounce, coalesced reads, watcher restart backoff,
+watch release, dispose), the shared `HidProtocolReader` and the Logitech HID++ reader
+(`LogitechBatteryReader` with the real `HidppChannel`, fed by `FakeHidppWire`) against `FakeHidTransport`
+(no hardware), the device tables, `BatteryAlertPolicy`, `AppSettings` and `JsonFileSettingsStore`, pill
+placement math, the issue link and the update check (`ReleaseVersion`, `UpdateChecker` and `ReleaseInfo`
+against `FakeHttpHandler` with recorded GitHub answers, `UpdateService`, `UpdateInstaller`, the file swap of
+`PortableUpdate` in temporary folders, the helper's command line, `UpdateErrorText`), the tray tooltip text
+(`TrayToolTip`), and the layering of the library itself (`Layering/LayeringTests`, see "Layers and
+rules"). The tests see the library's internals (`InternalsVisibleTo`); a new file in the library needs no
+change to the test project. The WinUI app (`src/`) is not referenced and not tested. Timers and clocks are
+injected as `TimeProvider` (`ReaderBatteryProvider`, `BluetoothBatteryProvider`, `HidProtocolReader`,
+`BatteryAlertPolicy`), so tests drive time with `FakeTimeProvider`. Not covered (WinRT, no fake possible on
+Linux): `WindowsBluetoothSource`, `PnpBatteryWatch`, `GattBatterySubscription`, `WindowsHidTransport`. It builds
+and runs on any OS: `dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj`. CI runs it after the build.
 
 Every table-driven model is covered by data, not by new test code:
 
@@ -544,7 +608,8 @@ disposed with its provider when the DI container is disposed on exit.
 This is the table-driven path; the shared `HidProtocolReader` does the finding, querying, timeouts and
 events.
 
-1. Create `Providers/<Vendor>/`.
+1. Create `src/Library/Providers/<Vendor>/` (everything of a provider lives in the library; the app only
+   registers it).
 2. Write the protocol. When one query returns level / charging / online at fixed offsets, a
    `StatusQueryProtocol` with a `StatusLayout` is enough (no class; see `SteelSeriesDevices`). Otherwise
    implement `IHidBatteryProtocol` (`<Vendor><Family>Protocol.cs`): the queries in order (`HidQuery`: request,
@@ -563,28 +628,28 @@ events.
    collection: name, kind, protocol id, usage page / usage, `SupportLevel`) and `Protocols`. Models that differ
    in how they are asked (report layout, address behind a receiver or on the cable) get one protocol instance
    each, with its own id (e.g. `JabraGnpProtocol.Dongle` / `.Usb`); a table entry carries no protocol-specific data.
-4. Add one `HidVendor` to `Composition/HidVendors.All`: `ProviderInfo` (id, name, capabilities), `Table`,
+4. Add one `HidVendor` to `Catalog/HidVendors.All`: `ProviderInfo` (id, name), `Table`,
    `Protocols`, safety poll, search family and keywords. That is the whole declaration: the app registers a
    `HidProtocolReader` for it, and `DeviceCatalog.HidTables` (query test, safety tests) and
    `DeviceCatalog.Families` come from the same list. A new family needs its `Catalog_<id>_Title` / `_Detail`
    texts in both .resw files.
-5. Tests: link the protocol and table files in `tests/WirelessBatteryMonitor.Tests.csproj`, add one fixture per
-   model under `tests/Fixtures/<Vendor>/`, and add the reviewed status request to `DeviceTableTests.KnownQueries`.
+5. Tests: add one fixture per model under `tests/Fixtures/<Vendor>/` (the test project sees the new files
+   through its library reference; nothing to link), and add the reviewed status request to `DeviceTableTests.KnownQueries`.
 
-Nothing in `Core` or `UI` changes. Extra batteries go into `ExtraBatteries` (add an `ExtraBatteryKind` + its
+Nothing in `Core`, `UI` or the app's `Composition` changes. Extra batteries go into `ExtraBatteries` (add an `ExtraBatteryKind` + its
 text in `DeviceCard` / `TaskbarWindow` and both .resw files only if a new kind is needed).
 
 **A protocol that discovers devices itself (HID++ with its receiver slots and feature lookup)**
 
 Implement `IBatteryReader` / `IWatchingBatteryReader` directly (see `LogitechBatteryReader`), taking an
 `IHidTransport` for finding, opening, watching and listening (registered in `ProviderRegistration` with the
-container's `IHidTransport`, i.e. `WindowsHidTransport.Instance`),
+container's `IHidTransport`, i.e. `WindowsHidTransport.Instance`, in the app's `Composition/`),
 so tests can run it against `FakeHidTransport`.
 
 **A source with its own events (another Bluetooth stack, a vendor SDK, a service)**
 
-Implement `IBatteryProvider` directly (see `BluetoothBatteryProvider`) and register it with
-`.AddProvider<T>()`. Keep the platform calls behind a small interface (like `IBluetoothSource`) and take a `TimeProvider`, so
+Implement `IBatteryProvider` directly in the library (see `BluetoothBatteryProvider`) and register it with
+`.AddProvider<T>()` in the app's `ProviderRegistration`. Keep the platform calls behind a small interface (like `IBluetoothSource`) and take a `TimeProvider`, so
 the scheduling can be tested with fakes.
 
 **A new device of a supported vendor**

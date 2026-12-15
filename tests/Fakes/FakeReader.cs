@@ -8,7 +8,7 @@ internal class FakeReader : IBatteryReader
 {
     private int _inFlight;
 
-    public ProviderInfo Info { get; } = new("fake", "Fake", ProviderCapabilities.None);
+    public ProviderInfo Info { get; } = new("fake", "Fake");
 
     public IReadOnlyList<WirelessDevice> Result { get; set; } = [];
 

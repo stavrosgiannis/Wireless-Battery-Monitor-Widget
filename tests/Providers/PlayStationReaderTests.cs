@@ -16,7 +16,7 @@ public class PlayStationReaderTests
 
     private readonly FakeHidTransport _transport = new();
 
-    private HidProtocolReader CreateReader() => new(new ProviderInfo("playstation", "PlayStation", ProviderCapabilities.ChargingState),
+    private HidProtocolReader CreateReader() => new(new ProviderInfo("playstation", "PlayStation"),
         PlayStationDevices.Table, PlayStationDevices.Protocols, _transport, TimeSpan.FromSeconds(30),
         replyTimeout: TimeSpan.FromMilliseconds(50));
 

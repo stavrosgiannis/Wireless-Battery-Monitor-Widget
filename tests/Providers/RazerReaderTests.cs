@@ -18,7 +18,7 @@ public class RazerReaderTests
     private readonly FakeTimeProvider _time = new();
 
     private HidProtocolReader CreateReader() =>
-        new(new ProviderInfo("razer", "Razer", ProviderCapabilities.ChargingState),
+        new(new ProviderInfo("razer", "Razer"),
             RazerDevices.Table, RazerDevices.Protocols, _transport, TimeSpan.FromSeconds(60), time: _time);
 
     /// <summary>A reply as GetFeature hands it out: report id 0, then the 90-byte report.</summary>

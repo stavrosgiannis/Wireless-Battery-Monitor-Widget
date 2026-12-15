@@ -14,12 +14,14 @@ public sealed class DeviceReportBuilder(BatteryMonitor monitor)
     private const int FirstWindows11Build = 22000;
 
     /// <summary>The release version, e.g. "1.2.3", or "1.2.3-dev.4" for a build 4 commits after v1.2.3
-    /// (build/Versioning.targets). Packaged and portable builds show the same text.</summary>
+    /// (build/Versioning.targets). Packaged and portable builds show the same text. Read from the app's exe
+    /// (the entry assembly): only the app project imports Versioning.targets, so this class's own assembly
+    /// would not carry the release version once it lives outside the app.</summary>
     public static string AppVersion { get; } = ReadAppVersion();
 
     private static string ReadAppVersion()
     {
-        var assembly = typeof(DeviceReportBuilder).Assembly;
+        var assembly = Assembly.GetEntryAssembly() ?? typeof(DeviceReportBuilder).Assembly;
         string? informational = assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
         if (!string.IsNullOrEmpty(informational))

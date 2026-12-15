@@ -6,11 +6,11 @@ namespace Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 /// <summary>
 /// Everything the app knows about one table-driven HID vendor, in one place: the provider it becomes
 /// (<see cref="CreateReader"/>), the device table and protocols the safety tests check, and the family of the
-/// compatibility search its models go to. The list of all of them (Composition/HidVendors.cs) is the only
+/// compatibility search its models go to. The list of all of them (Catalog/HidVendors.cs) is the only
 /// declaration of a vendor; registration, the query test and the search are derived from it, so a vendor
 /// can't be read by the app without its queries being reviewed.
 /// </summary>
-/// <param name="Info">The provider's id (logs, <c>BatteryMonitor.Providers</c>), display name and capabilities.</param>
+/// <param name="Info">The provider's id (logs, <c>BatteryMonitor.Providers</c>) and display name.</param>
 /// <param name="Table">One <see cref="DeviceDescriptor"/> per product id and collection.</param>
 /// <param name="Protocols">A protocol for every <see cref="DeviceDescriptor.Protocol"/> in <paramref name="Table"/>.</param>
 /// <param name="PollInterval">The reader's safety poll (short for devices that push nothing).</param>

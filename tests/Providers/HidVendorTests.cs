@@ -1,4 +1,4 @@
-using Wireless_Battery_Monitor_Widget.Composition;
+using Wireless_Battery_Monitor_Widget.Catalog;
 using Wireless_Battery_Monitor_Widget.Tests.Fakes;
 
 namespace Wireless_Battery_Monitor_Widget.Tests.Providers;

@@ -1,6 +1,6 @@
-using Wireless_Battery_Monitor_Widget.UI.Controls;
+using Wireless_Battery_Monitor_Widget.Services.Settings;
 
-namespace Wireless_Battery_Monitor_Widget.Tests.UI;
+namespace Wireless_Battery_Monitor_Widget.Tests.Services;
 
 public class BatteryLevelsTests
 {

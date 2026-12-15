@@ -1,7 +1,7 @@
 using Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 using Wireless_Battery_Monitor_Widget.Providers.Logitech;
 
-namespace Wireless_Battery_Monitor_Widget.Composition;
+namespace Wireless_Battery_Monitor_Widget.Catalog;
 
 /// <summary>One family of supported devices for the compatibility search; texts come from the UI resources.</summary>
 /// <param name="Id">"logitech", "steelseries", "bluetooth": the UI shows Catalog_&lt;Id&gt;_Title / _Detail.</param>

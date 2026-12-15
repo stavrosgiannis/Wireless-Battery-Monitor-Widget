@@ -22,7 +22,7 @@ public class HidProtocolReaderTests
 
     private HidProtocolReader CreateReader()
     {
-        var reader = new HidProtocolReader(new ProviderInfo("test", "Test", ProviderCapabilities.None),
+        var reader = new HidProtocolReader(new ProviderInfo("test", "Test"),
             SteelSeriesDevices.Table, SteelSeriesDevices.Protocols, _transport, TimeSpan.FromSeconds(30), time: _time);
         reader.Changed += (_, e) => _events.Add(e);
         return reader;
@@ -171,7 +171,7 @@ public class HidProtocolReaderTests
     public void A_table_entry_without_its_protocol_is_rejected()
     {
         DeviceDescriptor[] table = [SteelSeriesDevices.Table[0] with { Protocol = "missing" }];
-        Assert.Throws<ArgumentException>(() => new HidProtocolReader(new ProviderInfo("t", "T", ProviderCapabilities.None),
+        Assert.Throws<ArgumentException>(() => new HidProtocolReader(new ProviderInfo("t", "T"),
             table, SteelSeriesDevices.Protocols, _transport, TimeSpan.FromSeconds(30)));
     }
 
@@ -184,7 +184,7 @@ public class HidProtocolReaderTests
             new(0x1038, 0x2222, "B", DeviceKind.Headphones, SteelSeriesNovaProProtocol.ProtocolId, 0xFFC0, 1),
             new(0x1038, 0x3333, "C", DeviceKind.Mouse, SteelSeriesNovaProProtocol.ProtocolId, 0xFFC0, 2),
         ];
-        var reader = new HidProtocolReader(new ProviderInfo("t", "T", ProviderCapabilities.None),
+        var reader = new HidProtocolReader(new ProviderInfo("t", "T"),
             table, SteelSeriesDevices.Protocols, _transport, TimeSpan.FromSeconds(30));
 
         Assert.Equal(2, reader.Filters.Count);
@@ -334,7 +334,7 @@ public class HidProtocolReaderTests
 
     private HidProtocolReader HyperXReader()
     {
-        var reader = new HidProtocolReader(new ProviderInfo("hyperx", "HyperX", ProviderCapabilities.None),
+        var reader = new HidProtocolReader(new ProviderInfo("hyperx", "HyperX"),
             HyperXDevices.Table, HyperXDevices.Protocols, _transport, TimeSpan.FromSeconds(60), time: _time);
         reader.Changed += (_, e) => _events.Add(e);
         return reader;
@@ -498,7 +498,7 @@ public class HidProtocolReaderTests
     [Fact]
     public async Task Provider_polls_cost_nothing_without_a_device_but_manual_refresh_and_arrival_scan()
     {
-        var reader = new HidProtocolReader(new ProviderInfo("test", "Test", ProviderCapabilities.None),
+        var reader = new HidProtocolReader(new ProviderInfo("test", "Test"),
             SteelSeriesDevices.Table, SteelSeriesDevices.Protocols, _transport, TimeSpan.FromSeconds(5), time: _time);
         using var provider = new ReaderBatteryProvider(reader, time: _time);
         provider.Start(); // first read at once

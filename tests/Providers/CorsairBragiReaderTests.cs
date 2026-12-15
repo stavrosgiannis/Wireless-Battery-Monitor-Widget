@@ -30,7 +30,7 @@ public class CorsairBragiReaderTests
             [0x00, 0x09, 0x02, 0x10] => [Report(0x00, 0x09, 0x02, 0x00, 0x02, 0x00)],
             _ => [],
         };
-        var reader = new HidProtocolReader(new ProviderInfo("corsair", "Corsair", ProviderCapabilities.ChargingState),
+        var reader = new HidProtocolReader(new ProviderInfo("corsair", "Corsair"),
             Wireless_Battery_Monitor_Widget.Providers.Corsair.CorsairDevices.Table,
             Wireless_Battery_Monitor_Widget.Providers.Corsair.CorsairDevices.Protocols, transport, TimeSpan.FromSeconds(60));
         var events = new List<ReaderEvent>();

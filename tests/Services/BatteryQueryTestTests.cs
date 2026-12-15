@@ -57,12 +57,12 @@ public class BatteryQueryTestTests
     {
         var transport = new FakeHidTransport();
         transport.Add(NovaPro, 0xFFC0, 0x0001).Answer = request => request is [0x06, 0xB0, ..] ? [NovaProStatus()] : [];
-        var reader = new HidProtocolReader(new ProviderInfo("t", "t", ProviderCapabilities.None),
+        var reader = new HidProtocolReader(new ProviderInfo("t", "t"),
             SteelSeriesDevices.Table, SteelSeriesDevices.Protocols, transport, TimeSpan.FromMinutes(1));
         Assert.False(Assert.Single(await reader.ReadAllAsync(TestContext.Current.CancellationToken)).Unconfirmed);
 
         var untested = SteelSeriesDevices.Table.Select(d => d with { Support = SupportLevel.Untested }).ToList();
-        reader = new HidProtocolReader(new ProviderInfo("t", "t", ProviderCapabilities.None),
+        reader = new HidProtocolReader(new ProviderInfo("t", "t"),
             untested, SteelSeriesDevices.Protocols, transport, TimeSpan.FromMinutes(1));
         Assert.True(Assert.Single(await reader.ReadAllAsync(TestContext.Current.CancellationToken)).Unconfirmed);
     }

@@ -10,5 +10,6 @@
     <Platform Solution="*|x86" Project="x86" />
     <Deploy />
   </Project>
+  <Project Path="src/Library/WirelessBatteryMonitor.Library.csproj" />
   <Project Path="tests/WirelessBatteryMonitor.Tests.csproj" />
 </Solution>
