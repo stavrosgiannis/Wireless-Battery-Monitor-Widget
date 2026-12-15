@@ -8,7 +8,8 @@ namespace Wireless_Battery_Monitor_Widget.UI
 {
     /// <summary>
     /// Animations of the pill: the connect / disconnect effect ("Aufblitzen": two short highlights in the
-    /// accent color; "Einblenden": fade in, and out when the device goes) and the pulse of low devices.
+    /// accent color; "Einblenden": fade in, and out when the device goes) and the pulse of low devices
+    /// (in short bursts, only while the pill is seen; see <see cref="PillActivity"/>).
     /// A device that goes stays in the pill as a "ghost" for its exit animation. Nothing happens on the
     /// first render, nor while devices come and go anyway (after start and resume, see BatteryAlerts).
     /// All animations change opacity only: they run on the compositor, not the UI thread.
@@ -25,6 +26,9 @@ namespace Wireless_Battery_Monitor_Widget.UI
         /// <summary>A device that went; <see cref="Index"/> is where it was, so it fades out in place.</summary>
         private sealed record Ghost(WirelessDevice Device, int Index, DateTime Until);
 
+        private readonly DispatcherQueueTimer _pulseTimer; // the next burst of the low devices' pulse
+        private readonly List<Storyboard> _pulses = [];   // of the low segments now in the pill
+        private bool _pulsesActive;
         private readonly HashSet<string> _entering = [];
         private readonly List<Ghost> _ghosts = [];
         private DispatcherQueueTimer? _ghostTimer;
@@ -160,9 +164,12 @@ namespace Wireless_Battery_Monitor_Widget.UI
         }
 
         /// <summary>
-        /// Gently pulses a low segment's content while it is shown (opacity 1 → 0.35, 0.9 s, forever).
+        /// Gently pulses a low segment's content while it is in the pill: <see cref="PillActivity.PulseCycles"/>
+        /// pulses (opacity 1 → 0.35 → 1, 0.9 s each way) at once, then a burst every
+        /// <see cref="PillActivity.PulseBurstInterval"/>, never while the pill is hidden or nobody sees it.
+        /// An endless animation would keep the compositor drawing frames for hours.
         /// </summary>
-        private static void Pulse(UIElement target)
+        private void Pulse(FrameworkElement target)
         {
             var animation = new DoubleAnimation
             {
@@ -170,17 +177,58 @@ namespace Wireless_Battery_Monitor_Widget.UI
                 To = PulseMinOpacity,
                 Duration = PulseDuration,
                 AutoReverse = true,
-                RepeatBehavior = RepeatBehavior.Forever,
+                RepeatBehavior = new RepeatBehavior(PillActivity.PulseCycles),
                 EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
             };
             Storyboard.SetTarget(animation, target);
             Storyboard.SetTargetProperty(animation, nameof(UIElement.Opacity));
             var storyboard = new Storyboard { Children = { animation } };
-            if (target is FrameworkElement element)
+            target.Loaded += (_, _) =>
             {
-                element.Loaded += (_, _) => storyboard.Begin();
-                element.Unloaded += (_, _) => storyboard.Stop();
+                if (_pulses.Contains(storyboard)) return;
+                _pulses.Add(storyboard);
+                if (_pulsesActive) storyboard.Begin();
+                SetPulsesActive(_pulsesActive); // starts the burst timer for the first low segment
+            };
+            target.Unloaded += (_, _) =>
+            {
+                storyboard.Stop();
+                _pulses.Remove(storyboard);
+                SetPulsesActive(_pulsesActive); // stops the burst timer after the last one
+            };
+        }
+
+        /// <summary>Plays a burst on every low segment, or stops them (back to full opacity) and their timer.</summary>
+        private void SetPulsesActive(bool active)
+        {
+            bool resumed = active && !_pulsesActive;
+            _pulsesActive = active;
+            if (!active)
+            {
+                _pulseTimer.Stop();
+                foreach (var storyboard in _pulses) storyboard.Stop();
+                return;
             }
+            if (_pulses.Count == 0)
+            {
+                _pulseTimer.Stop();
+                return;
+            }
+            if (resumed) BeginPulses(); // shown again: pulse right away
+            else if (!_pulseTimer.IsRunning) _pulseTimer.Start();
+        }
+
+        /// <summary>A burst on every low segment; the next one follows after the interval.</summary>
+        private void BeginPulses()
+        {
+            if (_isClosed || !_pulsesActive || _pulses.Count == 0)
+            {
+                _pulseTimer.Stop();
+                return;
+            }
+            foreach (var storyboard in _pulses) storyboard.Begin();
+            _pulseTimer.Stop(); // restart the interval
+            _pulseTimer.Start();
         }
     }
 }

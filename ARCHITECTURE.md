@@ -73,7 +73,8 @@ UI/                              TaskbarWindow (.Placement.cs: which taskbar and
                                  TaskbarWindow.Settings.cs (mode, monitor, topmost, hover, interactive,
                                  blink, look, "no room" report), TaskbarWindow.Look.cs (style, plate,
                                  content, one row / two, candidate arrangements), TaskbarWindow.Effects.cs
-                                 (connect / disconnect effects, ghosts, pulse), MonitorChoice (monitor list for the dropdown),
+                                 (connect / disconnect effects, ghosts, pulse), PillActivity (which timers and
+                                 animations may run), MonitorChoice (monitor list for the dropdown),
                                  FlyoutWindow (the app window: header, tabs, placement), DeviceCard,
                                  Glyphs, Strings (resource lookup for code)
   Views/                         one page per tab: DevicesView ("Geräte"), GeneralView ("Allgemein";
@@ -386,12 +387,22 @@ never touched it.
   monitor chosen in the settings (else the primary). A drag ends by saving that monitor as well.
 - Always on top: the pill re-asserts `HWND_TOPMOST` on every placement tick (750 ms), because the taskbar
   comes forward when clicked. Off: it is no longer re-asserted, so the taskbar may cover the pill.
-- Hide on hover: a 100 ms timer hides the window while the cursor is over its spot (clicks then reach
-  the taskbar) and places it again when the cursor leaves.
+- Hide on hover: the window hides while the cursor is over its spot (clicks then reach the taskbar) and
+  is placed again when the cursor leaves. The pill notices the cursor coming by its pointer events (the
+  placement tick as a fallback); only while it is hidden for the cursor does a 100 ms poll watch for it
+  leaving.
 - Not interactive: presses on the pill are ignored (no window, no drag); the tray icon still works.
 - Colors: orange at or below the threshold, red at or below half of it (at least 5 %), or the colors
   chosen in "Aussehen"; charging is always green. With "blinken" a low device that is not charging
-  pulses (opacity 1 → 0.35, 0.9 s).
+  pulses (opacity 1 → 0.35, 0.9 s) in bursts: 3 pulses when it appears or the pill is shown again, then
+  once a minute, never while the pill is hidden (an endless animation keeps DWM composing for hours).
+- Battery: the placement tick (750 ms, with the button scans every ~10 s), the hover poll and the pulse
+  all pause while the session is locked or the display is off (`SystemResumeWatcher.ActivityChanged`:
+  WM_WTSSESSION_CHANGE, GUID_CONSOLE_DISPLAY_STATE) and resume with an immediate placement and scan.
+  The placement tick also stops while the pill has no content (a render with content starts it again).
+  Which of them may run is decided by `PillActivity` (unit-tested). The tick stays at 750 ms because the
+  foreground WinEvent hook does not cover auto-hide, taskbar moves, Explorer restarts, theme switches or
+  a full-screen change within the same window (F11).
 
 ### Look and arrangement
 
@@ -467,7 +478,8 @@ feature band), which the workflows install via `global-json-file`; the build-too
      `IWatchingBatteryReader` raises `ReaderEvent`s: `RefreshRequested` (debounced: a burst becomes one
      read) or `DeviceUpdated` (new values pushed by the hardware, applied without any I/O). Such readers
      are only polled at their `SafetyPollInterval`; plain readers every 60 s.
-   - `App` refreshes everything after resume from sleep (3 s later) and on session unlock.
+   - `App` refreshes everything after resume from sleep (3 s later) and on session unlock
+     (`SystemResumeWatcher`, which also reports lock / display off to the pill).
 3. `BatteryMonitor` merges all snapshots and raises its own
    `DevicesChanged`, which the pill, the app window and the tray tooltip render.
    It skips the event when the merged list did not change, so the UI never rebuilds for nothing.
