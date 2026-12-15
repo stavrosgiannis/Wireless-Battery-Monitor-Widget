@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Wireless_Battery_Monitor_Widget.Core.Devices;
 using Wireless_Battery_Monitor_Widget.Core.Providers;
 using Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
@@ -14,10 +15,11 @@ public class RazerReaderTests
     private const string Cable = @"\\?\HID#VID_1532&PID_00B6&MI_00#7&bbb&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}";
 
     private readonly FakeHidTransport _transport = new();
+    private readonly FakeTimeProvider _time = new();
 
     private HidProtocolReader CreateReader() =>
         new(new ProviderInfo("razer", "Razer", ProviderCapabilities.ChargingState),
-            RazerDevices.Table, RazerDevices.Protocols, _transport, TimeSpan.FromSeconds(60), time: TimeProvider.System);
+            RazerDevices.Table, RazerDevices.Protocols, _transport, TimeSpan.FromSeconds(60), time: _time);
 
     /// <summary>A reply as GetFeature hands it out: report id 0, then the 90-byte report.</summary>
     private static byte[] Reply(byte[] request, byte status, byte value)
@@ -36,7 +38,20 @@ public class RazerReaderTests
         return mouse;
     }
 
-    private static Task<IReadOnlyList<WirelessDevice>> Read(HidProtocolReader reader) => reader.ReadAllAsync(TestContext.Current.CancellationToken);
+    /// <summary>
+    /// Reads, letting fake time pass for the reply and retry delays until the read is done. Feature queries have
+    /// no reply timeout, so moving time on faster than the reader runs changes nothing but the waiting.
+    /// </summary>
+    private async Task<IReadOnlyList<WirelessDevice>> Read(HidProtocolReader reader)
+    {
+        var read = reader.ReadAllAsync(TestContext.Current.CancellationToken);
+        for (int i = 0; i < 10_000 && !read.IsCompleted; i++)
+        {
+            _time.Advance(TimeSpan.FromMilliseconds(100));
+            await Task.Yield();
+        }
+        return await read.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+    }
 
     [Fact]
     public async Task Reads_level_and_charging_through_feature_reports_only()
