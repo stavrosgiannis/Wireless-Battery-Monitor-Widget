@@ -42,7 +42,7 @@ public sealed partial class GeneralView
             else if (updates.LastInstallError is { } error)
             {
                 UpdateInfo.Severity = Microsoft.UI.Xaml.Controls.InfoBarSeverity.Error;
-                UpdateInfo.Message = App.UpdateErrorText(error);
+                UpdateInfo.Message = Strings.Get(UpdateErrorText.ResourceKey(error));
             }
             else
             {
