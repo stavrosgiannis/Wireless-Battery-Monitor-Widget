@@ -18,8 +18,8 @@ internal sealed partial class LogitechBatteryReader : IWatchingBatteryReader
 {
     private readonly IHidTransport _transport;
 
-    /// <param name="transport">Finds, opens and watches the HID++ collections (the app's parameterless
-    /// constructor in LogitechBatteryReader.Windows.cs passes <c>WindowsHidTransport.Instance</c>).</param>
+    /// <param name="transport">Finds, opens and watches the HID++ collections (the app passes the container's
+    /// <see cref="IHidTransport"/>, i.e. <c>WindowsHidTransport.Instance</c>; tests a fake).</param>
     public LogitechBatteryReader(IHidTransport transport) => _transport = transport;
 
     /// <summary>Per endpoint and slot: what we learned once and the last reading.</summary>

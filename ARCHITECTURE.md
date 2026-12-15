@@ -529,7 +529,8 @@ text in `DeviceCard` / `TaskbarWindow` and both .resw files only if a new kind i
 **A protocol that discovers devices itself (HID++ with its receiver slots and feature lookup)**
 
 Implement `IBatteryReader` / `IWatchingBatteryReader` directly (see `LogitechBatteryReader`), taking an
-`IHidTransport` for finding, opening, watching and listening (the app passes `WindowsHidTransport.Instance`),
+`IHidTransport` for finding, opening, watching and listening (registered in `ProviderRegistration` with the
+container's `IHidTransport`, i.e. `WindowsHidTransport.Instance`),
 so tests can run it against `FakeHidTransport`.
 
 **A source with its own events (another Bluetooth stack, a vendor SDK, a service)**

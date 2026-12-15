@@ -48,7 +48,7 @@
     <Compile Include="..\src\Providers\Logitech\HidppEndpointReader.cs" LinkBase="App\Providers" />
     <Compile Include="..\src\Providers\Logitech\HidppChannel.cs" LinkBase="App\Providers" />
     <Compile Include="..\src\Providers\Logitech\HidppListeners.cs" LinkBase="App\Providers" />
-    <!-- The HID++ reader on an injected transport; LogitechBatteryReader.Windows.cs (the real transport) stays out. -->
+    <!-- The HID++ reader on an injected transport (the app passes the real one from the container). -->
     <Compile Include="..\src\Providers\Logitech\LogitechBatteryReader.cs" LinkBase="App\Providers" />
     <Compile Include="..\src\Providers\Logitech\LogitechBatteryReader.Events.cs" LinkBase="App\Providers" />
     <Compile Include="..\src\Providers\Logitech\LogitechDevices.cs" LinkBase="App\Providers" />
