@@ -60,7 +60,10 @@ public static class UpdateHelper
         return new Request(pid.Value, appDir, exe);
     }
 
-    /// <summary>True when the process was started as the helper; then <paramref name="exitCode"/> is its result.</summary>
+    /// <summary>
+    /// True when the process was started as the helper; then <paramref name="exitCode"/> is its result, a
+    /// <see cref="HelperExitCode"/>.
+    /// </summary>
     public static bool TryRun(string[] commandLine, out int exitCode)
     {
         exitCode = 0;
@@ -70,14 +73,14 @@ public static class UpdateHelper
         if (request is null)
         {
             UpdateLog.Fail("Helper started with invalid arguments.");
-            exitCode = 2;
+            exitCode = (int)HelperExitCode.InvalidArguments;
             return true;
         }
-        exitCode = Run(request);
+        exitCode = (int)Run(request);
         return true;
     }
 
-    private static int Run(Request request)
+    private static HelperExitCode Run(Request request)
     {
         var update = new PortableUpdate(request.AppDir);
         string exe = Path.Combine(update.AppDir, request.ExeName);
@@ -87,7 +90,7 @@ public static class UpdateHelper
         {
             // The old app still runs: nothing was changed, it keeps working.
             UpdateLog.Fail("Helper: the app did not quit, update cancelled.");
-            return 3;
+            return HelperExitCode.AppDidNotQuit;
         }
 
         try
@@ -98,7 +101,7 @@ public static class UpdateHelper
         {
             UpdateLog.Fail($"Helper: replacing the files failed, old version restored: {ex}");
             Start(exe, FailedArgument)?.Dispose();
-            return 4;
+            return HelperExitCode.ReplaceFailed;
         }
 
         UpdateLog.Write("Helper: files replaced, starting the new version.");
@@ -113,14 +116,14 @@ public static class UpdateHelper
             catch (Exception ex)
             {
                 UpdateLog.Fail($"Helper: restoring failed, the old files are in {update.BackupDir}: {ex}");
-                return 6;
+                return HelperExitCode.RollBackFailed;
             }
             Start(exe, FailedArgument)?.Dispose();
-            return 5;
+            return HelperExitCode.NewVersionDidNotStart;
         }
 
         UpdateLog.Write("Helper: done.");
-        return 0;
+        return HelperExitCode.Success;
     }
 
     private static bool WaitForExit(int processId)
@@ -167,4 +170,24 @@ public static class UpdateHelper
             return null;
         }
     }
+}
+
+/// <summary>
+/// The update helper's process exit code. Nobody waits for the helper, so it is only seen when debugging an update;
+/// the numbers are the ones earlier versions returned, keep them.
+/// </summary>
+public enum HelperExitCode
+{
+    /// <summary>The new version runs.</summary>
+    Success = 0,
+    /// <summary>The command line was not a valid helper request; nothing was changed.</summary>
+    InvalidArguments = 2,
+    /// <summary>The old app did not quit in time; nothing was changed and it keeps running.</summary>
+    AppDidNotQuit = 3,
+    /// <summary>Replacing the files failed; the old version was restored and started again.</summary>
+    ReplaceFailed = 4,
+    /// <summary>The new version did not start; the old version was restored and started again.</summary>
+    NewVersionDidNotStart = 5,
+    /// <summary>The new version did not start and restoring the old one failed: its files are in the backup folder.</summary>
+    RollBackFailed = 6,
 }

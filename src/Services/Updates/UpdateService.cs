@@ -161,6 +161,8 @@ public sealed class UpdateService
         }
         catch (Exception ex)
         {
+            // The installer maps every failure it expects (network, checksum, folder, package) itself; what gets
+            // here is unexpected and could have happened in any step. "Try again later" is the safest advice.
             UpdateLog.Fail($"Install failed: {ex}");
             result = new UpdatePrepareResult(null, UpdateInstallError.DownloadFailed);
         }
