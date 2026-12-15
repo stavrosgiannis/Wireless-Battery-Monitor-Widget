@@ -39,7 +39,8 @@ Providers/                       one self-contained folder per source
   HidProtocols/                  shared table-driven HID reader: DeviceDescriptor (one table entry, SupportLevel),
                                  IHidBatteryProtocol (queries + reply decoding, pure; HidQuery, HidReport),
                                  StatusQueryProtocol (one query, values at fixed offsets: StatusLayout), VoltageCurve,
-                                 HidProtocolReader (find, query, timeout; .Events.cs: arrivals + listeners),
+                                 HidProtocolReader (find, query, timeout; .Events.cs: arrivals + listeners;
+                                 .Presence.cs: found paths cached while watching),
                                  HidVendor (one vendor's declaration; CreateReader)
   Bluetooth/                     endpoint watcher, PnP battery property watch / GATT notifications
   Logitech/                      HID++ 2.0 channel, notification parser + listeners, battery reader
@@ -480,7 +481,14 @@ feature band), which the workflows install via `global-json-file`; the build-too
      ends, so a read slower than the interval cannot pile up waiters. A manual refresh still waits. A reader that also implements
      `IWatchingBatteryReader` raises `ReaderEvent`s: `RefreshRequested` (debounced: a burst becomes one
      read) or `DeviceUpdated` (new values pushed by the hardware, applied without any I/O). Such readers
-     are only polled at their `SafetyPollInterval`; plain readers every 60 s.
+     are only polled at their `SafetyPollInterval`; plain readers every 60 s. A manual refresh (also the one
+     after resume / unlock) calls `IWatchingBatteryReader.RescanOnNextRead` first.
+   - A `HidProtocolReader` polls cheaply: while watching it keeps the collection paths its last scan found
+     (`HidProtocolReader.Presence.cs`) and does not enumerate again (PnP `FindAllAsync`, one per filter)
+     until the arrival watcher reports a change. With no table device present a poll does no I/O at all;
+     with one present it only opens and queries that device. A full scan still runs on the first read, after
+     an arrival / removal / ended listener / collection that failed to open (and for 10 s after a change,
+     as a collection may enumerate late), on `RescanOnNextRead`, and at least every 5 min.
    - `App` refreshes everything after resume from sleep (3 s later) and on session unlock
      (`SystemResumeWatcher`, which also reports lock / display off to the pill).
 3. `BatteryMonitor` merges all snapshots and raises its own
@@ -497,7 +505,7 @@ feature band), which the workflows install via `global-json-file`; the build-too
 |---|---|---|
 | Bluetooth | AEP watcher: connect / disconnect. Per connected device a `PnpBatteryWatch` (Device-kind watcher on its container, Updated on DEVPKEY_Bluetooth_Battery). BLE without that property: GATT Battery Level notifications. | 5 min |
 | Logitech | Arrival watch (`IHidTransport.WatchArrivals`, `HidDeviceWatcher` in the app): receiver / cable device plugged in or out (also LIGHTSPEED ↔ cable switch). `HidppListeners`: receiver link notifications (0x41, after enabling register 0x00 wireless notifications) and battery broadcasts (event 0 of 0x1004 / 0x1000 / 0x1001), applied directly. | 5 min |
-| SteelSeries (any `HidProtocolReader`) | `HidDeviceWatcher`: a table product plugged in or out. A listener per present collection re-reads on any unsolicited report and on a status reply with new values (another program's query); answers to other queries are ignored. The Nova Pro base was not seen to push battery or charging changes, hence the short poll. | 30 s |
+| SteelSeries (any `HidProtocolReader`) | `HidDeviceWatcher`: a table product plugged in or out. A listener per present collection re-reads on any unsolicited report and on a status reply with new values (another program's query); answers to other queries are ignored, and so are replies seen while our own read of that collection is under way (the device's answer to our query reaches the listener's handle too). The Nova Pro base was not seen to push battery or charging changes, hence the short poll; it reads only the known stations (presence cache) and is a no-op without one. | 5 s (other table readers: 30–60 s) |
 
 Listeners open their own HID handles. Windows gives every handle a copy of each input report, so the
 request/response channels (`HidppChannel`, the SteelSeries query) keep their own handles and never race

@@ -20,6 +20,12 @@ public interface IWatchingBatteryReader : IBatteryReader
 
     /// <summary>Stops and releases every watcher and listener. Safe to call more than once.</summary>
     void StopWatching();
+
+    /// <summary>
+    /// The next read must look for devices from scratch: a reader may skip finding devices on polls while its
+    /// watchers report no change (manual refresh, resume from sleep). Does nothing by default.
+    /// </summary>
+    void RescanOnNextRead() { }
 }
 
 /// <summary>What a watching reader noticed.</summary>
