@@ -1,9 +1,9 @@
-using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.ApplicationModel.DataTransfer;
 using Wireless_Battery_Monitor_Widget.Composition;
 using Wireless_Battery_Monitor_Widget.Services.Diagnostics;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.UI.Views;
 
@@ -85,7 +85,7 @@ public sealed partial class GeneralView
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Compatibility] Opening the issue failed: {ex}");
+            AppLog.Error("Compatibility", $"Opening the issue failed: {ex}");
         }
         finally
         {
@@ -106,7 +106,7 @@ public sealed partial class GeneralView
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Compatibility] Report failed: {ex}");
+            AppLog.Error("Compatibility", $"Report failed: {ex}");
             ReportText.Text = Strings.Get("ReportFailed");
             return null;
         }

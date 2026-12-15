@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 
@@ -87,7 +86,7 @@ public sealed class UpdateChecker(HttpClient http)
             if (response.StatusCode == HttpStatusCode.NotModified) return _cachedLatest;
             if (!response.IsSuccessStatusCode)
             {
-                Debug.WriteLine($"[Updates] GitHub answered {(int)response.StatusCode}");
+                UpdateLog.Fail($"GitHub answered {(int)response.StatusCode}");
                 return null;
             }
 
@@ -100,7 +99,7 @@ public sealed class UpdateChecker(HttpClient http)
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException
                                        && !cancellationToken.IsCancellationRequested)
         {
-            Debug.WriteLine($"[Updates] Check failed: {ex.Message}");
+            UpdateLog.Fail($"Check failed: {ex.Message}");
             return null;
         }
     }
@@ -125,7 +124,7 @@ public sealed class UpdateChecker(HttpClient http)
             using var response = await http.GetAsync(ReleaseApiUrl(version), cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
-                Debug.WriteLine($"[Updates] GitHub answered {(int)response.StatusCode} for v{version}");
+                UpdateLog.Fail($"GitHub answered {(int)response.StatusCode} for v{version}");
                 return null;
             }
             string json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
@@ -134,7 +133,7 @@ public sealed class UpdateChecker(HttpClient http)
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException
                                        && !cancellationToken.IsCancellationRequested)
         {
-            Debug.WriteLine($"[Updates] Reading release v{version} failed: {ex.Message}");
+            UpdateLog.Fail($"Reading release v{version} failed: {ex.Message}");
             return null;
         }
     }

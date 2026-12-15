@@ -1,14 +1,5 @@
-using Wireless_Battery_Monitor_Widget.Providers.Audeze;
-using Wireless_Battery_Monitor_Widget.Providers.Corsair;
-using Wireless_Battery_Monitor_Widget.Providers.Epos;
-using Wireless_Battery_Monitor_Widget.Providers.Razer;
-using Wireless_Battery_Monitor_Widget.Providers.Sony;
-using Wireless_Battery_Monitor_Widget.Providers.PlayStation;
 using Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
-using Wireless_Battery_Monitor_Widget.Providers.HyperX;
-using Wireless_Battery_Monitor_Widget.Providers.Jabra;
 using Wireless_Battery_Monitor_Widget.Providers.Logitech;
-using Wireless_Battery_Monitor_Widget.Providers.SteelSeries;
 
 namespace Wireless_Battery_Monitor_Widget.Composition;
 
@@ -32,66 +23,32 @@ public sealed record SupportedFamily(string Id, string[] Models, string[] Keywor
 }
 
 /// <summary>
-/// What the providers support, for "Kompatibilität anfragen" (this is where provider tables are named,
-/// like the rest of Composition). Logitech covers every HID++ 2.0 mouse and keyboard of the vendor, so
-/// its list holds common series as search help, not a complete list (headsets are left out: they often
-/// report their battery in ways the reader does not decode yet).
+/// What the providers support, for "Kompatibilität anfragen" and the query test. The table-driven vendors come
+/// from <see cref="HidVendors.All"/>; only the readers with their own code (Logitech HID++, Xbox, Bluetooth) are
+/// described here. Logitech covers every HID++ 2.0 mouse and keyboard of the vendor, so its list holds common
+/// series as search help, not a complete list (its headsets come from the "logitech-headsets" table).
 /// </summary>
 public static class DeviceCatalog
 {
     /// <summary>
-    /// Every table-driven HID device table with the protocols it names (one entry per vendor reader). The
-    /// families below and the table consistency tests read from here.
+    /// Every table-driven HID device table with the protocols it names, one entry per <see cref="HidVendors.All"/>
+    /// entry and in that order. <c>Vendor</c> is the vendor's search family (so "logitech" for the headset table).
+    /// The query test and the table consistency tests read from here.
     /// </summary>
     internal static IReadOnlyList<(string Vendor, IReadOnlyList<DeviceDescriptor> Devices, IReadOnlyList<IHidBatteryProtocol> Protocols)> HidTables { get; } =
-    [
-        ("steelseries", SteelSeriesDevices.Table, SteelSeriesDevices.Protocols),
-        ("hyperx", HyperXDevices.Table, HyperXDevices.Protocols),
-        ("corsair", CorsairDevices.Table, CorsairDevices.Protocols),
-        ("logitech", LogitechHeadsetDevices.Table, LogitechHeadsetDevices.Protocols),
-        ("razer", RazerDevices.Table, RazerDevices.Protocols),
-        ("sony", SonyDevices.Table, SonyDevices.Protocols),
-        ("epos", EposDevices.Table, EposDevices.Protocols),
-        ("audeze", AudezeDevices.Table, AudezeDevices.Protocols),
-        ("jabra", JabraDevices.Table, JabraDevices.Protocols),
-        ("playstation", PlayStationDevices.Table, PlayStationDevices.Protocols),
-    ];
+        [.. HidVendors.All.Select(v => (v.Family, v.Table, v.Protocols))];
 
-    public static SupportedFamily[] Families { get; } =
+    /// <summary>The Logitech HID++ reader finds its devices itself: common series as search help.</summary>
+    private static readonly SupportedFamily LogitechHidpp = new("logitech",
+        ["G502 X PLUS", "G502 X LIGHTSPEED", "G502 LIGHTSPEED", "PRO X SUPERLIGHT", "PRO X SUPERLIGHT 2", "PRO Wireless",
+         "G305", "G309", "G703", "G903", "G604", "G705", "G915", "G915 TKL", "G915 X", "G515",
+         "MX Master 3S", "MX Master 3", "MX Anywhere 3S", "MX Keys S", "MX Keys Mini", "MX Mechanical", "MX Ergo",
+         "Lift", "Signature M650", "POP Mouse", "POP Keys", "M720 Triathlon", "K850"],
+        ["logitech", "logi", "lightspeed", "unifying", "bolt", "hid++", .. LogitechDevices.ReceiverFamilyNames]);
+
+    /// <summary>Families without a HID table, after the table-driven ones.</summary>
+    private static readonly SupportedFamily[] OtherFamilies =
     [
-        new("logitech",
-            ["G502 X PLUS", "G502 X LIGHTSPEED", "G502 LIGHTSPEED", "PRO X SUPERLIGHT", "PRO X SUPERLIGHT 2", "PRO Wireless",
-             "G305", "G309", "G703", "G903", "G604", "G705", "G915", "G915 TKL", "G915 X", "G515",
-             "MX Master 3S", "MX Master 3", "MX Anywhere 3S", "MX Keys S", "MX Keys Mini", "MX Mechanical", "MX Ergo",
-             "Lift", "Signature M650", "POP Mouse", "POP Keys", "M720 Triathlon", "K850", .. ModelsOf("logitech")],
-            ["logitech", "logi", "lightspeed", "unifying", "bolt", "hid++", .. LogitechDevices.ReceiverFamilyNames]),
-        new("steelseries",
-            [.. ModelsOf("steelseries")],
-            ["steelseries", "arctis", "nova", "gamebuds"]),
-        new("hyperx",
-            [.. ModelsOf("hyperx")],
-            ["hyperx", "cloud"]),
-        new("corsair",
-            [.. ModelsOf("corsair")],
-            ["corsair", "void", "hs70", "slipstream", "bragi", "ironclaw", "dark core", "harpoon", "m65", "m75", "k70"]),
-        new("razer",
-            [.. ModelsOf("razer")],
-            ["razer", "deathadder", "viper", "basilisk", "naga", "cobra", "hyperspeed", "pro click"]),
-        new("sony",
-            [.. ModelsOf("sony")],
-            ["sony", "inzone"]),
-        new("epos",
-            [.. ModelsOf("epos")],
-            ["epos", "h3pro", "sennheiser"]),
-        new("audeze",
-            [.. ModelsOf("audeze")],
-            ["audeze", "maxwell"]),
-        new("jabra",
-            [.. ModelsOf("jabra")],
-            ["jabra", "evolve", "link 380", "link 390"]),
-        new("playstation",
-            [.. ModelsOf("playstation")],
-            ["playstation", "ps3", "ps4", "ps5", "dualshock", "dualsense", "sixaxis", "wireless adaptor", "controller", "gamepad"]),
         // XInput, no HID table: the models are the names the reader gives.
         new("xbox",
             ["Xbox 360 Wireless Controller", "Xbox Wireless Controller", "Xbox Elite Wireless Controller",
@@ -102,7 +59,29 @@ public static class DeviceCatalog
             ["bluetooth", "airpods", "buds", "sony", "bose", "sennheiser", "headset", "kopfhörer", "earbuds", "smartphone"]),
     ];
 
-    /// <summary>The distinct model names of one vendor's device table.</summary>
-    private static IEnumerable<string> ModelsOf(string vendor) =>
-        HidTables.Where(t => t.Vendor == vendor).SelectMany(t => t.Devices).Select(d => d.Name).Distinct();
+    /// <summary>
+    /// In search order: Logitech (HID++ series, then its headset table), each table-driven vendor in
+    /// <see cref="HidVendors.All"/> order, then Xbox and Bluetooth.
+    /// </summary>
+    public static SupportedFamily[] Families { get; } = BuildFamilies();
+
+    private static SupportedFamily[] BuildFamilies()
+    {
+        var families = new List<SupportedFamily> { LogitechHidpp };
+        foreach (var vendor in HidVendors.All)
+        {
+            string[] models = [.. vendor.Table.Select(d => d.Name).Distinct()];
+            int i = families.FindIndex(f => f.Id == vendor.Family);
+            if (i < 0)
+                families.Add(new(vendor.Family, models, [.. vendor.Keywords]));
+            else
+                families[i] = families[i] with
+                {
+                    Models = [.. families[i].Models, .. models],
+                    Keywords = [.. families[i].Keywords, .. vendor.Keywords.Except(families[i].Keywords)],
+                };
+        }
+        families.AddRange(OtherFamilies);
+        return [.. families];
+    }
 }

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO.Compression;
 
 namespace Wireless_Battery_Monitor_Widget.Services.Updates;
@@ -76,7 +75,7 @@ public sealed class PortableUpdate
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Debug.WriteLine($"[Updates] App folder not writable: {ex.Message}");
+            UpdateLog.Fail($"App folder not writable: {ex.Message}");
             return false;
         }
     }
@@ -152,7 +151,7 @@ public sealed class PortableUpdate
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Debug.WriteLine($"[Updates] Writing the start marker failed: {ex.Message}");
+            UpdateLog.Fail($"Writing the start marker failed: {ex.Message}");
         }
     }
 
@@ -176,7 +175,7 @@ public sealed class PortableUpdate
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                Debug.WriteLine($"[Updates] Clean-up of {dir} failed: {ex.Message}");
+                UpdateLog.Fail($"Clean-up of {dir} failed: {ex.Message}");
                 done = false;
             }
         }
