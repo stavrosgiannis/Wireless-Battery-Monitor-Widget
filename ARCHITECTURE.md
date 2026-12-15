@@ -28,6 +28,7 @@ Core/                            no WinUI, no vendor knowledge
   Providers/                     IBatteryProvider, IBatteryReader, IWatchingBatteryReader + ReaderEvent,
                                  ProviderInfo/Capabilities, ReaderBatteryProvider (events, debounce,
                                  safety poll, change detection for readers)
+  Diagnostics/AppLog.cs          the app's log file (see "Logging"), LogLevel
   BatteryMonitor.cs              merges all providers: dedup by id and by kind + name across providers, sort
   ValueList.cs                   immutable list with value equality (keeps records comparable)
 Providers/                       one self-contained folder per source
@@ -111,11 +112,48 @@ tests/ (repo root)               unit tests of the logic above (see "Tests"); Fi
 - Providers raise `DevicesChanged` on background threads; windows marshal to their dispatcher.
 - User settings go through `AppSettings`, never through `ISettingsStore` directly (see below).
 
+## Logging
+
+`Debug.WriteLine` is compiled out of Release builds, so nothing in `src/` calls it directly: every failure
+that is caught and skipped goes through `AppLog` (`Core/Diagnostics/AppLog.cs`, no WinUI, linked into the
+tests with Core):
+
+```
+AppLog.Error(category, message)   unexpected failures (usually with the whole exception: {ex})
+AppLog.Warn(category, message)    expected-but-notable failures (device busy, setting unreadable; {ex.Message})
+AppLog.Info(category, message)    rare state changes worth keeping (listener started, watcher stopped)
+AppLog.Trace(category, message)   chatty traces (every read / event): Debug builds' Debug output only
+```
+
+Category is the area in PascalCase (`Bluetooth`, `Logitech`, `Settings`, a provider's `Info.Id`, ...).
+Info and up go to `%LOCALAPPDATA%\WirelessBatteryMonitor\app.log` (inside the package's LocalAppData for
+the MSIX build) as `2026-12-15 10:11:12.345 +01:00 WARN  [Bluetooth] message`, continuation lines of a stack
+trace indented; every line also goes to the Debug output. At 256 KB the file is renamed to `app.old.log`
+(replacing the previous one), so at most two files exist. Writing is locked per log, the file is opened per
+line with shared access (the update helper is a second process), and a log that cannot be written is
+skipped: logging never throws. Trace lines never reach the file, so a Release build does not write the disk
+on every battery event.
+
+The updater writes to its own `update.log` (`UpdateLog`: `Write` for steps, `Fail` for failures; an `AppLog`
+with a 64 KB cap), so the few lines of a self-update are not pushed out by device warnings.
+
+Uncaught exceptions are logged before the process goes down: `App.LogUnhandledExceptions` (called first in
+`Program.Main`) hooks `AppDomain.UnhandledException` and `TaskScheduler.UnobservedTaskException` (logged and
+marked observed: a failed fire-and-forget task must not end the app), and `App` hooks
+`Application.UnhandledException` (logged; WinUI still ends the app). `OnLaunched` (`async void`) catches and
+logs a failed start; when it fails before the pill exists, the app ends instead of running invisibly.
+
+The device report does not include log lines: they carry device paths and Bluetooth ids, which the report
+promises to leave out.
+
+Tests: the test assembly points `AppLog.Default` and `UpdateLog` at a temporary folder (module initializer in
+`tests/Core/AppLogTests.cs`); the internal constructor takes the path, the size cap and a `TimeProvider`.
+
 ## Tests
 
 `tests/WirelessBatteryMonitor.Tests.csproj` (xUnit v3 on Microsoft.Testing.Platform, opted in by
 `global.json`) tests the logic that needs no WinUI: Core (merge, change detection, read scheduling and
-debounce, merging duplicates), the protocol decoders (HID++, SteelSeries status, Bluetooth kind), the shared
+debounce, merging duplicates, `AppLog`), the protocol decoders (HID++, SteelSeries status, Bluetooth kind), the shared
 `HidProtocolReader` against `FakeHidTransport` (no hardware), the device tables, `BatteryAlertPolicy`,
 `AppSettings` and `JsonFileSettingsStore`, pill placement math, the issue link and the update check
 (`ReleaseVersion`, `UpdateChecker` and `ReleaseInfo` against `FakeHttpHandler` with recorded GitHub answers, `UpdateService`,
@@ -243,7 +281,8 @@ calls `UpdateService.InstallAsync`; nothing is downloaded before that click.
    helper ends. If the new version ends before that (or copying failed), the old files are moved back and
    the old version is started with `--update-failed` (it shows a notification). After a successful start
    the new version deletes `.update` and `.update-backup` (retried while the helper still runs from there).
-   Each step is logged to `%LOCALAPPDATA%\WirelessBatteryMonitor\update.log`.
+   Each step, and every failure of the check, download or install, is logged to
+   `%LOCALAPPDATA%\WirelessBatteryMonitor\update.log` (`UpdateLog`, see "Logging").
 
 The helper's command line is a contract between versions (today's app starts a later release's helper):
 keep it working. The first release with this code can only be updated *to* by hand; from then on the app

@@ -1,7 +1,7 @@
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 using Windows.Devices.Enumeration;
 using Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Services.Diagnostics;
 
@@ -87,7 +87,7 @@ internal static partial class HidInventory
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Diagnostics] {vid:X4}:{pid:X4} not readable: {ex.Message}");
+            AppLog.Warn("Diagnostics", $"{vid:X4}:{pid:X4} not readable: {ex.Message}");
         }
         return new HidCollectionInfo(vid, pid, InterfaceNumber(path), page, usage, input, output, feature, manufacturer, product);
     }

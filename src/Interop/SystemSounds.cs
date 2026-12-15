@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Interop;
 
@@ -20,7 +20,7 @@ internal static class SystemSounds
     private static void Play(string alias)
     {
         if (!PlaySound(alias, 0, SND_ALIAS | SND_ASYNC | SND_NODEFAULT))
-            Debug.WriteLine($"[Sound] '{alias}' could not be played");
+            AppLog.Warn("Sound", $"'{alias}' could not be played");
     }
 
     [DllImport("winmm.dll", CharSet = CharSet.Unicode, EntryPoint = "PlaySoundW")]

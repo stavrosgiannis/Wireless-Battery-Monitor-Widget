@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using Windows.ApplicationModel;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Services.Autostart;
 
@@ -17,7 +17,7 @@ public sealed class StartupTaskAutostart : IAutostartService
         catch (Exception ex)
         {
             // Task not declared in the manifest.
-            Debug.WriteLine($"[Autostart] {ex.Message}");
+            AppLog.Warn("Autostart", $"{ex.Message}");
             return null;
         }
     }
@@ -33,7 +33,7 @@ public sealed class StartupTaskAutostart : IAutostartService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Autostart] {ex.Message}");
+            AppLog.Warn("Autostart", $"{ex.Message}");
             return null;
         }
     }

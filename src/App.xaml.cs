@@ -13,6 +13,7 @@ using Wireless_Battery_Monitor_Widget.Services.Settings;
 using Wireless_Battery_Monitor_Widget.Services.Updates;
 using Wireless_Battery_Monitor_Widget.UI.Views;
 using Wireless_Battery_Monitor_Widget.UI;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget
 {
@@ -42,6 +43,7 @@ namespace Wireless_Battery_Monitor_Widget
         public App()
         {
             InitializeComponent();
+            UnhandledException += OnUnhandledException;
             _services = new ServiceCollection()
                 .AddBatteryProviders()
                 .AddAppIdentityServices()
@@ -77,61 +79,103 @@ namespace Wireless_Battery_Monitor_Widget
             DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
         }
 
+        /// <summary>
+        /// Builds the windows, the tray icon and the services. <c>async void</c> (the override): an exception here
+        /// used to end the process without a trace in Release builds, so it is caught and logged.
+        /// </summary>
         protected override async void OnLaunched(LaunchActivatedEventArgs args)
         {
-            _dispatcher = DispatcherQueue.GetForCurrentThread();
-            _notifications.Register();
-            _notifications.Invoked += (_, _) => _dispatcher.TryEnqueue(ShowFlyout);
-            _notifications.ActionInvoked += (_, action) =>
-            {
-                if (action == InstallUpdateAction) _dispatcher.TryEnqueue(InstallUpdate);
-            };
-            _alerts = new BatteryAlerts(_monitor, _settings, _notifications, _dispatcher);
-            _updates = new UpdateService(
-                _services.GetRequiredService<UpdateChecker>(),
-                _settings,
-                DeviceReportBuilder.AppVersion,
-                TimeProvider.System,
-                _services.GetRequiredService<UpdateInstaller>());
-            _updates.UpdateFound += (_, version) => ShowUpdateNotification(version);
-            _updates.UpdateReady += (_, prepared) => StartPreparedUpdate(prepared);
-            _updates.InstallFailed += (_, error) => ShowUpdateFailed(error);
-
-            _monitor.DevicesChanged += OnDevicesChanged;
-            _monitor.Start();
-
-            _taskbarWindow = new TaskbarWindow(
-                _monitor,
-                _settings,
-                pillBounds => GetFlyout().Toggle(pillBounds),
-                () => _alerts.IsQuiet);
-            _taskbarWindow.NoRoomChanged += (_, hasNoRoom) => { if (hasNoRoom) _alerts.WarnNoRoom(); };
             try
             {
-                _trayIcon = new TrayIcon(
-                    Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"),
-                    Strings.Get("AppDisplayName"),
-                    BuildTrayMenu,
-                    ToggleFlyout);
+                _dispatcher = DispatcherQueue.GetForCurrentThread();
+                _notifications.Register();
+                _notifications.Invoked += (_, _) => _dispatcher.TryEnqueue(ShowFlyout);
+                _notifications.ActionInvoked += (_, action) =>
+                {
+                    if (action == InstallUpdateAction) _dispatcher.TryEnqueue(InstallUpdate);
+                };
+                _alerts = new BatteryAlerts(_monitor, _settings, _notifications, _dispatcher);
+                _updates = new UpdateService(
+                    _services.GetRequiredService<UpdateChecker>(),
+                    _settings,
+                    DeviceReportBuilder.AppVersion,
+                    TimeProvider.System,
+                    _services.GetRequiredService<UpdateInstaller>());
+                _updates.UpdateFound += (_, version) => ShowUpdateNotification(version);
+                _updates.UpdateReady += (_, prepared) => StartPreparedUpdate(prepared);
+                _updates.InstallFailed += (_, error) => ShowUpdateFailed(error);
+
+                _monitor.DevicesChanged += OnDevicesChanged;
+                _monitor.Start();
+
+                _taskbarWindow = new TaskbarWindow(
+                    _monitor,
+                    _settings,
+                    pillBounds => GetFlyout().Toggle(pillBounds),
+                    () => _alerts.IsQuiet);
+                _taskbarWindow.NoRoomChanged += (_, hasNoRoom) => { if (hasNoRoom) _alerts.WarnNoRoom(); };
+                try
+                {
+                    _trayIcon = new TrayIcon(
+                        Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"),
+                        Strings.Get("AppDisplayName"),
+                        BuildTrayMenu,
+                        ToggleFlyout);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    // Without a tray icon the flyout is still reachable from the pill and a second start.
+                    AppLog.Warn("App", $"Tray icon unavailable: {ex.Message}");
+                }
+
+                // Device states can change unseen while the PC sleeps or the session is locked.
+                _resumeWatcher = new SystemResumeWatcher(OnSystemResumed);
+
+                // A second start of the app is redirected here (see Program.Main).
+                SingleInstance.OnRedirected(() => _dispatcher.TryEnqueue(ShowFlyout));
+
+                // One check right at the start (when switched on); the window and pill don't wait for it.
+                _ = _updates.StartAsync();
+                AfterUpdate();
+
+                await _settings.LoadAutostartAsync();
             }
-            catch (InvalidOperationException ex)
+            catch (Exception ex)
             {
-                // Without a tray icon the flyout is still reachable from the pill and a second start.
-                Debug.WriteLine($"[App] Tray icon unavailable: {ex.Message}");
+                AppLog.Error("App", $"Start failed: {ex}");
+                // Without the pill there is nothing on screen to reach the app by (not even "Beenden" in the tray
+                // menu, which comes later): end it instead of leaving an invisible process. A failure after that
+                // point (e.g. reading the autostart state) keeps the app running.
+                if (_taskbarWindow is null)
+                {
+                    ShutDown();
+                    Exit();
+                }
             }
-
-            // Device states can change unseen while the PC sleeps or the session is locked.
-            _resumeWatcher = new SystemResumeWatcher(OnSystemResumed);
-
-            // A second start of the app is redirected here (see Program.Main).
-            SingleInstance.OnRedirected(() => _dispatcher.TryEnqueue(ShowFlyout));
-
-            // One check right at the start (when switched on); the window and pill don't wait for it.
-            _ = _updates.StartAsync();
-            AfterUpdate();
-
-            await _settings.LoadAutostartAsync();
         }
+
+        /// <summary>
+        /// Writes exceptions nobody caught to app.log (<see cref="AppLog"/>), before anything else runs (Program.Main),
+        /// so a crash in a Release build leaves a trace. Tasks whose exception was never awaited are marked observed:
+        /// they are background work (a refresh, a fire-and-forget update check) whose failure must not end the app.
+        /// </summary>
+        internal static void LogUnhandledExceptions()
+        {
+            AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+                AppLog.Error("App", $"Unhandled exception{(e.IsTerminating ? " (terminating)" : "")}: {e.ExceptionObject}");
+            TaskScheduler.UnobservedTaskException += (_, e) =>
+            {
+                AppLog.Error("App", $"Unobserved task exception: {e.Exception}");
+                e.SetObserved();
+            };
+        }
+
+        /// <summary>
+        /// A XAML / dispatcher exception nobody caught: logged, then WinUI ends the app as before (<c>Handled</c> stays
+        /// false), because the UI may be in a broken state that a silent "keep going" would hide.
+        /// </summary>
+        private static void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e) =>
+            AppLog.Error("App", $"Unhandled UI exception: {e.Exception}");
 
         /// <summary>The check at the start found a new release (once per version); the master switch applies.</summary>
         private void ShowUpdateNotification(ReleaseVersion version)
@@ -190,7 +234,7 @@ namespace Wireless_Battery_Monitor_Widget
             }
             catch (Exception ex)
             {
-                UpdateLog.Write($"Starting the update to {prepared.Version} failed: {ex.Message}");
+                UpdateLog.Fail($"Starting the update to {prepared.Version} failed: {ex.Message}");
                 ShowUpdateFailed(UpdateInstallError.InvalidPackage);
             }
         }
@@ -243,7 +287,7 @@ namespace Wireless_Battery_Monitor_Widget
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[App] After-update steps failed: {ex.Message}");
+                AppLog.Warn("App", $"After-update steps failed: {ex.Message}");
             }
         }
 
@@ -301,7 +345,7 @@ namespace Wireless_Battery_Monitor_Widget
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[App] Autostart toggle failed: {ex.Message}");
+                AppLog.Warn("App", $"Autostart toggle failed: {ex.Message}");
             }
         }
 
@@ -311,7 +355,7 @@ namespace Wireless_Battery_Monitor_Widget
         /// </summary>
         private async void OnSystemResumed(string reason)
         {
-            Debug.WriteLine($"{DateTime.Now:HH:mm:ss.fff} [App] {reason}: refreshing");
+            AppLog.Trace("App", $"{reason}: refreshing");
             try
             {
                 // Devices reconnect one by one after sleep: no connect / disconnect notifications for that.
@@ -321,7 +365,7 @@ namespace Wireless_Battery_Monitor_Widget
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[App] Refresh after {reason} failed: {ex}");
+                AppLog.Error("App", $"Refresh after {reason} failed: {ex}");
             }
         }
 
@@ -351,7 +395,7 @@ namespace Wireless_Battery_Monitor_Widget
             ShutDown();
             // Starts a new instance once this process has ended (so the single-instance check lets it run).
             var failure = Microsoft.Windows.AppLifecycle.AppInstance.Restart("");
-            Debug.WriteLine($"[App] Restart failed: {failure}");
+            AppLog.Error("App", $"Restart failed: {failure}");
             Exit();
         }
 

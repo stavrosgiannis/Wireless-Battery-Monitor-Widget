@@ -1,7 +1,7 @@
-using System.Diagnostics;
 using Microsoft.Windows.AppNotifications;
 using Microsoft.Windows.AppNotifications.Builder;
 using Wireless_Battery_Monitor_Widget.UI;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Services.Notifications;
 
@@ -39,7 +39,7 @@ public sealed class NotificationService : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Notifications] Registration failed: {ex.Message}");
+            AppLog.Warn("Notifications", $"Registration failed: {ex.Message}");
             AppNotificationManager.Default.NotificationInvoked -= OnInvoked;
         }
     }
@@ -66,7 +66,7 @@ public sealed class NotificationService : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Notifications] Show failed: {ex.Message}");
+            AppLog.Warn("Notifications", $"Show failed: {ex.Message}");
             return false;
         }
     }
@@ -91,7 +91,7 @@ public sealed class NotificationService : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Notifications] Show failed: {ex.Message}");
+            AppLog.Warn("Notifications", $"Show failed: {ex.Message}");
             return false;
         }
     }
