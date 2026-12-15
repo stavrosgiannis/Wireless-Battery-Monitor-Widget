@@ -20,15 +20,15 @@ internal sealed class HidppChannel : IHidppChannel, IDisposable
     private const byte Hidpp10Error = 0x8F;
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromMilliseconds(1500);
 
-    private readonly HidDevice _long;
-    private readonly HidDevice? _short;
+    private readonly IHidConnection _long;
+    private readonly IHidConnection? _short;
 
     // Software id (low nibble of the address byte, 1..15), rotated per request so that a late reply
     // to an earlier, timed-out request is never taken for the answer to the current one. 0 is never
     // used: that marks notifications.
     private byte _softwareId;
 
-    private HidppChannel(HidDevice longCollection, HidDevice? shortCollection)
+    private HidppChannel(IHidConnection longCollection, IHidConnection? shortCollection)
     {
         _long = longCollection;
         _short = shortCollection;
@@ -36,11 +36,12 @@ internal sealed class HidppChannel : IHidppChannel, IDisposable
 
     public string Path => _long.Path;
 
-    public static HidppChannel? TryOpen(string longPath, string? shortPath)
+    /// <summary>Opens the long collection and, when given, the short one; null if the long one can't be opened.</summary>
+    public static HidppChannel? TryOpen(IHidTransport transport, string longPath, string? shortPath)
     {
-        var longCollection = HidDevice.TryOpen(longPath);
+        var longCollection = transport.TryOpen(longPath);
         if (longCollection is null) return null;
-        var shortCollection = shortPath is null ? null : HidDevice.TryOpen(shortPath);
+        var shortCollection = shortPath is null ? null : transport.TryOpen(shortPath);
         return new HidppChannel(longCollection, shortCollection);
     }
 
@@ -77,7 +78,7 @@ internal sealed class HidppChannel : IHidppChannel, IDisposable
         return reply is { IsError: false } ok ? ok.Parameters : null;
     }
 
-    private async Task<HidppReply?> ExchangeAsync(HidDevice target, byte[] request, Func<byte[], HidppReply?> match,
+    private async Task<HidppReply?> ExchangeAsync(IHidConnection target, byte[] request, Func<byte[], HidppReply?> match,
         CancellationToken token)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -105,7 +106,7 @@ internal sealed class HidppChannel : IHidppChannel, IDisposable
         }
     }
 
-    private static async Task<HidppReply> ReadMatchingAsync(HidDevice collection, Func<byte[], HidppReply?> match,
+    private static async Task<HidppReply> ReadMatchingAsync(IHidConnection collection, Func<byte[], HidppReply?> match,
         CancellationToken token)
     {
         while (true)

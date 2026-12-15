@@ -37,8 +37,10 @@ Providers/                       one self-contained folder per source
                                  HidProtocolReader (find, query, timeout; .Events.cs: arrivals + listeners)
   Bluetooth/                     endpoint watcher, PnP battery property watch / GATT notifications
   Logitech/                      HID++ 2.0 channel, notification parser + listeners, battery reader
-                                 (.Events.cs: watchers), decoder, receiver table; Bluetooth LE devices through
-                                 their HID++ collection FF43 / 0202 (LogitechDevices.BleReports, Bluetooth paths only)
+                                 (.Events.cs: watchers; all HID access through an injected IHidTransport,
+                                 .Windows.cs: the app's constructor with WindowsHidTransport), decoder, receiver
+                                 table; Bluetooth LE devices through their HID++ collection FF43 / 0202
+                                 (LogitechDevices.BleReports, Bluetooth paths only)
   SteelSeries/                   device table + protocols (SteelSeriesDevices: Arctis / Nova layouts), Nova Pro
                                  protocol and its reply decoder (SteelSeriesStatus), GameBuds protocol, reader
   HyperX/, Corsair/              device table, protocols, reader (same pattern); Corsair holds the Void headsets
@@ -116,7 +118,8 @@ tests/ (repo root)               unit tests of the logic above (see "Tests"); Fi
 `tests/WirelessBatteryMonitor.Tests.csproj` (xUnit v3 on Microsoft.Testing.Platform, opted in by
 `global.json`) tests the logic that needs no WinUI: Core (merge, change detection, read scheduling and
 debounce, merging duplicates), the protocol decoders (HID++, SteelSeries status, Bluetooth kind), the shared
-`HidProtocolReader` against `FakeHidTransport` (no hardware), the device tables, `BatteryAlertPolicy`,
+`HidProtocolReader` and the Logitech HID++ reader (`LogitechBatteryReader` with the real `HidppChannel`,
+fed by `FakeHidppWire`) against `FakeHidTransport` (no hardware), the device tables, `BatteryAlertPolicy`,
 `AppSettings` and `JsonFileSettingsStore`, pill placement math, the issue link and the update check
 (`ReleaseVersion`, `UpdateChecker` and `ReleaseInfo` against `FakeHttpHandler` with recorded GitHub answers, `UpdateService`,
 `UpdateInstaller`, the file swap of `PortableUpdate` in temporary folders, the helper's command line). The app is a WinUI exe,
@@ -428,7 +431,7 @@ generated notes below `.github/release-files/notes.md`.
 | Provider | Events | Safety poll |
 |---|---|---|
 | Bluetooth | AEP watcher: connect / disconnect. Per connected device a `PnpBatteryWatch` (Device-kind watcher on its container, Updated on DEVPKEY_Bluetooth_Battery). BLE without that property: GATT Battery Level notifications. | 5 min |
-| Logitech | `HidDeviceWatcher`: receiver / cable device plugged in or out (also LIGHTSPEED ↔ cable switch). `HidppListeners`: receiver link notifications (0x41, after enabling register 0x00 wireless notifications) and battery broadcasts (event 0 of 0x1004 / 0x1000 / 0x1001), applied directly. | 5 min |
+| Logitech | Arrival watch (`IHidTransport.WatchArrivals`, `HidDeviceWatcher` in the app): receiver / cable device plugged in or out (also LIGHTSPEED ↔ cable switch). `HidppListeners`: receiver link notifications (0x41, after enabling register 0x00 wireless notifications) and battery broadcasts (event 0 of 0x1004 / 0x1000 / 0x1001), applied directly. | 5 min |
 | SteelSeries (any `HidProtocolReader`) | `HidDeviceWatcher`: a table product plugged in or out. A listener per present collection re-reads on any unsolicited report and on a status reply with new values (another program's query); answers to other queries are ignored. The Nova Pro base was not seen to push battery or charging changes, hence the short poll. | 30 s |
 
 Listeners open their own HID handles. Windows gives every handle a copy of each input report, so the
@@ -476,8 +479,9 @@ text in `DeviceCard` / `TaskbarWindow` and both .resw files only if a new kind i
 
 **A protocol that discovers devices itself (HID++ with its receiver slots and feature lookup)**
 
-Implement `IBatteryReader` / `IWatchingBatteryReader` directly (see `LogitechBatteryReader`), using
-`HidDevice`, `HidDeviceWatcher` and `HidInputListener`.
+Implement `IBatteryReader` / `IWatchingBatteryReader` directly (see `LogitechBatteryReader`), taking an
+`IHidTransport` for finding, opening, watching and listening (the app passes `WindowsHidTransport.Instance`),
+so tests can run it against `FakeHidTransport`.
 
 **A source with its own events (another Bluetooth stack, a vendor SDK, a service)**
 

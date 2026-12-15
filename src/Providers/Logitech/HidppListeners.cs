@@ -13,14 +13,17 @@ namespace Wireless_Battery_Monitor_Widget.Providers.Logitech;
 internal sealed class HidppListeners : IDisposable
 {
     private readonly ConcurrentDictionary<string, Endpoint> _endpoints = new(StringComparer.OrdinalIgnoreCase);
+    private readonly IHidTransport _transport;
     private readonly Action<string, HidppNotification> _onNotification;
     private readonly Action<string> _onLost;
     private bool _disposed;
 
+    /// <param name="transport">Opens the listening handles.</param>
     /// <param name="onNotification">Called with the endpoint's long-collection path, on a background thread.</param>
     /// <param name="onLost">Called with the path when an endpoint went away (unplugged; usually before PnP reports it).</param>
-    public HidppListeners(Action<string, HidppNotification> onNotification, Action<string> onLost)
+    public HidppListeners(IHidTransport transport, Action<string, HidppNotification> onNotification, Action<string> onLost)
     {
+        _transport = transport;
         _onNotification = onNotification;
         _onLost = onLost;
     }
@@ -65,7 +68,7 @@ internal sealed class HidppListeners : IDisposable
 
     private sealed class Endpoint : IDisposable
     {
-        private readonly List<HidInputListener> _listeners = [];
+        private readonly List<IDisposable> _listeners = [];
 
         public static Endpoint? Start(string longPath, string? shortPath, HidppListeners owner)
         {
@@ -73,9 +76,9 @@ internal sealed class HidppListeners : IDisposable
             foreach (string? path in new[] { longPath, shortPath })
             {
                 if (path is null) continue;
-                var listener = HidInputListener.Start(path,
+                var listener = owner._transport.Listen(path,
                     report => owner.Dispatch(longPath, report),
-                    _ => owner.Remove(longPath, endpoint)); // unplugged: the next read reopens it if it comes back
+                    () => owner.Remove(longPath, endpoint)); // unplugged: the next read reopens it if it comes back
                 if (listener is not null) endpoint._listeners.Add(listener);
             }
             if (endpoint._listeners.Count > 0) return endpoint;

@@ -10,10 +10,17 @@ namespace Wireless_Battery_Monitor_Widget.Providers.Logitech;
 /// Reads battery levels of Logitech devices over HID++ 2.0: devices behind LIGHTSPEED / Unifying / Bolt
 /// receivers as well as directly connected ones. Supports the Unified Battery (0x1004), Battery Status
 /// (0x1000) and Battery Voltage (0x1001) features. Changes arrive as events (LogitechBatteryReader.Events.cs);
-/// the provider's poll is only a safety net.
+/// the provider's poll is only a safety net. Every HID access (find, open, watch, listen) goes through an
+/// <see cref="IHidTransport"/>, so tests drive the whole reader with a fake one.
 /// </summary>
 internal sealed partial class LogitechBatteryReader : IWatchingBatteryReader
 {
+    private readonly IHidTransport _transport;
+
+    /// <param name="transport">Finds, opens and watches the HID++ collections (the app's parameterless
+    /// constructor in LogitechBatteryReader.Windows.cs passes <c>WindowsHidTransport.Instance</c>).</param>
+    public LogitechBatteryReader(IHidTransport transport) => _transport = transport;
+
     /// <summary>Per endpoint and slot: what we learned once and the last reading.</summary>
     private readonly HidppEndpointReader _endpoints = new();
 
@@ -32,9 +39,9 @@ internal sealed partial class LogitechBatteryReader : IWatchingBatteryReader
     public async Task<IReadOnlyList<WirelessDevice>> ReadAllAsync(Action<WirelessDevice> found, CancellationToken token)
     {
         var finds = await Task.WhenAll(
-            HidDevice.FindAsync(LogitechDevices.LongReports),
-            HidDevice.FindAsync(LogitechDevices.ShortReports),
-            HidDevice.FindAsync(LogitechDevices.BleReports)).ConfigureAwait(false);
+            _transport.FindAsync(LogitechDevices.LongReports),
+            _transport.FindAsync(LogitechDevices.ShortReports),
+            _transport.FindAsync(LogitechDevices.BleReports)).ConfigureAwait(false);
         var (longPaths, shortPaths) = (finds[0], finds[1]);
         var blePaths = finds[2].Where(LogitechDevices.IsBluetooth);
         longPaths = [.. longPaths.Concat(blePaths).Distinct(StringComparer.OrdinalIgnoreCase)];
@@ -57,7 +64,7 @@ internal sealed partial class LogitechBatteryReader : IWatchingBatteryReader
         await Task.Yield(); // opening blocks for a moment; the other endpoints shouldn't wait for that
         try
         {
-            using var channel = HidppChannel.TryOpen(longPath, shortPath);
+            using var channel = HidppChannel.TryOpen(_transport, longPath, shortPath);
             if (channel is null) return [];
             return await _endpoints.ReadAsync(channel, enableNotifications: _listeners is not null, found, token)
                 .ConfigureAwait(false);
@@ -87,7 +94,7 @@ internal sealed partial class LogitechBatteryReader : IWatchingBatteryReader
     /// True when two collection paths belong to the same USB interface, e.g.
     /// ...MI_02&amp;Col01#9&amp;2c17d50&amp;0&amp;0000#... and ...MI_02&amp;Col02#9&amp;2c17d50&amp;0&amp;0001#...
     /// </summary>
-    private static bool IsSameInterface(string a, string b) =>
+    internal static bool IsSameInterface(string a, string b) =>
         string.Equals(InterfaceKey(a), InterfaceKey(b), StringComparison.OrdinalIgnoreCase);
 
     private static string InterfaceKey(string path) => CollectionPattern().Replace(path, "#$1#");
