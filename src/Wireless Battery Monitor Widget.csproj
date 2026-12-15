@@ -83,7 +83,7 @@
     <!-- TransparentTintBackdrop for the see-through taskbar window -->
     <PackageReference Include="WinUIEx" Version="2.9.3" />
     <!-- Composition root for the battery providers (Composition/ProviderRegistration.cs) -->
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
   </ItemGroup>
 
   <!--
