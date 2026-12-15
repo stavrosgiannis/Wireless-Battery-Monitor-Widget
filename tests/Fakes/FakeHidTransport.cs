@@ -86,23 +86,23 @@ internal sealed class FakeHidTransport : IHidTransport
 
     private sealed class FakeConnection : IHidConnection
     {
-        private readonly FakeHidCollection collection;
+        private readonly FakeHidCollection _collection;
         private readonly Channel<byte[]> _input = Channel.CreateUnbounded<byte[]>();
 
         public FakeConnection(FakeHidCollection collection)
         {
-            this.collection = collection;
+            _collection = collection;
             foreach (var report in collection.Stream) _input.Writer.TryWrite(report);
         }
 
-        public string Path => collection.Path;
+        public string Path => _collection.Path;
 
         public Task WriteAsync(ReadOnlyMemory<byte> report, CancellationToken token)
         {
-            if (collection.WriteFailure is { } failure) throw failure;
+            if (_collection.WriteFailure is { } failure) throw failure;
             var request = report.ToArray();
-            collection.Requests.Add(request);
-            foreach (var reply in collection.Answer(request)) _input.Writer.TryWrite(reply);
+            _collection.Requests.Add(request);
+            foreach (var reply in _collection.Answer(request)) _input.Writer.TryWrite(reply);
             return Task.CompletedTask;
         }
 
@@ -112,10 +112,10 @@ internal sealed class FakeHidTransport : IHidTransport
 
         public Task SetFeatureAsync(ReadOnlyMemory<byte> report, CancellationToken token)
         {
-            if (collection.WriteFailure is { } failure) throw failure;
+            if (_collection.WriteFailure is { } failure) throw failure;
             var request = report.ToArray();
-            collection.Requests.Add(request);
-            _feature = collection.FeatureAnswer(request);
+            _collection.Requests.Add(request);
+            _feature = _collection.FeatureAnswer(request);
             return Task.CompletedTask;
         }
 
@@ -124,9 +124,9 @@ internal sealed class FakeHidTransport : IHidTransport
             Task.FromResult(_input.Reader.TryRead(out var report) ? report : [reportId, .. new byte[63]]);
 
         public Task<byte[]> GetFeatureAsync(byte reportId, CancellationToken token) =>
-            Task.FromResult(_feature ?? [reportId, .. new byte[collection.FeatureReportLength - 1]]);
+            Task.FromResult(_feature ?? [reportId, .. new byte[_collection.FeatureReportLength - 1]]);
 
-        public void Dispose() => collection.OpenConnections--;
+        public void Dispose() => _collection.OpenConnections--;
     }
 }
 

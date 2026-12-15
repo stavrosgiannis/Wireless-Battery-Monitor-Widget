@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Wireless_Battery_Monitor_Widget.Core.Providers;
 using Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
 using static Wireless_Battery_Monitor_Widget.Providers.Logitech.LogitechBatteryDecoder;
@@ -15,6 +16,9 @@ namespace Wireless_Battery_Monitor_Widget.Providers.Logitech;
 /// → the device is updated directly, without any request.</item>
 /// </list>
 /// </summary>
+// The listeners and the HID watcher live from StartWatching to StopWatching (the provider stops the watch
+// when it is disposed), not for the reader's lifetime: the reader itself owns nothing to dispose.
+[SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "Owned by the watch, released by StopWatching")]
 internal sealed partial class LogitechBatteryReader
 {
     internal static readonly TimeSpan HidChangeDelay = TimeSpan.FromMilliseconds(500);

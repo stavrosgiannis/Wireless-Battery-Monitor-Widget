@@ -158,7 +158,7 @@ internal sealed class LogitechCenturionProtocol : IHidBatteryProtocol
         return new WirelessDevice(path, device.Name, device.Kind, device.Connection, new BatteryState(level, charging));
     }
 
-    public byte[] Fingerprint(DeviceDescriptor device, byte[] reply) => 
+    public byte[] Fingerprint(DeviceDescriptor device, byte[] reply) =>
         HidReport.Pick(reply, 3 + _shift, 4 + _shift, 8 + _shift, 9 + _shift, 10 + _shift, 12 + _shift);
 
     /// <summary>

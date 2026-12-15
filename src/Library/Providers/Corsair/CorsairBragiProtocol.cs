@@ -54,25 +54,25 @@ internal sealed class CorsairBragiProtocol(string id, bool behindReceiver, byte 
     private const int MinLength = 6;
 
     /// <summary>Offset of the device byte in a reply: 1 after a report id, else 0.</summary>
-    private readonly int at = inReportId is null ? 0 : 1;
+    private readonly int _at = inReportId is null ? 0 : 1;
 
     /// <summary>The Bragi device number asked: 0 the device itself, 1 the first device behind a receiver.</summary>
-    private readonly int child = behindReceiver ? 1 : 0;
+    private readonly int _child = behindReceiver ? 1 : 0;
 
     public string Id => id;
 
     public IReadOnlyList<HidQuery> Queries(DeviceDescriptor device)
     {
-        HidQuery level = Query(child, PropertyBatteryLevel), status = Query(child, PropertyBatteryStatus);
-        if (inReportId is not null) return [level with { StopIf = r => r[at + 2] != 0 }, status];
+        HidQuery level = Query(_child, PropertyBatteryLevel), status = Query(_child, PropertyBatteryStatus);
+        if (inReportId is not null) return [level with { StopIf = r => r[_at + 2] != 0 }, status];
         // Behind a receiver, ask first which device is there; an error or 0 means none is connected.
         return !behindReceiver ? [level, status]
-            : [Query(child, PropertyProductId) with { StopIf = r => r[2] != 0 || Value(r) is 0 or 0xFFFF }, level, status];
+            : [Query(_child, PropertyProductId) with { StopIf = r => r[2] != 0 || Value(r) is 0 or 0xFFFF }, level, status];
     }
 
     private HidQuery Query(int child, byte property) =>
-        new([outReportId, (byte)(Magic | child), Get, property], r => r.Length >= MinLength + at
-            && (inReportId is not { } rid || r[0] == rid) && r[at + 1] == Get && (r[at] & 0x07) == child);
+        new([outReportId, (byte)(Magic | child), Get, property], r => r.Length >= MinLength + _at
+            && (inReportId is not { } rid || r[0] == rid) && r[_at + 1] == Get && (r[_at] & 0x07) == child);
 
     public WirelessDevice? ToDevice(DeviceDescriptor device, string path, IReadOnlyList<byte[]> replies)
     {
@@ -84,8 +84,8 @@ internal sealed class CorsairBragiProtocol(string id, bool behindReceiver, byte 
             if (CorsairDevices.Wireless(Value(replies[0])) is { } behind) (name, kind) = behind;
         }
         if (replies.Count < 2) return null; // the level query failed: nothing answers
-        var level = replies[^2][at..];
-        var status = replies[^1][at..];
+        var level = replies[^2][_at..];
+        var status = replies[^1][_at..];
         if (level[2] != 0) return null;
         bool? charging = status[2] == 0 ? status[3] == StatusCharging : null;
         return new WirelessDevice(path, name, kind, device.Connection,

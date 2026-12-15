@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using Wireless_Battery_Monitor_Widget.Core.Devices;
-using Wireless_Battery_Monitor_Widget.Core.Providers;
 using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
+using Wireless_Battery_Monitor_Widget.Core.Providers;
 
 namespace Wireless_Battery_Monitor_Widget.Providers.Bluetooth;
 

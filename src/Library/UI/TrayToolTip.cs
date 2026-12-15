@@ -5,7 +5,7 @@ namespace Wireless_Battery_Monitor_Widget.UI;
 /// <summary>
 /// The tray icon's tooltip: one line per device with a battery level ("G502 X PLUS: 80 %", plus the
 /// "charging" word while it charges), or the app name and "no devices" when none has one. The strings come in
-/// through <paramref name="text"/> (<c>Strings.Get</c> in the app), so this stays free of WinUI and testable.
+/// through the <c>text</c> lookup of <see cref="Build"/> (<c>Strings.Get</c> in the app), so this stays free of WinUI and testable.
 /// </summary>
 internal static class TrayToolTip
 {

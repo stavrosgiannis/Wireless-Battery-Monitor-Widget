@@ -15,8 +15,6 @@
     <AssemblyName>WirelessBatteryMonitor.Library</AssemblyName>
     <!-- Same namespaces as before the split (Wireless_Battery_Monitor_Widget.Core, .Providers, ...) -->
     <RootNamespace>Wireless_Battery_Monitor_Widget</RootNamespace>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <!-- LibraryImport (HID, XInput, kernel32) generates unsafe marshalling code -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- The Release publish of the app is trimmed: analyze this library for it, and trim it like the app -->

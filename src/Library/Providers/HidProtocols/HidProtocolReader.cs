@@ -1,7 +1,7 @@
 using Wireless_Battery_Monitor_Widget.Core.Devices;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 using Wireless_Battery_Monitor_Widget.Core.Providers;
 using Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
-using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 
@@ -18,7 +18,7 @@ internal partial class HidProtocolReader : IWatchingBatteryReader
     private readonly IHidTransport _transport;
     private readonly TimeProvider _time;
     private readonly TimeSpan _replyTimeout;
-    private readonly IReadOnlyDictionary<string, IHidBatteryProtocol> _protocols;
+    private readonly Dictionary<string, IHidBatteryProtocol> _protocols;
     private readonly IReadOnlyList<(HidDeviceFilter Filter, IReadOnlyList<DeviceDescriptor> Devices)> _collections;
 
     /// <param name="devices">The device table.</param>

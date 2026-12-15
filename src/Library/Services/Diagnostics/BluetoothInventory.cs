@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Enumeration;
@@ -51,7 +52,7 @@ internal static partial class BluetoothInventory
     }
 
     private static string? Hex(DeviceInformation info, string key) =>
-        info.Properties.TryGetValue(key, out var value) && value is not null ? $"0x{Convert.ToUInt32(value):X}" : null;
+        info.Properties.TryGetValue(key, out var value) && value is not null ? $"0x{Convert.ToUInt32(value, CultureInfo.InvariantCulture):X}" : null;
 
     private static async Task<bool> HasBatteryValueAsync(DeviceInformation info)
     {

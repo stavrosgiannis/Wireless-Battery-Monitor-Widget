@@ -6,7 +6,7 @@ using Wireless_Battery_Monitor_Widget.Tests.Fakes;
 
 namespace Wireless_Battery_Monitor_Widget.Tests.Services;
 
-public class UpdateServiceTests
+public sealed class UpdateServiceTests : IDisposable
 {
     private static readonly ReleaseVersion V112 = new(1, 1, 2);
     private static readonly ReleaseVersion V113 = new(1, 1, 3);
@@ -21,6 +21,8 @@ public class UpdateServiceTests
     {
         _settings = new AppSettings(_store, new FakeAutostart());
     }
+
+    public void Dispose() => _handler.Dispose();
 
     private UpdateService Service(string current = "1.1.2")
     {
