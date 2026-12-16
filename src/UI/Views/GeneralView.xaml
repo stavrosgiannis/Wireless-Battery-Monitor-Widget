@@ -9,6 +9,32 @@
     </UserControl.Resources>
 
     <StackPanel Padding="16,0,16,16">
+        <VisualStateManager.VisualStateGroups>
+            <!-- Look of UpdateNotice, like the InfoBar severities Success, Informational and Error. -->
+            <VisualStateGroup x:Name="UpdateNoticeStates">
+                <VisualState x:Name="UpdateSuccess">
+                    <VisualState.Setters>
+                        <Setter Target="UpdateNotice.Background" Value="{ThemeResource SystemFillColorSuccessBackgroundBrush}" />
+                        <Setter Target="UpdateNoticeIcon.Foreground" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+                        <Setter Target="UpdateNoticeIcon.Glyph" Value="&#xEC61;" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="UpdateBusy">
+                    <VisualState.Setters>
+                        <Setter Target="UpdateNotice.Background" Value="{ThemeResource SystemFillColorAttentionBackgroundBrush}" />
+                        <Setter Target="UpdateNoticeIcon.Foreground" Value="{ThemeResource SystemFillColorAttentionBrush}" />
+                        <Setter Target="UpdateNoticeIcon.Glyph" Value="&#xF167;" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="UpdateFailed">
+                    <VisualState.Setters>
+                        <Setter Target="UpdateNotice.Background" Value="{ThemeResource SystemFillColorCriticalBackgroundBrush}" />
+                        <Setter Target="UpdateNoticeIcon.Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+                        <Setter Target="UpdateNoticeIcon.Glyph" Value="&#xEB90;" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
 
         <!-- 1. Widget-Position -->
         <TextBlock x:Uid="SectionPosition" Style="{StaticResource SectionHeaderStyle}" />
@@ -237,22 +263,51 @@
                     Grid.Row="1"
                     Grid.Column="1"
                     Click="UpdateCheckNowButton_Click" />
-                <InfoBar
-                    x:Name="UpdateInfo"
+                <!--
+                    The update hint. Not an InfoBar: in this narrow window the InfoBar put title, message,
+                    button and link under one another (about 150 px). Here title and "Installiert: x · Was ist
+                    neu?" sit on the left and the button on the right; the progress bar of a download comes
+                    below. The colors follow the InfoBar's (states UpdateSuccess/UpdateBusy/UpdateFailed).
+                -->
+                <Border
+                    x:Name="UpdateNotice"
                     Grid.Row="2"
                     Grid.ColumnSpan="2"
-                    IsClosable="False"
-                    IsOpen="False"
-                    Severity="Success">
-                    <InfoBar.ActionButton>
-                        <Button x:Name="UpdateInstallButton" x:Uid="UpdateInstallButton" Click="UpdateInstallButton_Click" />
-                    </InfoBar.ActionButton>
-                    <!-- Right margin: without a close button the content area reaches the InfoBar's border. -->
-                    <StackPanel Margin="0,0,16,12" Spacing="4">
-                        <ProgressBar x:Name="UpdateProgress" Visibility="Collapsed" />
-                        <HyperlinkButton x:Name="UpdateDownloadLink" x:Uid="UpdateDownloadLink" Padding="0" />
-                    </StackPanel>
-                </InfoBar>
+                    Padding="12,8,8,8"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{ThemeResource ControlCornerRadius}"
+                    Visibility="Collapsed">
+                    <Grid ColumnSpacing="10" RowSpacing="6">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon x:Name="UpdateNoticeIcon" VerticalAlignment="Center" FontSize="16" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock x:Name="UpdateNoticeTitle" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock Style="{StaticResource DescriptionStyle}">
+                                <Run x:Name="UpdateNoticeMessage" /><Run Text=" · " /><Hyperlink x:Name="UpdateNotesLink"><Run x:Name="UpdateNotesLinkText" /></Hyperlink>
+                            </TextBlock>
+                        </StackPanel>
+                        <Button
+                            x:Name="UpdateInstallButton"
+                            x:Uid="UpdateInstallButton"
+                            Grid.Column="2"
+                            VerticalAlignment="Center"
+                            Click="UpdateInstallButton_Click" />
+                        <ProgressBar
+                            x:Name="UpdateProgress"
+                            Grid.Row="1"
+                            Grid.ColumnSpan="3"
+                            Visibility="Collapsed" />
+                    </Grid>
+                </Border>
             </Grid>
             <Grid Style="{StaticResource DividedRowStyle}" RowSpacing="8">
                 <Grid.RowDefinitions>

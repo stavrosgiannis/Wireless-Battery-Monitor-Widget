@@ -5,7 +5,7 @@ namespace Wireless_Battery_Monitor_Widget.UI.Views;
 
 /// <summary>
 /// Panel "System", update check: the switch (in the toggle table), when GitHub was last asked, "Jetzt
-/// prüfen", and while a newer version exists a hint with "Jetzt installieren" (download progress, or why
+/// prüfen", and while a newer version exists a compact hint with "Installieren" (download progress, or why
 /// it failed) and a link to the release notes.
 /// </summary>
 public sealed partial class GeneralView
@@ -22,8 +22,9 @@ public sealed partial class GeneralView
 
         if (updates.AvailableVersion is { } available)
         {
-            UpdateInfo.Title = Strings.Format("UpdateAvailableTitle", available);
-            UpdateDownloadLink.NavigateUri = UpdateChecker.ReleasePage(available);
+            UpdateNoticeTitle.Text = Strings.Format("UpdateAvailableTitle", available);
+            UpdateNotesLinkText.Text = Strings.Get("UpdateNotesLink");
+            UpdateNotesLink.NavigateUri = UpdateChecker.ReleasePage(available);
 
             // Without self-update (never expected) the link to the release page is all there is.
             // While downloading the progress bar takes its place.
@@ -34,26 +35,26 @@ public sealed partial class GeneralView
 
             if (updates.IsInstalling)
             {
-                UpdateInfo.Severity = Microsoft.UI.Xaml.Controls.InfoBarSeverity.Informational;
-                UpdateInfo.Message = updates.InstallProgress is { } progress
+                VisualStateManager.GoToState(this, "UpdateBusy", false);
+                UpdateNoticeMessage.Text = updates.InstallProgress is { } progress
                     ? Strings.Format("UpdateDownloading", Math.Round(progress * 100))
                     : Strings.Get("UpdateDownloadingStart");
             }
             else if (updates.LastInstallError is { } error)
             {
-                UpdateInfo.Severity = Microsoft.UI.Xaml.Controls.InfoBarSeverity.Error;
-                UpdateInfo.Message = Strings.Get(UpdateErrorText.ResourceKey(error));
+                VisualStateManager.GoToState(this, "UpdateFailed", false);
+                UpdateNoticeMessage.Text = Strings.Get(UpdateErrorText.ResourceKey(error));
             }
             else
             {
-                UpdateInfo.Severity = Microsoft.UI.Xaml.Controls.InfoBarSeverity.Success;
-                UpdateInfo.Message = Strings.Format("UpdateAvailableMessage", updates.Current);
+                VisualStateManager.GoToState(this, "UpdateSuccess", false);
+                UpdateNoticeMessage.Text = Strings.Format("UpdateAvailableMessage", updates.Current);
             }
-            UpdateInfo.IsOpen = true;
+            UpdateNotice.Visibility = Visibility.Visible;
         }
         else
         {
-            UpdateInfo.IsOpen = false;
+            UpdateNotice.Visibility = Visibility.Collapsed;
         }
     }
 

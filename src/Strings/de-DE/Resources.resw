@@ -571,14 +571,14 @@
   <data name="UpdateCheckNowButton.Content" xml:space="preserve">
     <value>Jetzt prüfen</value>
   </data>
-  <data name="UpdateDownloadLink.Content" xml:space="preserve">
+  <data name="UpdateNotesLink" xml:space="preserve">
     <value>Was ist neu?</value>
   </data>
   <data name="UpdateAvailableTitle" xml:space="preserve">
-    <value>Version {0} ist verfügbar</value>
+    <value>Version {0} verfügbar</value>
   </data>
   <data name="UpdateAvailableMessage" xml:space="preserve">
-    <value>Installiert ist {0}.</value>
+    <value>Installiert: {0}</value>
   </data>
   <data name="UpdateStatusChecking" xml:space="preserve">
     <value>Suche nach Updates …</value>
@@ -611,7 +611,7 @@
     <value>Update auf {0} herunterladen …</value>
   </data>
   <data name="UpdateInstallButton.Content" xml:space="preserve">
-    <value>Jetzt installieren</value>
+    <value>Installieren</value>
   </data>
   <data name="UpdateDownloading" xml:space="preserve">
     <value>Wird heruntergeladen … {0} %</value>
