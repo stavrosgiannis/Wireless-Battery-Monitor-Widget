@@ -32,15 +32,16 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Header: app tile, name, "N Geräte verbunden", refresh, close. -->
+        <!-- Header: app tile, name, "N Geräte verbunden", refresh, quit, close. -->
         <Grid Padding="16,14,10,4" ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <!-- The app logo (Assets/Source/logo-small.svg), the same tile as the tray and taskbar icons. -->
+            <!-- The app logo (Assets/Source/logo-small.svg), the same tile as the taskbar icon. -->
             <Image
                 Width="36"
                 Height="36"
@@ -63,9 +64,18 @@
                 Style="{StaticResource HeaderButtonStyle}">
                 <FontIcon FontSize="14" Glyph="&#xE72C;" />
             </Button>
+            <!-- "Beenden": also here, not only in the pill's context menu, so the app can be ended even when the
+                 pill is hidden (no device with a level, full-screen app); the window opens on a second start. -->
+            <Button
+                x:Name="QuitButton"
+                Grid.Column="3"
+                Click="QuitButton_Click"
+                Style="{StaticResource HeaderButtonStyle}">
+                <FontIcon FontSize="14" Glyph="&#xE7E8;" />
+            </Button>
             <Button
                 x:Name="CloseButton"
-                Grid.Column="3"
+                Grid.Column="4"
                 Click="CloseButton_Click"
                 Style="{StaticResource HeaderButtonStyle}">
                 <FontIcon FontSize="12" Glyph="&#xE711;" />

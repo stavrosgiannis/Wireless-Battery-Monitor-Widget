@@ -12,7 +12,7 @@ namespace Wireless_Battery_Monitor_Widget.Composition;
 /// <summary>
 /// Composition root for the app side: settings, notifications and alerts, the device report and the update
 /// services. <c>App</c> only builds the container from this, <see cref="ProviderRegistration"/> and
-/// <see cref="PackagingRegistration"/>, and wires the windows and the tray to what it resolves. Singletons are
+/// <see cref="PackagingRegistration"/>, and wires the windows and the pill's menu to what it resolves. Singletons are
 /// created when first resolved, which <c>App.OnLaunched</c> does in its start order.
 /// </summary>
 internal static class AppRegistration

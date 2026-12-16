@@ -21,7 +21,7 @@ public sealed record GeneralViewServices(
 /// <summary>
 /// The "Allgemein" tab: Widget-Position, Verhalten, Benachrichtigungen, System and Kompatibilität
 /// anfragen (one partial file per panel). Every control writes its setting at once; the controls
-/// follow <see cref="AppSettings.Changed"/>, so changes made elsewhere (tray menu, dragging the pill,
+/// follow <see cref="AppSettings.Changed"/>, so changes made elsewhere (the pill's menu, dragging the pill,
 /// reset) show up live.
 /// </summary>
 public sealed partial class GeneralView : UserControl

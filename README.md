@@ -28,11 +28,11 @@
 | ⚡ **Charging state** | A green battery with a bolt inside while a device charges. Orange and red when the battery runs low. |
 | 🔄 **Live updates** | Event-driven: plugging in, unplugging, switching between cable and wireless, battery and charging changes show up immediately. No busy polling. |
 | 🖱️ **Drag it anywhere** | Drag the pill along the taskbar, also onto the taskbars of other monitors. It only goes into free gaps and moves aside when new app buttons need room. |
-| 🪟 **App window** | Click the pill or the tray icon for a small window with the tabs *Devices*, *General* and *Appearance*. |
+| 🪟 **App window** | Click the pill for a small window with the tabs *Devices*, *General* and *Appearance*. |
 | 🔔 **Notifications** | Windows notifications for low battery, connect / disconnect and "fully charged". The pill can pulse while a battery is low. |
 | 🎨 **Appearance** | Light / dark / system theme, framed, frameless or capsule style, one row or a 2×2 grid, horizontal or vertical battery, background opacity, icon size, connect effects and sounds, your own battery colors. |
 | 🌍 **German & English** | Follows the Windows language or can be set manually. |
-| ⬆️ **Updates** | Asks GitHub at start whether a new release exists. One click on *Install now* (notification, tray menu or *General → System*) downloads it, checks it against GitHub's SHA-256 and replaces the app; your settings stay. Nothing is installed without that click; the check can be turned off under *General → System*. |
+| ⬆️ **Updates** | Asks GitHub at start whether a new release exists. One click on *Install now* (notification, the pill's right-click menu or *General → System*) downloads it, checks it against GitHub's SHA-256 and replaces the app; your settings stay. Nothing is installed without that click; the check can be turned off under *General → System*. |
 | 🔒 **Private** | Collects no data. Updates are the only connections the app makes: one request to the GitHub API at start, and the download when you click *Install now*. Nothing is sent along. |
 
 <a id="supported-devices"></a>
@@ -119,9 +119,11 @@ dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj
 
 ## 🧭 Usage
 
-- **Click** the pill or the tray icon to open the app window, click again or press <kbd>Esc</kbd> to close it.
+- **Click** the pill to open the app window, click again or press <kbd>Esc</kbd> to close it.
 - **Drag** the pill with the left mouse button to move it along the taskbar or to another monitor.
-- **Right-click** the tray icon for *Open window*, *Refresh now*, *Start with Windows*, *Reset position* and *Quit*.
+- **Right-click** the pill for *Open window*, *Refresh now*, *Start with Windows*, *Reset position*, the update (when there is one) and *Quit*. There is no tray icon.
+- With *Hide on hover* on, hold <kbd>Ctrl</kbd> to keep the pill under the mouse so you can click or right-click it.
+- While the pill is hidden (no device with a battery level yet), start the app again from the Start menu to open its window; the window has a *Quit* button in its header.
 
 <a id="architecture"></a>
 
@@ -131,7 +133,7 @@ dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj
 src/             the WinUI app (project, manifest, assets, strings)
   Composition/     the only place that registers concrete providers (DI)
   UI/              taskbar pill, app window, views, controls
-  Interop/         Win32: taskbars, UI Automation, tray icon, theme
+  Interop/         Win32: taskbars, UI Automation, context menu, theme
   Services/        notifications, language, single instance, update workflow
   Library/         class library with everything that needs no WinUI (unit-tested):
     Core/            model + provider contract (no UI, no vendor code)

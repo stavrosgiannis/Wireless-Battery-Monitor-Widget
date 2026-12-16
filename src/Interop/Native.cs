@@ -56,6 +56,14 @@ internal static partial class Native
     public static extern bool GetCursorPos(out POINT point);
 
     [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int key);
+
+    private const int VK_CONTROL = 0x11;
+
+    /// <summary>A Ctrl key is held down right now (either one).</summary>
+    public static bool IsControlDown() => (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+
+    [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetWindowPos(nint hWnd, nint hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
 
