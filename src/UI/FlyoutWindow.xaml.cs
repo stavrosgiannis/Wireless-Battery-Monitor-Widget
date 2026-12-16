@@ -25,9 +25,9 @@ namespace Wireless_Battery_Monitor_Widget.UI
 
     /// <summary>
     /// The app window, in the style of the Windows 11 tray flyouts: borderless, acrylic, rounded, with a
-    /// header (app name, connected devices, refresh, close) and the tabs <c>TabDevices</c>, <c>TabGeneral</c> and <c>TabAppearance</c>.
-    /// Opened from the pill it sits above the pill, on the pill's monitor; from the tray icon, bottom-right
-    /// above the notification area. It always opens on <c>TabDevices</c> and closes on Esc, on the close button or
+    /// header (app name, connected devices, refresh, quit, close) and the tabs <c>TabDevices</c>, <c>TabGeneral</c> and <c>TabAppearance</c>.
+    /// Opened from a click on the pill it sits above the pill, on the pill's monitor; otherwise (the pill's
+    /// context menu, a second start of the app, a notification) bottom-right above the notification area. It always opens on <c>TabDevices</c> and closes on Esc, on the close button or
     /// when it loses focus. Its height follows the page up to <see cref="MaxHeight"/>; longer pages scroll.
     /// The window is created once and only hidden, so reopening is instant.
     /// </summary>
@@ -36,15 +36,15 @@ namespace Wireless_Battery_Monitor_Widget.UI
         private const double FlyoutWidth = 420;        // DIPs
         private const double MaxHeight = 620;          // DIPs, less when the work area is smaller
         private const double ScreenMargin = 12;        // DIPs to the taskbar and the screen edge
-        // A click on the tray icon first takes focus from the flyout (hiding it) and only then reports
-        // the click. A toggle request this soon after hiding is that same click and must not reopen it.
+        // A click on the pill first takes focus from the flyout (hiding it) and only then reports the
+        // click. A toggle request this soon after hiding is that same click and must not reopen it.
         private static readonly TimeSpan ReopenGuard = TimeSpan.FromMilliseconds(500);
 
         private readonly nint _hwnd;
         private readonly BatteryMonitor _monitor;
         private readonly AppSettings _settings;
         private DateTime _hiddenAt = DateTime.MinValue;
-        private RectInt32? _anchor; // the pill it was opened from; null: the tray
+        private RectInt32? _anchor; // the pill it was opened from; null: above the notification area
         private RectInt32 _lastBounds;
         private bool _isOpen;
         private bool _isClosed;
@@ -72,6 +72,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
             Title = appName;
             AppNameText.Text = appName;
             SetButtonText(RefreshButton, Strings.Get("RefreshNow"));
+            SetButtonText(QuitButton, Strings.Get("MenuQuit"));
             SetButtonText(CloseButton, Strings.Get("Close"));
 
             // Also when a control inside (e.g. the expander) already handled the key.
@@ -93,15 +94,18 @@ namespace Wireless_Battery_Monitor_Widget.UI
 
         public bool IsOpen => _isOpen;
 
-        /// <summary>Opens the window, or closes it when it is open (tray icon / pill click).</summary>
-        /// <param name="anchor">Screen bounds of the clicked pill; null opens it above the tray.</param>
+        /// <summary>The quit button ("Beenden") was clicked; the app ends.</summary>
+        public event EventHandler? QuitRequested;
+
+        /// <summary>Opens the window, or closes it when it is open (pill click).</summary>
+        /// <param name="anchor">Screen bounds of the clicked pill; null opens it above the notification area.</param>
         public void Toggle(RectInt32? anchor = null)
         {
             if (_isOpen) Hide();
             else if (DateTime.Now - _hiddenAt > ReopenGuard) Show(anchor);
         }
 
-        /// <param name="anchor">Screen bounds of the clicked pill; null opens it above the tray.</param>
+        /// <param name="anchor">Screen bounds of the clicked pill; null opens it above the notification area.</param>
         public void Show(RectInt32? anchor = null)
         {
             _anchor = anchor;
@@ -185,6 +189,8 @@ namespace Wireless_Battery_Monitor_Widget.UI
         }
 
         private void CloseButton_Click(object sender, RoutedEventArgs e) => Hide();
+
+        private void QuitButton_Click(object sender, RoutedEventArgs e) => QuitRequested?.Invoke(this, EventArgs.Empty);
 
         private void OnDevicesChanged(object? sender, IReadOnlyList<WirelessDevice> devices) =>
             DispatcherQueue.TryEnqueue(() =>

@@ -14,10 +14,10 @@ namespace Wireless_Battery_Monitor_Widget.UI
     /// z-order after the taskbar raised itself (a click on the taskbar), so the taskbar may then cover the
     /// pill until another topmost change brings it back (e.g. the app window closing).</item>
     /// <item>Hide on hover: while the cursor is over the pill it is hidden, so clicks reach the taskbar; it
-    /// returns when the cursor leaves the spot. The pill hears the cursor coming (pointer events, the
-    /// placement tick as a fallback); its leaving is polled every 100 ms, only while the pill is hidden
-    /// for it (see <see cref="PillActivity"/>).</item>
-    /// <item>Interactive: off ignores clicks and drags (see TaskbarWindow.Drag.cs).</item>
+    /// returns when the cursor leaves the spot, or while Ctrl is held (to click it or open its menu). The
+    /// pill hears the cursor coming (pointer events, the placement tick as a fallback); its leaving (or
+    /// Ctrl) is polled every 100 ms, only while the pill is hidden for it (see <see cref="PillActivity"/>).</item>
+    /// <item>Interactive: off ignores clicks and drags (see TaskbarWindow.Drag.cs); the right-click menu stays.</item>
     /// <item>Battery thresholds, pulsing of low segments and the "Aussehen" settings (theme, style,
     /// content, layout, background, icon size, battery colors and orientation): the pill is rebuilt and
     /// measured again, so it keeps fitting into a free gap.</item>
@@ -105,15 +105,19 @@ namespace Wireless_Battery_Monitor_Widget.UI
             UpdateActivity(); // the poll runs only while the pill is hidden for the cursor
         }
 
-        /// <summary>Hides the pill while the cursor is over its spot and shows it again when the cursor leaves.</summary>
+        /// <summary>
+        /// Hides the pill while the cursor is over its spot and shows it again when the cursor leaves, or while
+        /// Ctrl is held: that is the way to the pill's clicks and context menu with this option on
+        /// (<see cref="PillHover"/>).
+        /// </summary>
         private void CheckHover()
         {
             if (_isClosed || _isPressed || !Native.GetCursorPos(out _)) return;
-            bool isOver = IsCursorOverPill();
-            if (isOver == _isHoverHidden) return;
-            if (isOver && !_isVisible) return; // nothing to step aside for
-            _isHoverHidden = isOver;
-            if (isOver) SetVisible(false);
+            bool stepAside = PillHover.StepsAside(IsCursorOverPill(), Native.IsControlDown(), _isMenuOpen);
+            if (stepAside == _isHoverHidden) return;
+            if (stepAside && !_isVisible) return; // nothing to step aside for
+            _isHoverHidden = stepAside;
+            if (stepAside) SetVisible(false);
             else UpdatePlacement();
             UpdateActivity(); // starts the poll for the cursor leaving, or stops it
         }

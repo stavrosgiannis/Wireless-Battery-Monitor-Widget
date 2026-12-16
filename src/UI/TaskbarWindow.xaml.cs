@@ -24,7 +24,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
     /// Windows 11 has no API for third-party taskbar content, so we overlay it.
     /// Where it goes, on which monitor's taskbar and clear of the shell's own buttons, is decided in
     /// TaskbarWindow.Placement.cs. A click opens the flyout; dragging moves the pill along the taskbars
-    /// (TaskbarWindow.Drag.cs).
+    /// (TaskbarWindow.Drag.cs); a right click opens its context menu (the app has no tray icon).
     /// </summary>
     public sealed partial class TaskbarWindow : Window
     {
@@ -34,6 +34,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
         private readonly nint _hwnd;
         private readonly BatteryMonitor _monitor;
         private readonly Action<RectInt32> _onSegmentClick;
+        private readonly Action _onMenuRequested;
         private readonly Func<bool> _isQuiet;
         private readonly AppSettings _settings;
         private readonly DispatcherQueueTimer _placementTimer;
@@ -47,12 +48,15 @@ namespace Wireless_Battery_Monitor_Widget.UI
         private SystemActivity _system; // session locked / display off: see SetSystemActivity
 
         /// <param name="onSegmentClick">Called with the pill's screen bounds when it is clicked (opens the flyout above it).</param>
+        /// <param name="onMenuRequested">Right click: shows the context menu at the cursor; returns once it closed.</param>
         /// <param name="isQuiet">True while devices come and go anyway (start, resume): no connect effects.</param>
-        public TaskbarWindow(BatteryMonitor monitor, AppSettings settings, Action<RectInt32> onSegmentClick, Func<bool> isQuiet)
+        public TaskbarWindow(BatteryMonitor monitor, AppSettings settings, Action<RectInt32> onSegmentClick,
+            Action onMenuRequested, Func<bool> isQuiet)
         {
             InitializeComponent();
             _monitor = monitor;
             _onSegmentClick = onSegmentClick;
+            _onMenuRequested = onMenuRequested;
             _isQuiet = isQuiet;
             _settings = settings;
 
@@ -176,6 +180,9 @@ namespace Wireless_Battery_Monitor_Widget.UI
             if (_hasContent && !hadContent) RefreshOccupancy(all: true);
             UpdatePlacement();
         }
+
+        /// <summary>The pill's screen bounds while it is shown (the app window opens above it); null while hidden.</summary>
+        internal RectInt32? ShownBounds => _isVisible && !_isClosed ? _lastBounds : null;
 
         private void SetVisible(bool visible)
         {

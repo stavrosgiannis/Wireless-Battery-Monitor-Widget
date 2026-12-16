@@ -4,7 +4,8 @@ namespace Wireless_Battery_Monitor_Widget.Services;
 
 /// <summary>
 /// Keeps one running instance: starting the app again, e.g. from the Start menu while it is already
-/// in the tray, is redirected to the running instance (which then opens its flyout).
+/// running, is redirected to the running instance (which then opens its flyout). That is also the way into
+/// the app while the pill is hidden (no device with a battery level), since there is no tray icon.
 /// </summary>
 internal static class SingleInstance
 {

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Bluetooth.GenericAttributeProfile;
 using Windows.Devices.Enumeration;
@@ -29,7 +30,7 @@ internal sealed class WindowsBluetoothSource : IBluetoothSource
             foreach (var node in nodes)
             {
                 if (node.Properties.TryGetValue(BatteryLevelKey, out var value) && value is not null)
-                    return Convert.ToInt32(value);
+                    return Convert.ToInt32(value, CultureInfo.InvariantCulture);
             }
         }
         catch (Exception ex)

@@ -10,7 +10,7 @@ namespace Wireless_Battery_Monitor_Widget.Services.Updates;
 
 /// <summary>
 /// The self-update workflow around <see cref="UpdateService"/>: the notifications (update found, install failed,
-/// restored after a failed update), "Jetzt installieren" from the notification or the tray, handing the
+/// restored after a failed update), "Jetzt installieren" from the notification or the pill's menu, handing the
 /// prepared update to App Installer or to the portable helper (then <see cref="QuitRequested"/>), and, after an
 /// update, telling the helper this version runs and removing what the update left behind. Runs on the UI
 /// thread; notification actions arrive on a system thread and are moved onto it. Stays in the app, untested
@@ -65,7 +65,7 @@ public sealed class UpdateCoordinator
         AfterUpdate();
     }
 
-    /// <summary>"Jetzt installieren" (notification, tray): download and check; see <see cref="StartPreparedUpdate"/>.</summary>
+    /// <summary>"Jetzt installieren" (notification, pill menu): download and check; see <see cref="StartPreparedUpdate"/>.</summary>
     public void InstallUpdate()
     {
         if (!_updates.CanInstall) return;

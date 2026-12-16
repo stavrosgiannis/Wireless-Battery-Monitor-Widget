@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Wireless_Battery_Monitor_Widget.Catalog;
 using Wireless_Battery_Monitor_Widget.Core.Devices;
@@ -35,7 +36,7 @@ internal static class BatteryQueryTest
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                text.AppendLine($"- {vendor}: failed ({ex.GetType().Name})");
+                text.AppendLine(CultureInfo.InvariantCulture, $"- {vendor}: failed ({ex.GetType().Name})");
                 continue;
             }
 
@@ -45,10 +46,10 @@ internal static class BatteryQueryTest
                 var entry = devices.FirstOrDefault(d => d.ProductId == HidPath.ProductId(path) && log.Collection == (d.UsagePage, d.Usage));
                 string name = entry?.Name ?? "?";
                 string support = entry is null ? "" : $" · {entry.Support.ToString().ToLowerInvariant()}";
-                text.AppendLine($"- {name} · {HidPath.VendorId(path):X4}:{HidPath.ProductId(path):X4} · usage {log.Collection.Page:X4}:{log.Collection.Usage:X4} · {entry?.Protocol}{support}");
+                text.AppendLine(CultureInfo.InvariantCulture, $"- {name} · {HidPath.VendorId(path):X4}:{HidPath.ProductId(path):X4} · usage {log.Collection.Page:X4}:{log.Collection.Usage:X4} · {entry?.Protocol}{support}");
                 if (!log.Opened) text.AppendLine("  could not be opened");
-                foreach (string line in log.Lines.Take(MaxReportsPerDevice)) text.AppendLine($"  {line}");
-                if (log.Lines.Count > MaxReportsPerDevice) text.AppendLine($"  … {log.Lines.Count - MaxReportsPerDevice} more");
+                foreach (string line in log.Lines.Take(MaxReportsPerDevice)) text.AppendLine(CultureInfo.InvariantCulture, $"  {line}");
+                if (log.Lines.Count > MaxReportsPerDevice) text.AppendLine(CultureInfo.InvariantCulture, $"  … {log.Lines.Count - MaxReportsPerDevice} more");
                 var result = read.FirstOrDefault(d => string.Equals(d.Id, path, StringComparison.OrdinalIgnoreCase));
                 text.AppendLine("  result: " + (result?.Battery is { } b
                     ? $"{b.Percent}%" + (b.IsCharging is { } c ? (c ? ", charging" : ", not charging") : "")

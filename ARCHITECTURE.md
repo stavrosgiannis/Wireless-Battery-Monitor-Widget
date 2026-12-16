@@ -1,6 +1,6 @@
 # Architecture
 
-The app shows the battery levels of wireless devices in a taskbar pill and in the app window (a tray-style
+The app shows the battery levels of wireless devices in a taskbar pill and in the app window (a
 flyout with the tabs "Geräte", "Allgemein" and "Aussehen").
 Battery data comes from independent **providers** (one per technology or vendor protocol);
 the UI only ever sees the merged device list.
@@ -12,6 +12,7 @@ and repository-level files stay at the root.
 
 ```
 Wireless Battery Monitor Widget.slnx  solution (app, library, tests); global.json pins the SDK floor and opts `dotnet test` into Microsoft.Testing.Platform
+Directory.Build.props, .editorconfig  build settings and code style of every project (see "Build settings and code style")
 src/                             the app project (WinUI exe): Wireless Battery Monitor Widget.csproj, Package.appxmanifest,
                                  app.manifest, Assets/ (icons; Source/: SVG sources + export.py), Properties/,
                                  build/Versioning.targets, Strings/, and the WinUI / Win32 code below
@@ -29,10 +30,10 @@ tests/                           unit tests of the library (see "Tests"); Fixtur
 `src/Library/` (library). Namespaces follow the folders and did not change with the split; a few
 (`….Services`, `….UI`, `….Interop`) have files in both projects.
 
-**The app** (`src/`): windows, XAML, tray, Win32 interop, Windows App SDK services, DI wiring.
+**The app** (`src/`): windows, XAML, the pill's context menu, Win32 interop, Windows App SDK services, DI wiring.
 
 ```
-Program.cs, App.xaml(.cs)        entry point; App builds the container, wires windows, tray and updates, owns
+Program.cs, App.xaml(.cs)        entry point; App builds the container, wires windows, the pill's menu and updates, owns
                                  start / restart / quit and the resume refresh
 Composition/
   AppRegistration.cs             DI registration of the app services: AppSettings, NotificationService, BatteryAlerts,
@@ -48,8 +49,8 @@ UI/                              TaskbarWindow (.Placement.cs: which taskbar and
                                  content, one row / two, candidate arrangements), TaskbarWindow.Effects.cs
                                  (connect / disconnect effects, ghosts, pulse), MonitorChoice (monitor list for
                                  the dropdown), FlyoutWindow (the app window: header, tabs, placement), DeviceCard,
-                                 TrayController (tray icon, its menu and tooltip; TrayActions: what App does
-                                 for it), Glyphs, Strings (resource lookup for code)
+                                 PillMenuController (the pill's right-click menu; PillMenuActions: what App
+                                 does for it), Glyphs, Strings (resource lookup for code)
   Views/                         one page per tab: DevicesView ("Geräte"), GeneralView ("Allgemein";
                                  .Position/.Notifications/.System/.Compatibility.cs), AppearanceView
                                  ("Aussehen"); SettingsStyles.xaml (cards, rows, labels, switches, footer;
@@ -58,7 +59,7 @@ UI/                              TaskbarWindow (.Placement.cs: which taskbar and
                                  vertical), CursorGrid
 Strings/                         de-DE/Resources.resw (default language) and en-US/Resources.resw
 Interop/                         Win32: Native (+ .Monitors.cs, .DisplayConfig.cs: monitor names), Taskbars (all taskbars + monitor ids),
-                                 TaskbarButtonScanner (UI Automation via vtable calls), TrayIcon, SystemTheme
+                                 TaskbarButtonScanner (UI Automation via vtable calls), PopupMenu (native context menu), SystemTheme
                                  (system / light / dark), SystemSounds (Windows connect / disconnect sounds),
                                  SystemResumeWatcher, WinEventWatcher
 Services/                        what needs the Windows App SDK or the UI thread: SingleInstance (AppInstance),
@@ -138,8 +139,9 @@ Services/                        AppIdentity (packaged?)
   Diagnostics/                   HidInventory, BluetoothInventory, DeviceReport, DeviceReportBuilder, IssueLink,
                                  BatteryQueryTest (one-off recorded read of every device table, on button press)
 UI/                              the pill's logic without WinUI: TaskbarFreeSpace (free gaps between the shell's
-                                 buttons), PillActivity (which timers and animations may run), TrayToolTip (the
-                                 tooltip text; strings passed in)
+                                 buttons), PillActivity (which timers and animations may run), PillHover (when the
+                                 pill steps aside for the cursor), PillMenu (the context menu's entries; strings
+                                 passed in)
 Interop/SystemActivity.cs        session locked / display off (the value; SystemResumeWatcher in the app reports it)
 ```
 
@@ -164,10 +166,40 @@ The split between the two projects is the WinUI boundary:
 Where a file goes: if it needs `Microsoft.UI.*` (XAML, `DispatcherQueue`, windowing), the Windows App SDK
 (`Microsoft.Windows.*`: notifications, `AppInstance`, resources, `ApplicationLanguages`) or the app's
 strings (`Strings`), it stays in the app. Everything else goes into the library. When app code has logic
-worth testing, split the logic out into the library and leave the WinUI part thin (as `TrayToolTip` /
-`TrayController`, `BatteryAlertPolicy` / `BatteryAlerts`, `UpdateService` / `UpdateCoordinator`,
+worth testing, split the logic out into the library and leave the WinUI part thin (as `PillMenu` /
+`PillMenuController`, `BatteryAlertPolicy` / `BatteryAlerts`, `UpdateService` / `UpdateCoordinator`,
 `PillActivity` / `TaskbarWindow`, `TaskbarFreeSpace` / `TaskbarOccupancy` do); strings come in as resource
 keys or a lookup function.
+
+## Build settings and code style
+
+`Directory.Build.props` (repository root) holds what every project shares: `Nullable`, `ImplicitUsings`,
+the .NET analyzers at `AnalysisLevel` `latest-recommended`, `EnforceCodeStyleInBuild` (the IDE rules that
+`.editorconfig` sets to warning run in the build too) and `GenerateDocumentationFile` (IDE0005, unused
+usings, needs it; it also checks every `cref` and `paramref` of the doc comments). **Warnings are errors**
+(`TreatWarningsAsErrors`) in the library and the tests, so the Linux build of the tests is as strict as CI.
+NuGet audit warnings (NU1901-NU1904, a new advisory for a package) stay warnings, so a published advisory
+does not break every build at once. The app project turns warnings-as-errors and the documentation file off
+again: it builds only on Windows, so its warnings are seen on CI only; they stay visible in the build log
+without failing it (to be turned on once that log is clean), and no XML file ends up in the MSIX or the ZIP.
+
+`.editorconfig` describes the style the code already has: 4 spaces (2 in XML, JSON and YAML files), UTF-8
+without BOM, a final newline, line endings left to `.gitattributes`; usings outside the namespace with
+`System.*` first; file-scoped namespaces (a suggestion: a few WinUI code-behind files still use blocks);
+private fields `_camelCase`, mutable private static fields `s_camelCase`, constants and static readonly
+fields PascalCase; no `this.`, `int` not `Int32`. `var`, braces around one-line guards and expression bodies
+are left to judgment (no rule). The build enforces naming (IDE1006), unused usings (IDE0005) and using
+placement (IDE0065). Analyzer rules that do not fit are turned off there with the reason: CA1707
+(underscores: the root namespace and the sentence-style test names), CA1716 (`ISettingsStore.Set`, C# only),
+CA1000 (`ValueList<T>.Empty`), CS1591 / CS1573 (doc comments describe what needs describing, not every
+member or parameter). A single justified exception is a `[SuppressMessage]` on the type, with the reason
+(`UpdateChecker`, `LogitechBatteryReader`: CA1001). Text meant for the device report or a log is formatted
+with `CultureInfo.InvariantCulture` (CA1305), so it reads the same on a German and an English Windows.
+
+`dotnet format <project> --verify-no-changes` (library and tests; the app project needs the Windows
+tooling to load, `dotnet format whitespace --folder . --verify-no-changes` checks its whitespace on any OS)
+reports what the build does not: whitespace, the order of the usings, the BOM, `this.` and `Int32`.
+`dotnet format <project>` fixes it.
 
 ## Layers and rules
 
@@ -246,16 +278,21 @@ watch release, dispose), the shared `HidProtocolReader` and the Logitech HID++ r
 (no hardware), the device tables, `BatteryAlertPolicy`, `AppSettings` and `JsonFileSettingsStore`, pill
 placement math, the issue link and the update check (`ReleaseVersion`, `UpdateChecker` and `ReleaseInfo`
 against `FakeHttpHandler` with recorded GitHub answers, `UpdateService`, `UpdateInstaller`, the file swap of
-`PortableUpdate` in temporary folders, the helper's command line, `UpdateErrorText`), the tray tooltip text
-(`TrayToolTip`), and the layering of the library itself (`Layering/LayeringTests`, see "Layers and
+`PortableUpdate` in temporary folders, the helper's command line, `UpdateErrorText`), the pill's context menu
+(`PillMenu`, `PillHover`), and the layering of the library itself (`Layering/LayeringTests`, see "Layers and
 rules"). The tests see the library's internals (`InternalsVisibleTo`); a new file in the library needs no
 change to the test project. The WinUI app (`src/`) is not referenced and not tested. Timers and clocks are
 injected as `TimeProvider` (`ReaderBatteryProvider`, `BluetoothBatteryProvider`, `HidProtocolReader`,
 `BatteryAlertPolicy`), so tests drive time with `FakeTimeProvider`. Not covered (WinRT, no fake possible on
 Linux): `WindowsBluetoothSource`, `PnpBatteryWatch`, `GattBatterySubscription`, `WindowsHidTransport`. It builds
-and runs on any OS: `dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj`. CI runs it after the build,
-writes xUnit's Markdown report to the job summary and uploads the TRX report as the `test-results` artifact
-(7 days).
+and runs on any OS: `dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj`. CI runs it after the build
+with code coverage, writes xUnit's Markdown report to the job summary and uploads the TRX report and the
+Cobertura coverage file as the `test-results` artifact (7 days).
+Code coverage comes from `Microsoft.Testing.Extensions.CodeCoverage` (off unless asked for):
+`dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj --coverage --coverage-output-format cobertura
+--results-directory TestResults` writes a Cobertura file of the library (the test assembly is left out). The
+test exe started directly (`dotnet WirelessBatteryMonitor.Tests.dll`) uses xUnit's own console runner, which
+has no coverage option: go through `dotnet test`.
 
 Every table-driven model is covered by data, not by new test code:
 
@@ -269,9 +306,11 @@ Every table-driven model is covered by data, not by new test code:
 ## App window
 
 `FlyoutWindow` is created once and only hidden. A click on the pill opens it above the pill (centered,
-inside that monitor's work area; below the taskbar when the taskbar is at the top), the tray icon or the
-tray menu ("Fenster öffnen") bottom-right above the notification area. It always opens on "Geräte" and
-closes on Esc, the close button, a second click on the pill / tray icon, or when it loses focus.
+inside that monitor's work area; below the taskbar when the taskbar is at the top), the pill's context menu
+("Fenster öffnen") above the pill too; a second start of the app or a notification bottom-right above the
+notification area. It always opens on "Geräte" and
+closes on Esc, the close button, a second click on the pill, or when it loses focus. Its header has
+refresh, "Beenden" (so the app can be ended while the pill is hidden) and close.
 
 ```
 Header      accent tile, app name, "N Geräte verbunden", refresh, close
@@ -298,7 +337,7 @@ unchanged device (records compare by value) and only move, insert or remove card
 - **Verhalten**: always on top, hide on hover, interactive (see the pill section).
 - **Benachrichtigungen**: threshold (slider, NumberBox and 10/20/50/80, 5–95), master switch and the
   kinds of notification, a test button, "blinken".
-- **System**: start with Windows (the startup task, same as the tray item), "Automatisch nach Updates
+- **System**: start with Windows (the startup task, same as the context menu item), "Automatisch nach Updates
   suchen" (switch, last check, "Jetzt prüfen", hint with a link while a newer release exists), language
   (restart hint with "Jetzt neu starten"), reset all settings (with confirmation; keeps autostart).
 - **Kompatibilität anfragen**: search over `DeviceCatalog`, the report preview (expander, "Kopieren")
@@ -345,18 +384,18 @@ Every failure (offline, timeout, 403 rate limit, unexpected JSON) is just `Faile
 once right at the start of the app (not when "Automatisch nach Updates suchen" is off; "Jetzt prüfen" still
 works), with no timer or retry. The start check that finds a release newer than any found before raises
 `UpdateFound` once per version (stored); the app shows a notification (master switch applies) with
-"Jetzt installieren" and "Was ist neu?" (opens `releases/tag/v<version>`), and the tray menu gets
+"Jetzt installieren" and "Was ist neu?" (opens `releases/tag/v<version>`), and the pill's context menu gets
 "Update auf X installieren" while it is newer.
 
 `UpdateCoordinator` (`Services/Updates`, created by DI, started by `App`) is the workflow around
 `UpdateService`: the notifications (found, failed, restored), "Jetzt installieren" from the notification
-and the tray, starting App Installer or the portable helper (then `QuitRequested`, which `App` answers by
+and the pill's menu, starting App Installer or the portable helper (then `QuitRequested`, which `App` answers by
 quitting), and the steps after an update (mark started, clean-up retries). `UpdateErrorText` maps an
 `UpdateInstallError` to its resource key for the notification and the settings panel.
 
 ### Self-update
 
-"Jetzt installieren" (notification button, tray item, or the button in the hint under *Allgemein → System*)
+"Jetzt installieren" (notification button, context menu item, or the button in the hint under *Allgemein → System*)
 calls `UpdateService.InstallAsync`; nothing is downloaded before that click.
 
 1. `UpdateInstaller` reads `releases/tags/v<version>` and picks the download for this app:
@@ -483,8 +522,14 @@ never touched it.
 - Hide on hover: the window hides while the cursor is over its spot (clicks then reach the taskbar) and
   is placed again when the cursor leaves. The pill notices the cursor coming by its pointer events (the
   placement tick as a fallback); only while it is hidden for the cursor does a 100 ms poll watch for it
-  leaving.
-- Not interactive: presses on the pill are ignored (no window, no drag); the tray icon still works.
+  leaving. Holding Ctrl keeps it (or brings it back) under the cursor, and it never hides while its menu is
+  open (`PillHover`): with no tray icon, that is the way to its clicks and menu with this option on.
+- Not interactive: left presses on the pill are ignored (no window, no drag); the right-click menu still works.
+- Right click: a native context menu (`PopupMenu`, owned by a hidden helper window because the pill's window
+  never activates) with "Fenster öffnen", "Jetzt aktualisieren", "Mit Windows starten", "Position
+  zurücksetzen", the update entry while there is one, and "Beenden". It replaced the tray icon, which the app
+  no longer has. While the pill is hidden (no device with a level, full-screen app, auto-hidden taskbar), a
+  second start of the app or a notification opens the window, which can also quit.
 - Colors: orange at or below the threshold, red at or below half of it (at least 5 %), or the colors
   chosen in "Aussehen"; charging is always green. With "blinken" a low device that is not charging
   pulses (opacity 1 → 0.35, 0.9 s) in bursts: 3 pulses when it appears or the pill is shown again, then

@@ -1,9 +1,9 @@
 using System.Collections.Concurrent;
 using System.Text;
 using Wireless_Battery_Monitor_Widget.Core.Devices;
+using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 using Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
 using static Wireless_Battery_Monitor_Widget.Providers.Logitech.LogitechBatteryDecoder;
-using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.Providers.Logitech;
 

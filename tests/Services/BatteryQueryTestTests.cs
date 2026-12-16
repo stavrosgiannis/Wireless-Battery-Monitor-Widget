@@ -1,4 +1,3 @@
-using Wireless_Battery_Monitor_Widget.Core.Devices;
 using Wireless_Battery_Monitor_Widget.Core.Providers;
 using Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 using Wireless_Battery_Monitor_Widget.Providers.SteelSeries;

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Http.Headers;
 
@@ -29,6 +30,9 @@ public sealed record UpdateCheckResult(UpdateCheckStatus Status, ReleaseVersion?
 /// (304, not counted against the 60 requests per hour). Never throws: every failure is
 /// <see cref="UpdateCheckStatus.Failed"/>.
 /// </summary>
+// _gate is a SemaphoreSlim whose AvailableWaitHandle is never used: it holds no unmanaged resource, and the
+// checker lives as long as the app.
+[SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "SemaphoreSlim without a wait handle needs no Dispose")]
 public sealed class UpdateChecker(HttpClient http)
 {
     private const string ReleaseApiBaseUrl =

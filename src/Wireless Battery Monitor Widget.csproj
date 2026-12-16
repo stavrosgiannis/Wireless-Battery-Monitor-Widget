@@ -12,8 +12,6 @@
     <UseWinUI>true</UseWinUI>
     <WinUISDKReferences>false</WinUISDKReferences>
     <EnableMsixTooling>true</EnableMsixTooling>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <!-- UI strings: Strings/de-DE (default, also the fallback) and Strings/en-US -->
     <DefaultLanguage>de-DE</DefaultLanguage>
     <!-- vtable calls into UI Automation (Interop/TaskbarButtonScanner.cs) -->
@@ -22,6 +20,14 @@
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <!-- Library\ is its own project (referenced below), not part of the app's sources, pages or content -->
     <DefaultItemExcludes>$(DefaultItemExcludes);Library\**</DefaultItemExcludes>
+    <!--
+      Directory.Build.props makes warnings errors; not here (yet). This project builds only on Windows, so its
+      analyzer warnings are seen on CI, not on the Linux machines that check the library and the tests: they
+      stay visible in the build log without failing it. Turn this on once the build log of the app is clean.
+    -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <!-- No XML documentation file next to the exe (it would end up in the MSIX and the portable ZIP) -->
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
 
   <ItemGroup>
@@ -78,7 +84,7 @@
   -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" /><!-- pinned: a floating "*" made builds unreproducible; raise by hand -->
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" /><!-- 2.7.2 needs Microsoft.WindowsAppSDK.Runtime 2.7.2, not on nuget.org yet (2026-12-08); back to "*" once it is -->
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" /><!-- 2.7.2 needs Microsoft.WindowsAppSDK.Runtime 2.7.2, not on nuget.org yet (2026-12-08); back to "*" once it is -->
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="0.8.0" /><!-- pinned, see above -->
     <!-- TransparentTintBackdrop for the see-through taskbar window -->
     <PackageReference Include="WinUIEx" Version="2.9.3" />

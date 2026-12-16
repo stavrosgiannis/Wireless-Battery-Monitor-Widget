@@ -74,7 +74,7 @@ internal sealed class GattBatterySubscription : IGattBatterySubscription
     /// <summary>
     /// Reads the level once and subscribes to notifications. Returns null when the device has no readable
     /// Battery Service (HID devices often block it for apps) or does not support notifications; then
-    /// <paramref name="level"/> may still hold a one-time read.
+    /// the returned <c>Level</c> may still hold a one-time read.
     /// </summary>
     public static async Task<(GattBatterySubscription? Subscription, int? Level)> TryCreateAsync(string endpointId, Action onChanged)
     {

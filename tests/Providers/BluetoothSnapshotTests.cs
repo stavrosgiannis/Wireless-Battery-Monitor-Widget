@@ -67,7 +67,7 @@ public class BluetoothSnapshotTests
         var lookup = new Lookup();
         var snapshot = await BluetoothSnapshot.BuildAsync([Endpoint("a", "A"), Endpoint("b", "B")], lookup);
         Assert.Equal(["a", "b"], snapshot.Devices.Select(d => d.Id));
-        Assert.DoesNotContain(lookup.Calls, c => c.StartsWith("pnp:")); // no container to ask
+        Assert.DoesNotContain(lookup.Calls, c => c.StartsWith("pnp:", StringComparison.Ordinal)); // no container to ask
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public class BluetoothSnapshotTests
         var lookup = new Lookup();
         var snapshot = await BluetoothSnapshot.BuildAsync([Endpoint("classic", "Speaker", Headset)], lookup);
         Assert.Null(Assert.Single(snapshot.Devices).Battery);
-        Assert.DoesNotContain(lookup.Calls, c => c.StartsWith("gatt:"));
+        Assert.DoesNotContain(lookup.Calls, c => c.StartsWith("gatt:", StringComparison.Ordinal));
     }
 
     [Theory]
