@@ -14,7 +14,7 @@
   </resheader>
   <data name="AppDisplayName" xml:space="preserve">
     <value>Akku-Monitor</value>
-    <comment>App name in the window header and the tray</comment>
+    <comment>App name in the window header</comment>
   </data>
   <data name="HeaderDevicesNone" xml:space="preserve">
     <value>Kein Gerät verbunden</value>
@@ -30,7 +30,7 @@
   </data>
   <data name="RefreshNow" xml:space="preserve">
     <value>Jetzt aktualisieren</value>
-    <comment>Header button tooltip and tray item</comment>
+    <comment>Header button tooltip and context menu item</comment>
   </data>
   <data name="Close" xml:space="preserve">
     <value>Schließen</value>
@@ -132,29 +132,21 @@
   <data name="ExtraBatteryOther" xml:space="preserve">
     <value>Zusatzakku</value>
   </data>
-  <data name="TrayOpenWindow" xml:space="preserve">
+  <data name="MenuOpenWindow" xml:space="preserve">
     <value>Fenster öffnen</value>
-    <comment>Tray menu</comment>
+    <comment>Context menu of the widget (right click)</comment>
   </data>
-  <data name="TrayStartWithWindows" xml:space="preserve">
+  <data name="MenuStartWithWindows" xml:space="preserve">
     <value>Mit Windows starten</value>
-    <comment>Tray menu</comment>
+    <comment>Context menu of the widget (right click)</comment>
   </data>
-  <data name="TrayResetPosition" xml:space="preserve">
+  <data name="MenuResetPosition" xml:space="preserve">
     <value>Position zurücksetzen</value>
-    <comment>Tray menu</comment>
+    <comment>Context menu of the widget (right click)</comment>
   </data>
-  <data name="TrayQuit" xml:space="preserve">
+  <data name="MenuQuit" xml:space="preserve">
     <value>Beenden</value>
-    <comment>Tray menu</comment>
-  </data>
-  <data name="TrayToolTipCharging" xml:space="preserve">
-    <value>(lädt)</value>
-    <comment>Tray tooltip suffix</comment>
-  </data>
-  <data name="TrayToolTipNone" xml:space="preserve">
-    <value>Kein Gerät mit Akkustand gefunden</value>
-    <comment>Tray tooltip</comment>
+    <comment>Context menu of the widget (right click)</comment>
   </data>
   <data name="SectionPosition.Text" xml:space="preserve">
     <value>Widget-Position</value>
@@ -202,13 +194,13 @@
     <value>Beim Darüberfahren ausblenden</value>
   </data>
   <data name="HideOnHoverDescription.Text" xml:space="preserve">
-    <value>Das Widget macht Platz, solange die Maus darüber ist – Klicks gehen an die Taskleiste.</value>
+    <value>Das Widget macht Platz, solange die Maus darüber ist – Klicks gehen an die Taskleiste. Mit gedrückter Strg-Taste bleibt es da (Klick, Rechtsklick).</value>
   </data>
   <data name="InteractiveLabel.Text" xml:space="preserve">
     <value>Interaktiv</value>
   </data>
   <data name="InteractiveDescription.Text" xml:space="preserve">
-    <value>Klicken öffnet dieses Fenster, Ziehen verschiebt das Widget. Aus: nur über das Infobereich-Symbol.</value>
+    <value>Klicken öffnet dieses Fenster, Ziehen verschiebt das Widget. Aus: nur über den Rechtsklick auf das Widget.</value>
   </data>
   <data name="SectionNotifications.Text" xml:space="preserve">
     <value>Benachrichtigungen</value>
@@ -615,7 +607,7 @@
   <data name="ToastUpdateButton" xml:space="preserve">
     <value>Zur Download-Seite</value>
   </data>
-  <data name="TrayUpdateAvailable" xml:space="preserve">
+  <data name="MenuUpdateAvailable" xml:space="preserve">
     <value>Update auf {0} herunterladen …</value>
   </data>
   <data name="UpdateInstallButton.Content" xml:space="preserve">
@@ -657,10 +649,10 @@
   <data name="ToastUpdateRestoredText" xml:space="preserve">
     <value>Die neue Version ließ sich nicht starten. Die bisherige Version läuft weiter.</value>
   </data>
-  <data name="TrayUpdateInstall" xml:space="preserve">
+  <data name="MenuUpdateInstall" xml:space="preserve">
     <value>Update auf {0} installieren</value>
   </data>
-  <data name="TrayUpdateInstalling" xml:space="preserve">
+  <data name="MenuUpdateInstalling" xml:space="preserve">
     <value>Update auf {0} wird heruntergeladen …</value>
   </data>
 </root>

@@ -15,6 +15,8 @@ namespace Wireless_Battery_Monitor_Widget.UI
     /// onto another monitor's taskbar (resized for its DPI), but only into gaps between the shell's own
     /// buttons: over a button it stays at the nearest free spot. The new place is saved on release.
     /// In fixed mode a press is always a click; when the pill is not interactive, presses are ignored.
+    /// A right click opens the context menu, also when the pill is not interactive: it is the way to the app's
+    /// functions (window, refresh, autostart, position, update, quit) since there is no tray icon.
     /// Positions are taken from the screen cursor in physical pixels, because the window moves under the
     /// pointer while dragging. Pointer moves alone are not enough: with the window moving under the
     /// pointer, some are dropped, so while the button is held the cursor is also checked once per frame.
@@ -29,6 +31,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
         private double _grabFraction; // where the pill was grabbed, as a fraction of its width
         private Taskbar? _dragTaskbar; // the taskbar the pill is on while dragging
         private InputCursor? _dragCursor;
+        private bool _isMenuOpen; // the context menu is open: the pill doesn't step aside for the cursor
 
         private void InitializeDrag()
         {
@@ -38,11 +41,40 @@ namespace Wireless_Battery_Monitor_Widget.UI
             Root.PointerExited += (_, _) => EndAllHover();
             Root.PointerCaptureLost += (_, _) => EndPress(save: _isDragging);
             Root.PointerCanceled += (_, _) => EndPress(save: _isDragging);
+            Root.RightTapped += OnRightTapped;
+        }
+
+        private void OnRightTapped(object sender, RightTappedRoutedEventArgs e)
+        {
+            e.Handled = true;
+            if (_isPressed || _isMenuOpen) return; // dragging, or the menu is already up
+            // After the input handler: the menu runs its own modal message loop until it closes.
+            DispatcherQueue.TryEnqueue(ShowMenu);
+        }
+
+        private void ShowMenu()
+        {
+            if (_isClosed || _isMenuOpen) return;
+            _isMenuOpen = true;
+            ShowToolTips(false); // an open segment tooltip would cover the menu
+            try
+            {
+                _onMenuRequested();
+            }
+            finally
+            {
+                _isMenuOpen = false;
+                if (!_isClosed)
+                {
+                    ShowToolTips(true);
+                    if (_hideOnHover) CheckHover(); // step aside again if the cursor is still there
+                }
+            }
         }
 
         private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
         {
-            // Not interactive: clicks and drags are ignored (the window opens from the tray).
+            // Not interactive: clicks and drags are ignored (the window opens from the context menu).
             if (!_isInteractive || _isPressed || _pillTaskbar is null || !e.GetCurrentPoint(Root).Properties.IsLeftButtonPressed) return;
             if (!Native.GetCursorPos(out _pressCursor) || !Native.GetWindowRect(_hwnd, out var window)) return;
 

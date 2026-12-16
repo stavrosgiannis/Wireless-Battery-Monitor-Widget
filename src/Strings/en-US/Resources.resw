@@ -14,7 +14,7 @@
   </resheader>
   <data name="AppDisplayName" xml:space="preserve">
     <value>Battery Monitor</value>
-    <comment>App name in the window header and the tray</comment>
+    <comment>App name in the window header</comment>
   </data>
   <data name="HeaderDevicesNone" xml:space="preserve">
     <value>No device connected</value>
@@ -30,7 +30,7 @@
   </data>
   <data name="RefreshNow" xml:space="preserve">
     <value>Refresh now</value>
-    <comment>Header button tooltip and tray item</comment>
+    <comment>Header button tooltip and context menu item</comment>
   </data>
   <data name="Close" xml:space="preserve">
     <value>Close</value>
@@ -132,29 +132,21 @@
   <data name="ExtraBatteryOther" xml:space="preserve">
     <value>Extra battery</value>
   </data>
-  <data name="TrayOpenWindow" xml:space="preserve">
+  <data name="MenuOpenWindow" xml:space="preserve">
     <value>Open window</value>
-    <comment>Tray menu</comment>
+    <comment>Context menu of the widget (right click)</comment>
   </data>
-  <data name="TrayStartWithWindows" xml:space="preserve">
+  <data name="MenuStartWithWindows" xml:space="preserve">
     <value>Start with Windows</value>
-    <comment>Tray menu</comment>
+    <comment>Context menu of the widget (right click)</comment>
   </data>
-  <data name="TrayResetPosition" xml:space="preserve">
+  <data name="MenuResetPosition" xml:space="preserve">
     <value>Reset position</value>
-    <comment>Tray menu</comment>
+    <comment>Context menu of the widget (right click)</comment>
   </data>
-  <data name="TrayQuit" xml:space="preserve">
+  <data name="MenuQuit" xml:space="preserve">
     <value>Quit</value>
-    <comment>Tray menu</comment>
-  </data>
-  <data name="TrayToolTipCharging" xml:space="preserve">
-    <value>(charging)</value>
-    <comment>Tray tooltip suffix</comment>
-  </data>
-  <data name="TrayToolTipNone" xml:space="preserve">
-    <value>No device with a battery level found</value>
-    <comment>Tray tooltip</comment>
+    <comment>Context menu of the widget (right click)</comment>
   </data>
   <data name="SectionPosition.Text" xml:space="preserve">
     <value>Widget position</value>
@@ -202,13 +194,13 @@
     <value>Hide on hover</value>
   </data>
   <data name="HideOnHoverDescription.Text" xml:space="preserve">
-    <value>The widget steps aside while the mouse is over it – clicks go to the taskbar.</value>
+    <value>The widget steps aside while the mouse is over it – clicks go to the taskbar. Hold Ctrl to keep it there (click, right-click).</value>
   </data>
   <data name="InteractiveLabel.Text" xml:space="preserve">
     <value>Interactive</value>
   </data>
   <data name="InteractiveDescription.Text" xml:space="preserve">
-    <value>Click opens this window, drag moves the widget. Off: only via the tray icon.</value>
+    <value>Click opens this window, drag moves the widget. Off: only via right-clicking the widget.</value>
   </data>
   <data name="SectionNotifications.Text" xml:space="preserve">
     <value>Notifications</value>
@@ -615,7 +607,7 @@
   <data name="ToastUpdateButton" xml:space="preserve">
     <value>Go to download page</value>
   </data>
-  <data name="TrayUpdateAvailable" xml:space="preserve">
+  <data name="MenuUpdateAvailable" xml:space="preserve">
     <value>Download update to {0} …</value>
   </data>
   <data name="UpdateInstallButton.Content" xml:space="preserve">
@@ -657,10 +649,10 @@
   <data name="ToastUpdateRestoredText" xml:space="preserve">
     <value>The new version did not start. The previous version keeps running.</value>
   </data>
-  <data name="TrayUpdateInstall" xml:space="preserve">
+  <data name="MenuUpdateInstall" xml:space="preserve">
     <value>Install update to {0}</value>
   </data>
-  <data name="TrayUpdateInstalling" xml:space="preserve">
+  <data name="MenuUpdateInstalling" xml:space="preserve">
     <value>Downloading update to {0} …</value>
   </data>
 </root>
