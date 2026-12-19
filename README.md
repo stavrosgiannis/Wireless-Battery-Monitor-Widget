@@ -1,71 +1,57 @@
 <div align="center">
 
-<img src="docs/images/logo.png" alt="Logo" width="128" />
+<img src="docs/images/logo.png" alt="" width="112" />
 
 # Wireless Battery Monitor Widget
 
-**The battery level of your wireless mouse, headset, keyboard and controller, right on the Windows 11 taskbar.**
+The battery level of your wireless mouse, headset, keyboard and controller, right on the Windows 11 taskbar.
 
-[![Latest release](https://img.shields.io/github/v/release/stavrosgiannis/Wireless-Battery-Monitor-Widget?style=for-the-badge&label=Download&color=2ea44f)](https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/latest)
-![Windows 11](https://img.shields.io/badge/Windows%2011-0078D4?style=for-the-badge&logo=windows11&logoColor=white)
-![.NET 10](https://img.shields.io/badge/.NET%2010-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)
-![WinUI 3](https://img.shields.io/badge/WinUI%203-0063B1?style=for-the-badge&logo=windows&logoColor=white)
-![C#](https://img.shields.io/badge/C%23-239120?style=for-the-badge&logo=csharp&logoColor=white)
-[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/stavrosgiannis/Wireless-Battery-Monitor-Widget?label=download&color=2ea44f)](https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/latest)
+[![Build](https://img.shields.io/github/actions/workflow/status/stavrosgiannis/Wireless-Battery-Monitor-Widget/build.yml?branch=master&label=build)](https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget/actions/workflows/build.yml)
+![Windows 11 · x64 · ARM64](https://img.shields.io/badge/Windows%2011-x64%20%C2%B7%20ARM64-0078D4)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-<img src="docs/images/pill.png" alt="Battery pill on the Windows 11 taskbar" width="398" />
+<img src="docs/images/pill.png" alt="The battery pill on the Windows 11 taskbar" width="398" />
 
-[Features](#features) · [Screenshots](#screenshots) · [Download](#download) · [Usage](#usage) · [Supported devices](#supported-devices) · [Request a device](#request-a-device) · [Build](#build) · [Architecture](#architecture)
+**[Download](#download)** · [Features](#features) · [Supported devices](#supported-devices) · [Build from source](#build-from-source)
 
 </div>
 
----
+## Features
 
-<a id="features"></a>
+- **Every device in one pill.** Icon, battery and percentage of each connected device, right on the taskbar. Hover for the device name.
+- **Charging and low battery at a glance.** Green with a bolt while charging, orange and red when low. Optional Windows notifications and a gentle pulse.
+- **Live.** Plugging in, unplugging, switching between cable and wireless show up immediately, without busy polling.
+- **Fits your taskbar.** Drag the pill anywhere along the taskbar, also onto other monitors, or keep it next to the tray. It only takes free space, hides for full-screen apps and stays visible while Start is open.
+- **Your look.** Light or dark, framed, frameless or capsules, one row or a 2×2 grid, which parts to show, opacity, icon size, colors, connect effects and sounds.
+- **Updates in one click.** Checks GitHub at start. *Install* downloads the new version, verifies its SHA-256 and replaces the app; your settings stay.
+- **Light and private.** Native code (Native AOT), about 29 MB to download and around 36 MB of memory. No data is collected; the update check is the only connection the app makes.
+- **English and German**, following Windows or set by hand.
 
-## ✨ Features
-
-| Feature | What it does |
-|---|---|
-| 🔋 **Taskbar pill** | A compact pill on the taskbar shows every connected device with its icon, a battery icon and the percentage. Hover for the device name. |
-| ⚡ **Charging state** | A green battery with a bolt inside while a device charges. Orange and red when the battery runs low. |
-| 🔄 **Live updates** | Event-driven: plugging in, unplugging, switching between cable and wireless, battery and charging changes show up immediately. No busy polling. |
-| 🖱️ **Drag it anywhere** | Drag the pill along the taskbar, also onto the taskbars of other monitors, or keep it fixed next to the tray. It only goes into free gaps and moves aside when new app buttons need room. |
-| 🎮 **Stays out of the way** | Hides while a full-screen app or game runs, stays visible while Start or Search is open, and can step aside while the mouse is over it (*Hide on hover*). |
-| 🪟 **App window** | Click the pill for a small window with the tabs *Devices*, *General* and *Appearance*. Right-click it for a short menu. There is no tray icon. |
-| 🔔 **Notifications** | Windows notifications for low battery, connect / disconnect and "fully charged". The pill can pulse while a battery is low. |
-| 🎨 **Appearance** | Light / dark / system theme, framed, frameless or capsule style, which parts to show (device icon, battery, percent), one row or a 2×2 grid, horizontal or vertical battery, background opacity, icon size, connect effects and sounds, your own battery colors. |
-| 🌍 **German & English** | Follows the Windows language or can be set manually. |
-| ⬆️ **Updates** | Asks GitHub at start whether a new release exists. One click on *Install* (in the notification, the pill's right-click menu or *General → System*) downloads it, checks it against GitHub's SHA-256 and replaces the app; your settings stay. Nothing is installed without that click; the check can be turned off under *General → System*. |
-| 🪶 **Lightweight** | Compiled to native code (Native AOT): about 29 MB to download, around 36 MB of memory and next to no CPU while idle. Its recurring work pauses while the screen is locked or off. |
-| 🔒 **Private** | Collects no data. Updates are the only connections the app makes: one request to the GitHub API at start, and the download when you click *Install*. Nothing is sent along. |
-
-<a id="screenshots"></a>
-
-## 📸 Screenshots
+## Screenshots
 
 <div align="center">
-
-| Devices | General | Appearance |
-|:---:|:---:|:---:|
-| <img src="docs/images/window-devices.png" width="260" alt="Devices tab" /> | <img src="docs/images/window-general.png" width="260" alt="General tab" /> | <img src="docs/images/window-appearance.png" width="260" alt="Appearance tab" /> |
-
+<table>
+  <tr>
+    <td align="center" valign="top"><sub><b>Devices</b></sub><br /><img src="docs/images/window-devices.png" width="260" alt="Devices tab" /></td>
+    <td align="center" valign="top"><sub><b>General</b></sub><br /><img src="docs/images/window-general.png" width="260" alt="General tab" /></td>
+    <td align="center" valign="top"><sub><b>Appearance</b></sub><br /><img src="docs/images/window-appearance.png" width="260" alt="Appearance tab" /></td>
+  </tr>
+</table>
 </div>
 
-<a id="download"></a>
+## Download
 
-## ⬇️ Download & install
+Get the latest version from **[Releases](https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/latest)**. It runs on Windows 11 (x64, or ARM64 for Snapdragon); nothing else has to be installed.
 
-Get the latest version from **[Releases](https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/latest)**. It needs Windows 11 on x64 or ARM64; nothing else (.NET or the Windows App SDK) has to be installed.
+**Portable ZIP:** download `WirelessBatteryMonitor-<version>-win-x64.zip` (or `-arm64`), extract it to a folder you keep and start `Wireless Battery Monitor Widget.exe`. If SmartScreen says "Windows protected your PC", choose *More info* → *Run anyway*.
 
-| | x64 (most PCs) | ARM64 (Snapdragon) |
-|---|---|---|
-| **Portable**: extract and run, nothing to install | `WirelessBatteryMonitor-<version>-win-x64.zip` | `…-win-arm64.zip` |
-| **MSIX**: installed, with a Start menu entry | `WirelessBatteryMonitor-<version>-win-x64.msix` | `…-win-arm64.msix` |
+<details>
+<summary><b>MSIX</b> (installed, with a Start menu entry)</summary>
 
-**Portable (ZIP):** extract it to a permanent folder (not *Downloads*, if you want *Start with Windows*) and start `Wireless Battery Monitor Widget.exe`. If SmartScreen says "Windows protected your PC", choose *More info* → *Run anyway*. Settings are stored in `%LOCALAPPDATA%\WirelessBatteryMonitor\settings.json`.
+<br />
 
-**MSIX:** the package is self-signed. Once, install `WirelessBatteryMonitor.cer` from the release into *Local Machine* → *Trusted People*, in an administrator PowerShell:
+The package is self-signed. Once, install `WirelessBatteryMonitor.cer` from the release into *Local Machine* → *Trusted People*, in an administrator PowerShell:
 
 ```powershell
 Import-Certificate -FilePath .\WirelessBatteryMonitor.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
@@ -73,71 +59,68 @@ Import-Certificate -FilePath .\WirelessBatteryMonitor.cer -CertStoreLocation Cer
 
 Then double-click the `.msix` and choose *Install*.
 
-Later versions come through the app itself (see *Updates* above). The `README.txt` in the ZIP has the details, including how to remove the app.
+</details>
 
-<a id="usage"></a>
+Later versions are installed from the app itself. The `README.txt` in the ZIP says where the settings are kept and how to remove the app.
 
-## 🧭 Usage
+## Usage
 
-- **Click** the pill to open the app window, click again or press <kbd>Esc</kbd> to close it.
-- **Drag** the pill with the left mouse button to move it along the taskbar or to another monitor.
-- **Right-click** the pill for *Open window*, *Refresh now*, *Start with Windows*, *Reset position*, the update (when there is one) and *Quit*.
-- With *Hide on hover* on, hold <kbd>Ctrl</kbd> to keep the pill under the mouse so you can click or right-click it.
-- The pill only appears once a device reports a battery level. Until then (or while it is hidden), start the app again from the Start menu or its `.exe` to open its window; the window has a *Quit* button in its header.
+- **Click** the pill to open the window; click again or press <kbd>Esc</kbd> to close it.
+- **Drag** the pill to move it along the taskbar or to another monitor.
+- **Right-click** the pill for *Open window*, *Refresh now*, *Start with Windows*, *Reset position*, an available update and *Quit*. There is no tray icon.
+- With *Hide on hover* on, hold <kbd>Ctrl</kbd> to keep the pill under the mouse.
+- The pill appears once a device reports a battery level. Until then, start the app again to open its window.
 
-<a id="supported-devices"></a>
+## Supported devices
 
-## 🎧 Supported devices
+| Vendor | Devices |
+|---|---|
+| **Bluetooth** | Any Bluetooth device that reports its battery level to Windows ✅ |
+| **Logitech** | LIGHTSPEED, Bolt and Unifying mice and keyboards, e.g. G502 X PLUS ✅ · MX, POP and Lift devices over Bluetooth · headsets G533, G633, G635, G733, G933, G935, PRO, PRO X, PRO X 2 ✅, PRO X 3 |
+| **SteelSeries** | Arctis Nova Pro Wireless, incl. the spare battery in the base ✅ · Arctis Nova Pro Omni, Nova 7 / 7X / 7P, Nova 5 / 5X, Nova 3P / 3X, Arctis 7+, GameBuds, Arctis 7 / Pro, Arctis 1 / 7X / 7P |
+| **Razer** | Wireless mice: DeathAdder V2 / V3 / V4 Pro, Viper Ultimate / V2 Pro / V3 Pro / V3 HyperSpeed, Basilisk Ultimate / V3 Pro / V3 X / X HyperSpeed, Naga Pro / V2 Pro, Cobra Pro / HyperSpeed, Pro Click (V2), Orochi V2 and more |
+| **Corsair** | Void / Void Pro / Void Elite / HS70 Wireless, Virtuoso SE / RGB Wireless XT · Dark Core RGB SE / Pro SE, Ironclaw RGB Wireless (SE), Harpoon RGB Wireless, M65 RGB Ultra Wireless, M75 Wireless, K70 PRO MINI Wireless |
+| **HyperX** | Cloud II Wireless, Cloud Alpha 2 Wireless |
+| **Sony** | INZONE H5, INZONE H9 II |
+| **EPOS** | H3PRO Hybrid |
+| **Audeze** | Maxwell, Maxwell 2 |
+| **Jabra** | Headsets on Link 380 / Link 390, Evolve2 65 Flex, Evolve3 75 |
+| **PlayStation** | DUALSHOCK 4, DualSense, DualSense Edge (USB, Bluetooth, DUALSHOCK 4 USB Wireless Adaptor); DUALSHOCK 3 with a driver |
+| **Xbox** | Xbox 360 Wireless Controller; Xbox One, Series X\|S, Elite, Adaptive (Xbox Wireless Adapter or Bluetooth) |
 
-| Source | How | Devices |
-|---|---|---|
-| **Bluetooth** | Windows battery property, GATT Battery Service as fallback | Every Bluetooth device that reports its battery level to Windows |
-| **Logitech** | HID++ 2.0 via the receiver, the USB cable or Bluetooth LE | LIGHTSPEED, Bolt and Unifying devices, e.g. G502 X PLUS; MX / POP / Lift devices paired directly over Bluetooth ³; G headsets G533, G633, G635, G733, G933, G935, PRO X / PRO X 2 ¹ |
-| **SteelSeries** | Status query on the receiver or base station | Arctis Nova Pro Wireless (incl. the spare battery in the base); Arctis Nova Pro Omni, Nova 7 / 7X / 7P, Nova 5 / 5X, Nova 3P / 3X, Arctis 7+, GameBuds, Arctis 7 / Pro, Arctis 1 / 7X / 7P ¹ |
-| **HyperX** | Status query on the receiver | Cloud II Wireless, Cloud Alpha 2 Wireless ¹ |
-| **Corsair** | Status query on the receiver; Bragi property query on the Slipstream receiver or the cable | Void / Void Pro / Void Elite / HS70 Wireless ¹; Virtuoso SE / Virtuoso RGB Wireless XT ¹; Dark Core RGB SE / Pro SE, Ironclaw RGB Wireless (SE), Harpoon RGB Wireless, M65 RGB Ultra Wireless, M75 Wireless, K70 PRO MINI Wireless ⁴ |
-| **Razer** | Feature report query on the HyperSpeed dongle or the cable | Wireless mice: DeathAdder V2 / V3 / V4 Pro, Viper Ultimate / V2 Pro / V3 Pro / V3 HyperSpeed, Basilisk Ultimate / V3 Pro / V3 X / X HyperSpeed, Naga Pro / V2 Pro, Cobra Pro / HyperSpeed, Pro Click (V2), Orochi V2 and more ² |
-| **Sony** | Vendor HCI query on the INZONE receiver | INZONE H5, INZONE H9 II ¹ |
-| **EPOS** | Status query on the dongle or the cable | H3PRO Hybrid ¹ |
-| **Audeze** | Status query on the dongle (polled reply) | Maxwell, Maxwell 2 ¹ |
-| **Jabra** | GN protocol query on the Link dongle or the cable | Headsets on Link 380 / Link 390, Evolve2 65 Flex, Evolve3 75 ¹ |
-| **PlayStation** | Battery byte in the controller's own input reports (nothing is sent) | DUALSHOCK 4, DualSense, DualSense Edge over USB, the DUALSHOCK 4 USB Wireless Adaptor or Bluetooth; DUALSHOCK 3 with a driver ⁵ |
-| **Xbox** | XInput (part of Windows) | Xbox 360 Wireless Controller on the Xbox 360 receiver; Xbox One, Series X\|S, Elite, Adaptive on the Xbox Wireless Adapter or Bluetooth ⁶ |
+✅ tested with this app. All other models follow documented protocols but nobody has confirmed them yet; the app marks them *Model not confirmed yet*. If yours works, or doesn't, please say so in a [device request](../../issues/new?template=device-request.yml).
 
-¹ Protocols as documented by [HeadsetControl](https://github.com/Sapd/HeadsetControl); not yet confirmed with this app. If yours works (or doesn't), please say so in a [device request](../../issues/new?template=device-request.yml).
+<details>
+<summary><b>How each vendor is read, and known limits</b></summary>
 
-² Product ids and reply timings from [razer-battery-report](https://github.com/xzeldon/razer-battery-report) (which lists every battery mouse of openrazer); not yet confirmed with this app. Basilisk V4 Pro, Viper V4 Pro and the Naga V3 Pro dongle, Razer keyboards and headsets are not read yet.
+<br />
 
-³ Through the HID++ collection that Logitech devices offer over Bluetooth LE (usage page FF43, as documented by [Solaar](https://github.com/pwr-Solaar/Solaar)); not yet confirmed with this app.
+| Vendor | How |
+|---|---|
+| Bluetooth | Windows battery property, GATT Battery Service as fallback |
+| Logitech | HID++ 2.0 through the receiver, the USB cable or Bluetooth LE (usage page FF43, as documented by [Solaar](https://github.com/pwr-Solaar/Solaar)); headsets as documented by [HeadsetControl](https://github.com/Sapd/HeadsetControl) |
+| SteelSeries, HyperX, Sony, EPOS, Audeze, Jabra | Status query on the receiver, base station, dongle or cable, as documented by [HeadsetControl](https://github.com/Sapd/HeadsetControl) |
+| Razer | Feature report on the HyperSpeed dongle or the cable; ids and timings from [razer-battery-report](https://github.com/xzeldon/razer-battery-report) |
+| Corsair | Status query on the headset receiver; Bragi property query on the Slipstream receiver or the cable, as documented by [ckb-next](https://github.com/ckb-next/ckb-next) and [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) |
+| PlayStation | Battery byte in the controller's own input reports, nothing is sent (layouts from hid-playstation / hid-sony and [SDL](https://github.com/libsdl-org/SDL)) |
+| Xbox | XInput, part of Windows |
 
-⁴ Bragi layout as documented by [ckb-next](https://github.com/ckb-next/ckb-next) and [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB); not yet confirmed with this app. Only the first device behind a Slipstream receiver is read.
+- **Razer:** Basilisk V4 Pro, Viper V4 Pro, the Naga V3 Pro dongle, keyboards and headsets are not read yet.
+- **Corsair:** only the first device behind a Slipstream receiver is read.
+- **PlayStation:** over Bluetooth, DUALSHOCK 4 and DualSense report their battery only after a program like Steam or DS4Windows has switched them to full reports. The app never switches them itself (that breaks games that use the basic report), so until then they appear without a level. A DUALSHOCK 3 needs a driver such as [DsHidMini](https://github.com/nefarius/DsHidMini) (SXS mode; in its DS4Windows mode it shows up as a DUALSHOCK 4).
+- **Xbox:** XInput only knows four levels (shown as 5 / 25 / 60 / 100 %) and no charging state; a controller on its USB cable is not shown. Over Bluetooth, Series X|S controllers also report an exact level to Windows, which is shown instead.
 
-⁵ Report layouts from the Linux drivers hid-playstation / hid-sony and [SDL](https://github.com/libsdl-org/SDL); not yet confirmed with this app. Over Bluetooth, DUALSHOCK 4 and DualSense only report their battery once a program like Steam or DS4Windows has switched them to their full reports; the app never switches them itself (that breaks games that use the basic report), so until then they appear without a level. Windows starts a DUALSHOCK 3 only with a driver such as [DsHidMini](https://github.com/nefarius/DsHidMini) (SXS mode; in its DS4Windows mode it shows up as a DUALSHOCK 4).
+</details>
 
-⁶ Not yet confirmed with this app. XInput only knows four levels (empty, low, medium, full, shown as 5 / 25 / 60 / 100 %) and no charging state; a controller on its USB cable reports "wired" and is not shown. Over Bluetooth, Series X|S controllers also report an exact level to Windows, which the Bluetooth provider shows instead (both are merged by name).
+### Your device is missing?
 
-In the app, devices of a model nobody has confirmed yet say *Model not confirmed yet* on their card. New vendors are added as self-contained providers, see [How to add a provider](ARCHITECTURE.md#how-to-add-a-new-provider).
-
-<a id="request-a-device"></a>
-
-## 🙋 Your device is missing?
-
-Open the app window → *General* → **Request compatibility** → *Create request on GitHub*. The app opens a pre-filled issue with the technical data needed to add your device (VID/PID, HID usages, Bluetooth class). No serial numbers, paths or names are included, and nothing is sent without you clicking *Submit* on GitHub. If your device is listed but its level looks wrong, press **Test battery query** in the report first: the app then asks each known device once for its battery (read-only) and adds the raw answers to the report.
+In the app, open *General* → **Request compatibility** → *Create request on GitHub*. The app opens a pre-filled issue with the technical data needed to add your device (VID/PID, HID usages, Bluetooth class); no serial numbers, paths or names, and nothing is sent until you click *Submit* on GitHub. If your device is listed but its level looks wrong, press **Test battery query** first: the app asks each known device once for its battery (read-only) and adds the raw answers.
 
 You can also [open a device request](../../issues/new?template=device-request.yml) by hand.
 
-<a id="build"></a>
+## Build from source
 
-## 🛠️ Build & run
-
-**Requirements**
-
-- Windows 11
-- [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- Visual Studio with the *WinUI application development* workload (optional, for F5 debugging)
-- For a Release publish (Native AOT) also *Desktop development with C++* (the MSVC linker; Build Tools are enough). If `dotnet publish` fails with MSB3073 because `vswhere.exe` is not found, add `C:\Program Files (x86)\Microsoft Visual Studio\Installer` to `PATH`.
-
-**Run from the command line**
+You need Windows 11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download). Visual Studio with the *WinUI application development* workload is optional (F5 debugging).
 
 ```powershell
 git clone https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget.git
@@ -145,65 +128,30 @@ cd Wireless-Battery-Monitor-Widget
 dotnet run --project src -p:Platform=x64 -p:WinAppRunDevTools=off
 ```
 
-`dotnet run` builds the packaged (MSIX) app and registers it with a development identity, after which it can also be started from the Start menu. Starting the `.exe` from `bin\` directly does not work, because this build needs its package identity.
-
-> [!TIP]
-> `-p:WinAppRunDevTools=off` hides the developer tools button that would otherwise sit on top of the pill.
-
-**Visual Studio:** open `Wireless Battery Monitor Widget.slnx`, choose `x64` and press <kbd>F5</kbd>.
-
-**Portable build** (like the release ZIP: unpackaged, self-contained, Native AOT)
+`dotnet run` registers the app as a development package, so afterwards it can also be started from the Start menu (the `.exe` in `bin\` does not start on its own). `-p:WinAppRunDevTools=off` hides the developer tools button that would sit on top of the pill. In Visual Studio, open `Wireless Battery Monitor Widget.slnx`, choose `x64` and press <kbd>F5</kbd>.
 
 ```powershell
+# Tests
+dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj
+
+# Portable build like the release ZIP (Native AOT)
 dotnet publish src -c Release -p:Platform=x64 -p:Portable=true -o out\app
 ```
 
-**Tests**
+The Native AOT publish also needs *Desktop development with C++* (the MSVC linker; the Build Tools are enough). If it fails with MSB3073 because `vswhere.exe` is not found, add `C:\Program Files (x86)\Microsoft Visual Studio\Installer` to `PATH`. Releases are built by the *Release* workflow on GitHub Actions, with the version taken from the git tag.
 
-```powershell
-dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj
-```
+How the code is organized, the data flow and how to add a provider for a new vendor: **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 
-Releases are built by the *Release* workflow on GitHub Actions; the version comes from the git tag.
+## Credits
 
-<a id="architecture"></a>
-
-## 🏗️ Architecture
-
-```
-src/             the WinUI app (project, manifest, assets, strings)
-  Composition/     the only place that registers concrete providers (DI)
-  UI/              taskbar pill, app window, views, controls
-  Interop/         Win32: taskbars, UI Automation, context menu, theme
-  Services/        notifications, language, single instance, update workflow
-  Library/         class library with everything that needs no WinUI (unit-tested):
-    Core/            model + provider contract (no UI, no vendor code)
-    Catalog/         every supported vendor and device family, declared once
-    Providers/       one folder per source: Bluetooth/, Logitech/, SteelSeries/, Razer/, Xbox/, …;
-                     HidProtocols/ – shared table-driven HID reader (device table + protocol per vendor)
-    Infrastructure/  shared HID transport, device watchers, input listeners
-    Services/        settings, autostart, diagnostics, alert rules, update check / install
-    UI/              the pill's logic without WinUI (free gaps, timers, menu, owner)
-tests/           unit tests and recorded device fixtures
-docs/            README images
-```
-
-Providers deliver devices, `BatteryMonitor` merges them, and the UI only ever sees the merged list. Details, data flow and the per-provider event table are in **[ARCHITECTURE.md](ARCHITECTURE.md)**.
-
-<a id="credits"></a>
-
-## 🙏 Credits
-
-- [HeadsetControl](https://github.com/Sapd/HeadsetControl) (GPL-3.0) for documenting the headset protocols of SteelSeries, HyperX, Corsair, Logitech, Sony, EPOS, Audeze and Jabra; product ids, reply layouts and voltage curves are taken from it
-- [razer-battery-report](https://github.com/xzeldon/razer-battery-report) (MIT) and [openrazer](https://github.com/openrazer/openrazer) for documenting the Razer report layout; the Razer model list is taken from razer-battery-report
-- [ckb-next](https://github.com/ckb-next/ckb-next) and [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) for documenting Corsair's Bragi protocol and its product ids
-- [Solaar](https://github.com/pwr-Solaar/Solaar) for documenting HID++ over Bluetooth LE
-- [SDL](https://github.com/libsdl-org/SDL) and the Linux drivers hid-playstation / hid-sony for documenting the PlayStation controller reports
-- [Linux-Arctis-Manager](https://github.com/elegos/Linux-Arctis-Manager) for documenting the SteelSeries base station protocol
+- [HeadsetControl](https://github.com/Sapd/HeadsetControl) (GPL-3.0) for the headset protocols of SteelSeries, HyperX, Corsair, Logitech, Sony, EPOS, Audeze and Jabra; product ids, reply layouts and voltage curves are taken from it
+- [razer-battery-report](https://github.com/xzeldon/razer-battery-report) (MIT) and [openrazer](https://github.com/openrazer/openrazer) for the Razer report layout; the Razer model list is taken from razer-battery-report
+- [ckb-next](https://github.com/ckb-next/ckb-next) and [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) for Corsair's Bragi protocol and its product ids
+- [Solaar](https://github.com/pwr-Solaar/Solaar) for HID++ over Bluetooth LE
+- [SDL](https://github.com/libsdl-org/SDL) and the Linux drivers hid-playstation / hid-sony for the PlayStation controller reports
+- [Linux-Arctis-Manager](https://github.com/elegos/Linux-Arctis-Manager) for the SteelSeries base station protocol
 - [WinUIEx](https://github.com/dotMorten/WinUIEx) for the transparent window backdrop
 
-<a id="license"></a>
+## License
 
-## 📄 License
-
-This project is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE) for the full text.
+[GPL-3.0](LICENSE)
