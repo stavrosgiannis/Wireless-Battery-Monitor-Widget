@@ -1,6 +1,6 @@
 # Compile check (packaged Debug build, x64) and unit tests for pushes and pull requests to master, plus the
-# Release publish of the portable app (trimmed, ReadyToRun) per architecture, so that trimming and ReadyToRun
-# problems show up on the pull request and not only in release.yml.
+# Release publish of the portable app (Native AOT) per architecture, so that trimming and AOT problems show
+# up on the pull request and not only in release.yml.
 # The job ids and names are required status checks of the master branch protection: do not rename them.
 name: Build
 
