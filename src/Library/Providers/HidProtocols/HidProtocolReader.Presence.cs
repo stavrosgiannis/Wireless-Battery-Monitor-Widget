@@ -1,9 +1,9 @@
 namespace Wireless_Battery_Monitor_Widget.Providers.HidProtocols;
 
 /// <summary>
-/// Presence cache: which collections of the table are plugged in. Finding them is a PnP enumeration
-/// (DeviceInformation.FindAllAsync, one per collection filter), by far the most expensive part of a poll, and
-/// with no table device present it is all a poll does. While watching, the arrival watcher already reports
+/// Presence cache: which collections of the table are plugged in. Finding them lists the present HID collections
+/// (<see cref="Infrastructure.Hid.HidInterfaces"/>, once per collection filter), the only work of a poll with no table
+/// device present: cheap, but not needed at all while watching. The arrival watcher already reports
 /// every collection that comes or goes, so the paths found by one scan stay valid until it reports a change:
 /// polls then read the known paths without enumerating, and with none present a poll does no I/O at all.
 /// <para>
