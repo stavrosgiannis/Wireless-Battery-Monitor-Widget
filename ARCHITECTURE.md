@@ -121,10 +121,11 @@ Providers/                       one self-contained folder per source
   Logitech/ (headsets)           LogitechHeadsetDevices + LogitechHeadsetProtocol (HID++ at a fixed feature index,
                                  voltage curve per model); provider "logitech-headsets", search family "logitech"
 Infrastructure/Hid/              shared HID transport: IHidTransport / IHidConnection (the seam tests fake),
-                                 WindowsHidTransport (the real one), HidDevice (overlapped I/O; features-only handles
+                                 WindowsHidTransport (the real one), HidInterfaces (lists the present collections and
+                                 their usage through cfgmgr32), HidDevice (overlapped I/O; features-only handles
                                  for mouse / keyboard collections), HidDeviceFilter
                                  (VID / usage / PIDs), HidPath (id parsing, USB and Bluetooth paths), HidDeviceWatcher (arrival /
-                                 removal), HidInputListener (own handle, pushes input reports)
+                                 removal, all watchers on one HidClassNotification), HidInputListener (own handle, pushes input reports)
 Services/                        AppIdentity (packaged?)
   Autostart/                     IAutostartService: StartupTaskAutostart (MSIX), RegistryAutostart (HKCU Run)
   Settings/                      ISettingsStore: LocalSettingsStore (ApplicationData LocalSettings, packaged),
@@ -625,8 +626,15 @@ action is pinned to a commit SHA with its version as a comment; Dependabot raise
    resolves `BatteryMonitor`.
 2. `BatteryMonitor.Start()` starts every `IBatteryProvider`.
    - Event-driven providers (Bluetooth) run their own watchers. A `DeviceWatcher` that Windows aborts
-     (Bluetooth endpoints, `HidDeviceWatcher`) is recreated after 5 s, doubling up to 5 min; what changed
-     meanwhile is then reported like a live change.
+     (Bluetooth endpoints) is recreated after 5 s, doubling up to 5 min; what changed meanwhile is then
+     reported like a live change.
+   - HID is found and watched through the configuration manager, not `DeviceInformation`: `HidInterfaces`
+     lists the present collections and reads their usage page / usage (well under 1 ms), and every
+     `HidDeviceWatcher` shares one `CM_Register_Notification` for the HID interface class. Measured on a
+     Ryzen 7 5800X3D (2026-12): the 20 `FindAllAsync` and 19 HID `DeviceWatcher`s that the readers used to
+     start at once cost about 4 of the 4.8 s of CPU the app used in its first 5 s, and blocked the UI thread
+     in `BatteryMonitor.Start()` for 0.8 s (a single `FindAllAsync` costs 7-9 ms, 20 at once over 100 ms each;
+     a `DeviceWatcher` 80-200 ms, however narrow its selector). Keep new HID code on `IHidTransport`.
    - HID sources implement `IBatteryReader`; `ReaderBatteryProvider` reads them at start, one read at a
      time, and only raises `DevicesChanged` when the result differs. Poll and event reads (here and in the
      Bluetooth provider) never wait for a running read: they are merged into one follow-up read when it
@@ -636,7 +644,7 @@ action is pinned to a commit SHA with its version as a comment; Dependabot raise
      are only polled at their `SafetyPollInterval`; plain readers every 60 s. A manual refresh (also the one
      after resume / unlock) calls `IWatchingBatteryReader.RescanOnNextRead` first.
    - A `HidProtocolReader` polls cheaply: while watching it keeps the collection paths its last scan found
-     (`HidProtocolReader.Presence.cs`) and does not enumerate again (PnP `FindAllAsync`, one per filter)
+     (`HidProtocolReader.Presence.cs`) and does not list the collections again (`HidInterfaces`, one per filter)
      until the arrival watcher reports a change. With no table device present a poll does no I/O at all;
      with one present it only opens and queries that device. A full scan still runs on the first read, after
      an arrival / removal / ended listener / collection that failed to open (and for 10 s after a change,

@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
-using Windows.Devices.Enumeration;
 
 namespace Wireless_Battery_Monitor_Widget.Infrastructure.Hid;
 
@@ -33,14 +32,6 @@ internal sealed class HidDevice : IHidConnection
 
     /// <summary>Feature report size including the report id byte (0: the collection has none).</summary>
     public int FeatureReportLength { get; }
-
-    /// <summary>Returns the interface paths of all present HID collections that match <paramref name="filter"/>.</summary>
-    public static async Task<IReadOnlyList<string>> FindAsync(HidDeviceFilter filter)
-    {
-        string selector = Windows.Devices.HumanInterfaceDevice.HidDevice.GetDeviceSelector(filter.UsagePage, filter.Usage);
-        var infos = await DeviceInformation.FindAllAsync(selector);
-        return infos.Select(i => i.Id).Where(filter.Matches).ToList();
-    }
 
     /// <summary>Opens the collection for shared read/write access. Returns null if that is not possible.</summary>
     public static HidDevice? TryOpen(string path) => TryOpen(path, HidOpenMode.ReadWrite);
