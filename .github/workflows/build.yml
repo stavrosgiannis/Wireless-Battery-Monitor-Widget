@@ -112,3 +112,7 @@ jobs:
           $exe = Get-ChildItem out/app -Filter *.exe
           if (-not $exe) { throw 'No .exe in out/app' }
           $exe | Format-Table Name, Length
+          # The size of what the portable ZIP carries, so that a pull request shows when it grows.
+          $files = Get-ChildItem out/app -Recurse -File
+          $mb = [math]::Round(($files | Measure-Object Length -Sum).Sum / 1MB, 1)
+          "Publish output (${{ matrix.arch }}): $mb MB, $($files.Count) files" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
