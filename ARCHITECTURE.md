@@ -153,8 +153,9 @@ The split between the two projects is the WinUI boundary:
 - **`src/Library/WirelessBatteryMonitor.Library.csproj`** (class library, `net10.0-windows10.0.26100.0`, no
   `UseWinUI`, no Windows App SDK package): everything that can run without a window, a dispatcher or the
   Windows App SDK. It builds on any OS (`EnableWindowsTargeting`), so everything in it can be unit-tested,
-  and new logic there is testable by default. `IsTrimmable` turns on the trim analyzer (the app's Release
-  publish is trimmed). Internals are visible to the app and the tests (`InternalsVisibleTo`), so the move
+  and new logic there is testable by default. `IsAotCompatible` turns on the trim and AOT analyzers (the
+  app's Release publish is Native AOT), so a problem fails the library's build on any OS instead of the app's
+  publish on Windows. Internals are visible to the app and the tests (`InternalsVisibleTo`), so the move
   did not widen any type. Assembly `WirelessBatteryMonitor.Library`, root namespace unchanged.
 - **`src/Wireless Battery Monitor Widget.csproj`** (WinUI exe) references the library. The library lives in
   a subfolder of the app project, so the app excludes `Library\**` from its default items
@@ -413,7 +414,10 @@ calls `UpdateService.InstallAsync`; nothing is downloaded before that click.
    handles it before WinUI starts, without a window) and quits. The helper waits for the old process to
    end, then `PortableUpdate.Apply` moves every top-level file or folder that the new version has from the
    app folder into `.update-backup\` and copies the new one in its place (retrying files that are still
-   locked for a moment). Anything else in the folder is left alone, and the folder keeps its path, so the
+   locked for a moment). Files of the old version that the new one no longer has go to the backup too: those
+   named by the old folder's `app-files.txt` or, for releases before that list (1.0.0 to 1.2.3), by
+   `LegacyAppFiles` (the names in their ZIPs), such as the .NET runtime files after the switch to Native AOT.
+   Anything else in the folder is left alone, and the folder keeps its path, so the
    autostart Run entry and shortcuts stay valid. Settings are in `%LOCALAPPDATA%\WirelessBatteryMonitor`,
    outside the app folder, and never touched.
 5. The helper starts the new version with `--updated`; it writes `.update\started` once it runs, and the
@@ -594,7 +598,15 @@ Builds (`Wireless Battery Monitor Widget.csproj`):
 - default: packaged (`EnableMsixTooling`), as Visual Studio and `dotnet run` use it.
 - `-p:Portable=true`: `WindowsPackageType=None`, self-contained .NET and Windows App SDK, `Assets\` copied
   next to the exe. `dotnet publish -c Release -p:Platform=x64 -p:Portable=true -p:Version=1.2.3`.
-  Release builds are trimmed and ReadyToRun (as before; the portable build was tested trimmed).
+- `dotnet publish` (portable ZIP, MSIX) is Native AOT (`PublishAot`): one native exe instead of the .NET
+  runtime and the managed DLLs, so less memory and a faster start; the exe's native `.pdb` stays in `obj\`
+  (`CopyOutputSymbolsToPublishDirectory=false`). Build, `dotnet run` and F5 still use the JIT. Publishing needs
+  the MSVC linker (Visual Studio or Build Tools with "Desktop development with C++", plus the ARM64 build
+  tools for ARM64). Both projects set `CsWinRTAotOptimizerEnabled=Auto`: the CsWinRT generator then also
+  writes the COM vtables for .NET types handed to WinRT APIs (the `string[]` of property keys for
+  `DeviceInformation.CreateWatcher` becomes an `IIterable<string>`); with the default it does not, and the AOT
+  app fails with "Failed to create a CCW for object of type 'System.String[]'". XAML gets strings, not app
+  objects (the monitor dropdown shows labels and maps the index back), so no app type needs such a wrapper.
 - MSIX for a release: `-p:GenerateAppxPackageOnBuild=true -p:WindowsAppSDKSelfContained=true
   -p:AppxPackageSigningEnabled=false`, then `signtool sign` with the PFX (self-contained, so installing
   needs no framework packages). The manifest's `Publisher` must equal the certificate subject.
@@ -610,13 +622,14 @@ so the tag is found and fails when the built package version does not match `git
 `release.yml` ("Run workflow" without input: last `v*` tag + 1 patch, or the chosen `bump` minor/major, or an
 exact `version`, which must be higher than the last `v*` tag; or a pushed tag `v1.2.3`): the run creates the tag
 itself. Only commits on master are released, and only after the unit tests pass. Per architecture (x64, arm64) a portable
-ZIP (`WirelessBatteryMonitor-<version>-win-<arch>.zip` with LICENSE.txt and README.txt) and, when the
+ZIP (`WirelessBatteryMonitor-<version>-win-<arch>.zip` with LICENSE.txt, README.txt and `app-files.txt`, the
+list of its top-level files and folders for the next in-app update) and, when the
 secrets `MSIX_CERT_PFX_BASE64` / `MSIX_CERT_PASSWORD` exist, a signed `.msix` (package version
 `<version>.0`, signed with an RFC 3161 timestamp) plus the public `WirelessBatteryMonitor.cer`; then one
 GitHub release with all files and generated notes below `.github/release-files/notes.md`. The release is
 created as a draft, gets its files and is published last, so `releases/latest` (the in-app updater) never
-shows a release without its downloads. `build.yml` also runs the same portable Release publish (trimmed,
-ReadyToRun) for x64 and ARM64 on every pull request. `global.json` sets the SDK floor (10.0.100, latest
+shows a release without its downloads. `build.yml` also runs the same portable Release publish (Native AOT)
+for x64 and ARM64 on every pull request. `global.json` sets the SDK floor (10.0.100, latest
 feature band), which the workflows install via `global-json-file`; the build-tools packages are pinned. Every
 action is pinned to a commit SHA with its version as a comment; Dependabot raises both.
 

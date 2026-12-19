@@ -12,9 +12,13 @@ public sealed class PortableUpdateTests : IDisposable
     {
         [FakePackage.ExeName] = "old exe",
         ["App.dll"] = "old dll",
+        ["Old.dll"] = "only in the old version",
         ["Assets/AppIcon.ico"] = "old icon",
         ["Assets/Removed.png"] = "only in the old version",
         ["README.txt"] = "old readme",
+        // As release.yml writes it; "Gone.dll" is listed but no longer there (deleted by hand).
+        [PortableUpdate.FileListName] = string.Join("\r\n",
+            "Assets", "App.dll", "Gone.dll", "Old.dll", "README.txt", PortableUpdate.FileListName, FakePackage.ExeName),
     };
 
     private static readonly Dictionary<string, string> NewFiles = new()
@@ -24,7 +28,12 @@ public sealed class PortableUpdateTests : IDisposable
         ["Assets/AppIcon.ico"] = "new icon",
         ["New.dll"] = "only in the new version",
         ["README.txt"] = "new readme",
+        [PortableUpdate.FileListName] = string.Join("\r\n",
+            "Assets", "App.dll", "New.dll", "README.txt", PortableUpdate.FileListName, FakePackage.ExeName),
     };
+
+    /// <summary>The top-level names of the new version, as <see cref="PortableUpdate.Apply"/> sees them staged.</summary>
+    private static IEnumerable<string> NewTopLevelNames => NewFiles.Keys.Select(k => k.Split('/')[0]).Distinct();
 
     public PortableUpdateTests()
     {
@@ -71,6 +80,69 @@ public sealed class PortableUpdateTests : IDisposable
         // The whole old Assets folder was swapped: a file only the old version had is gone with it.
         Assert.False(File.Exists(Path.Combine(_appDir, "Assets", "Removed.png")));
         Assert.Equal("old exe", File.ReadAllText(Path.Combine(_update.BackupDir, FakePackage.ExeName)));
+        // A top-level file only the old version had (its file list says so) goes to the backup as well.
+        Assert.False(File.Exists(Path.Combine(_appDir, "Old.dll")));
+        Assert.Equal("only in the old version", File.ReadAllText(Path.Combine(_update.BackupDir, "Old.dll")));
+    }
+
+    [Fact]
+    public void Old_files_are_deleted_once_the_new_version_started()
+    {
+        StageNewVersion();
+        _update.Apply();
+        _update.MarkStarted();
+
+        Assert.True(_update.CleanUp());
+
+        Assert.False(File.Exists(Path.Combine(_appDir, "Old.dll")));
+        Assert.Equal("mine", Read("my-notes.txt"));
+        Assert.Equal("new exe", Read(FakePackage.ExeName));
+    }
+
+    [Fact]
+    public void Without_a_file_list_the_names_of_the_releases_before_it_count()
+    {
+        // A 1.2.x folder: no file list, the .NET runtime next to the exe, and the user's own files.
+        File.Delete(Path.Combine(_appDir, PortableUpdate.FileListName));
+        TempFolder.WriteFiles(_appDir, new Dictionary<string, string>
+        {
+            ["coreclr.dll"] = "old runtime",
+            ["de-DE/Microsoft.ui.xaml.dll.mui"] = "old resources",
+            ["System.Private.CoreLib.dll"] = "old runtime",
+            ["Something.dll"] = "the user's, never in a release",
+        });
+        StageNewVersion();
+
+        var obsolete = _update.ObsoleteNames(NewTopLevelNames);
+        _update.Apply();
+
+        Assert.Equal(["coreclr.dll", "de-DE", "System.Private.CoreLib.dll"], obsolete);
+        Assert.False(File.Exists(Path.Combine(_appDir, "coreclr.dll")));
+        Assert.False(Directory.Exists(Path.Combine(_appDir, "de-DE")));
+        Assert.Equal("old runtime", File.ReadAllText(Path.Combine(_update.BackupDir, "coreclr.dll")));
+        // Old.dll is in no release's ZIP and this folder has no list naming it: it stays, like the user's files.
+        Assert.Equal("only in the old version", Read("Old.dll"));
+        Assert.Equal("the user's, never in a release", Read("Something.dll"));
+        Assert.Equal("mine", Read("my-notes.txt"));
+    }
+
+    [Fact]
+    public void The_file_list_names_nothing_outside_the_app_folder()
+    {
+        File.WriteAllText(_temp.Combine("outside.txt"), "not the app's");
+        Directory.CreateDirectory(Path.Combine(_appDir, "Sub"));
+        File.WriteAllText(Path.Combine(_appDir, "Sub", "inner.txt"), "x");
+        File.WriteAllText(Path.Combine(_appDir, PortableUpdate.FileListName), string.Join("\n",
+            "", "  ", ".", "..", "../outside.txt", "..\\outside.txt", "Sub/inner.txt", _temp.Combine("outside.txt"),
+            PortableUpdate.WorkDirName, PortableUpdate.BackupDirName, " Old.dll "));
+        StageNewVersion();
+
+        Assert.Equal(["Old.dll"], _update.ObsoleteNames(NewTopLevelNames));
+        _update.Apply();
+
+        Assert.Equal("not the app's", File.ReadAllText(_temp.Combine("outside.txt")));
+        Assert.Equal("x", Read("Sub/inner.txt"));
+        Assert.True(Directory.Exists(_update.StagedAppDir));
     }
 
     [Fact]

@@ -119,11 +119,28 @@
     <HasPackageAndPublishMenu>true</HasPackageAndPublishMenu>
   </PropertyGroup>
 
-  <!-- Publish Properties -->
+  <!--
+    Publish Properties. `dotnet publish` (portable ZIP and MSIX of a release) compiles the app to native code
+    (Native AOT, trimmed): one exe instead of the .NET runtime and the managed DLLs, less memory and a faster
+    start. `dotnet build`, `dotnet run` and F5 in Visual Studio are not affected (JIT, as before); here the
+    property only turns on the trim and AOT analyzers, whose warnings point at code that would break.
+    Publishing needs the MSVC linker: Visual Studio (or its Build Tools) with "Desktop development with C++",
+    plus the "MSVC ... ARM64" build tools for an ARM64 publish. The GitHub runners have both.
+  -->
   <PropertyGroup>
-    <PublishReadyToRun Condition="'$(Configuration)' == 'Debug'">False</PublishReadyToRun>
-    <PublishReadyToRun Condition="'$(Configuration)' != 'Debug'">True</PublishReadyToRun>
-    <PublishTrimmed Condition="'$(Configuration)' == 'Debug'">False</PublishTrimmed>
-    <PublishTrimmed Condition="'$(Configuration)' != 'Debug'">True</PublishTrimmed>
+    <PublishAot>true</PublishAot>
+    <!-- See src/Library's project file: COM vtables for .NET types handed to WinRT APIs -->
+    <CsWinRTAotOptimizerEnabled>Auto</CsWinRTAotOptimizerEnabled>
+    <!-- The exe's native .pdb is large: it stays in obj\, out of the portable ZIP and the MSIX -->
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
+
+  <!-- Native AOT compiles src/Library into the exe as well: its .pdb and XML doc file, copied along with the
+       project reference, are of no use next to it. -->
+  <Target Name="DropLibraryFilesFromAotPublish" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(PublishAot)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="'%(Filename)' == 'WirelessBatteryMonitor.Library' and ('%(Extension)' == '.pdb' or '%(Extension)' == '.xml')" />
+    </ItemGroup>
+  </Target>
 </Project>

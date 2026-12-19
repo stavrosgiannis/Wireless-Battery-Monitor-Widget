@@ -17,8 +17,14 @@
     <RootNamespace>Wireless_Battery_Monitor_Widget</RootNamespace>
     <!-- LibraryImport (HID, XInput, kernel32) generates unsafe marshalling code -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- The Release publish of the app is trimmed: analyze this library for it, and trim it like the app -->
-    <IsTrimmable>true</IsTrimmable>
+    <!-- The Release publish of the app is Native AOT (trimmed): the trim and AOT analyzers check this library
+         for it, and its warnings fail the build here instead of showing up only in the app's publish log. -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- The CsWinRT source generator also writes the COM vtables for .NET types handed to a WinRT API, such as
+         the string[] of property keys given to DeviceInformation.CreateWatcher / FindAllAsync (it becomes an
+         IIterable<string>). With the SDK default (true) it does not, and the Native AOT app fails there with
+         "Failed to create a CCW for object of type 'System.String[]'". -->
+    <CsWinRTAotOptimizerEnabled>Auto</CsWinRTAotOptimizerEnabled>
     <IsPackable>false</IsPackable>
     <!-- The app's version comes from build/Versioning.targets (app project only); the app reads its own
          assembly's version (DeviceReportBuilder.AppVersion), never this one. -->
