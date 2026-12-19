@@ -141,7 +141,7 @@ Services/                        AppIdentity (packaged?)
 UI/                              the pill's logic without WinUI: TaskbarFreeSpace (free gaps between the shell's
                                  buttons), PillActivity (which timers and animations may run), PillHover (when the
                                  pill steps aside for the cursor), PillMenu (the context menu's entries; strings
-                                 passed in)
+                                 passed in), PillOwner (which taskbar owns the pill's window, and when it may change)
 Interop/SystemActivity.cs        session locked / display off (the value; SystemResumeWatcher in the app reports it)
 ```
 
@@ -515,10 +515,22 @@ never touched it.
 - Dragging follows the taskbar under the cursor (or the cursor's monitor), only into free gaps.
   Without UI Automation the pill is only kept inside the taskbar.
 - The pill hides while a full-screen app covers its own monitor; the app window opens above the pill.
+  A foreground window that covers the monitor only counts while the taskbar is covered too (hit-tested at
+  three points along it): Start, Search and the Widgets board are screen-sized foreground windows as well,
+  but the taskbar stays in front of them.
 - Fixed mode ignores the saved position (kept for free mode) and always uses the default place, on the
   monitor chosen in the settings (else the primary). A drag ends by saving that monitor as well.
 - Always on top: the pill re-asserts `HWND_TOPMOST` on every placement tick (750 ms), because the taskbar
   comes forward when clicked. Off: it is no longer re-asserted, so the taskbar may cover the pill.
+- Start, Search and other shell flyouts: while one is open, Explorer lifts the taskbar out of the desktop
+  z-order band (where every ordinary window lives, topmost or not) into the shell's band
+  (`ZBID_IMMERSIVE_MOGO`), and no ordinary window gets above it there. With "always on top" the taskbar
+  the pill sits on therefore owns the pill's window (`GWLP_HWNDPARENT`): an owned window is lifted along
+  and stays above its owner. `PillOwner` (unit-tested) changes the owner only while neither taskbar is
+  lifted (`GetWindowBand`, an undocumented user32 export), because a window whose owner changes meanwhile is
+  left behind in that band, hidden. A drag keeps the owner until the pill is placed again; after an
+  Explorer restart the new taskbar becomes the owner. Owning across processes attaches the input queues of
+  the pill's UI thread and Explorer's taskbar thread, so the UI thread must never block.
 - Hide on hover: the window hides while the cursor is over its spot (clicks then reach the taskbar) and
   is placed again when the cursor leaves. The pill notices the cursor coming by its pointer events (the
   placement tick as a fallback); only while it is hidden for the cursor does a 100 ms poll watch for it
