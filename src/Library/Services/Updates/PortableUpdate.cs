@@ -10,9 +10,10 @@ namespace Wireless_Battery_Monitor_Widget.Services.Updates;
 /// cannot write to fails before anything changed) and unpacks it to <c>.update\app</c> (<see cref="Stage"/>).</item>
 /// <item>It starts the new exe from there as the helper (<see cref="UpdateHelper"/>) and quits. The helper
 /// waits for it to end, then <see cref="Apply"/>: each top-level file or folder of the new version is
-/// moved from the app folder into <c>.update-backup</c> and the new one copied in its place. Anything
-/// else in the folder (files the user keeps there) is left alone, and the folder itself keeps its path,
-/// so the autostart entry and shortcuts still work.</item>
+/// moved from the app folder into <c>.update-backup</c> and the new one copied in its place, and so is each
+/// file of the old version that the new one no longer has (<see cref="ObsoleteNames"/>). Anything else in
+/// the folder (files the user keeps there) is left alone, and the folder itself keeps its path, so the
+/// autostart entry and shortcuts still work.</item>
 /// <item>The helper starts the new version. Should it end without having started up,
 /// <see cref="RollBack"/> puts the old files back. Otherwise the new version removes both folders
 /// (<see cref="CleanUp"/>).</item>
@@ -23,6 +24,13 @@ public sealed class PortableUpdate
     public const string WorkDirName = ".update";
     public const string BackupDirName = ".update-backup";
     private const string StartedMarkerName = "started";
+
+    /// <summary>
+    /// The top-level files and folders of a portable ZIP, one name per line, written into the ZIP by
+    /// release.yml (keep the name in step). At the next update it says which files in the app folder are the
+    /// old version's (<see cref="ObsoleteNames"/>).
+    /// </summary>
+    public const string FileListName = "app-files.txt";
 
     private static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(500);
     private const int Attempts = 20; // a file can stay locked for a moment after the old app ended (virus scanner)
@@ -105,6 +113,8 @@ public sealed class PortableUpdate
     {
         var names = StagedNames();
         if (names.Count == 0) throw new InvalidOperationException("Nothing staged.");
+        var obsolete = ObsoleteNames(names);
+        if (obsolete.Count > 0) UpdateLog.Write($"Apply: {obsolete.Count} files or folders of the old version are not in the new one and go too.");
 
         if (Directory.Exists(BackupDir)) Directory.Delete(BackupDir, recursive: true);
         TryHide(Directory.CreateDirectory(BackupDir));
@@ -113,7 +123,8 @@ public sealed class PortableUpdate
         List<string> created = [];
         try
         {
-            foreach (string name in names)
+            // The obsolete files go to the backup too: a roll-back puts them back, CleanUp deletes them.
+            foreach (string name in names.Concat(obsolete))
             {
                 string current = Path.Combine(AppDir, name);
                 if (!Exists(current)) continue;
@@ -181,6 +192,35 @@ public sealed class PortableUpdate
         }
         return done;
     }
+
+    /// <summary>
+    /// The files and folders of the old version that the new one (<paramref name="staged"/>) no longer has:
+    /// those named by the old version's <see cref="FileListName"/> or, for versions before it, by
+    /// <see cref="LegacyAppFiles"/>. Without this they would stay in the folder for good, such as the .NET
+    /// runtime files after the switch to Native AOT. A name that is not a plain file name is ignored.
+    /// </summary>
+    internal List<string> ObsoleteNames(IEnumerable<string> staged)
+    {
+        var known = new HashSet<string>(LegacyAppFiles.Names, StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            string list = Path.Combine(AppDir, FileListName);
+            if (File.Exists(list)) known.UnionWith(File.ReadAllLines(list).Select(line => line.Trim()));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            UpdateLog.Fail($"Reading {FileListName} failed: {ex.Message}");
+        }
+        known.ExceptWith(staged);
+        return known
+            .Where(name => IsPlainName(name) && !IsOwnFolder(name) && Exists(Path.Combine(AppDir, name)))
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private static bool IsPlainName(string name) =>
+        name.Length > 0 && name is not ("." or "..") && name == Path.GetFileName(name)
+        && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
 
     private List<string> StagedNames() =>
         Directory.Exists(StagedAppDir)

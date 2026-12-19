@@ -154,6 +154,10 @@ jobs:
         run: |
           Copy-Item LICENSE out/app/LICENSE.txt
           Copy-Item .github/release-files/README.txt out/app/README.txt
+          # The ZIP's top-level files and folders, one per line (PortableUpdate.FileListName): at the next
+          # in-app update, what this list names and the newer version no longer has is removed.
+          $names = @(Get-ChildItem out/app | ForEach-Object Name) + 'app-files.txt' | Sort-Object -Unique
+          Set-Content out/app/app-files.txt $names -Encoding utf8
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path out/app/* -DestinationPath "dist/WirelessBatteryMonitor-$env:VERSION-win-${{ matrix.arch }}.zip"
           Get-ChildItem dist | Format-Table Name, Length
