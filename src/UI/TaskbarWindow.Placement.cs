@@ -26,6 +26,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
         private List<Taskbar> _taskbars = [];
         private string _taskbarsSignature = "";
         private Taskbar? _pillTaskbar; // the taskbar the pill was last placed on
+        private nint _owner;           // the taskbar that owns the pill's window (UpdateOwner); 0: none
         private Size _pillSizeDip;
         private int _ticksSinceOccupancyRefresh;
         private int _settleScansLeft;
@@ -49,6 +50,7 @@ namespace Wireless_Battery_Monitor_Widget.UI
             }
 
             _pillTaskbar = placement.Taskbar;
+            UpdateOwner(_alwaysOnTop ? placement.Taskbar.Hwnd : 0);
             ReportRoom(placement.HasNoRoom);
             Native.RestoreIfMinimized(_hwnd);
             // Compared with the real window, which the system rescales when it lands on another DPI.
@@ -59,6 +61,18 @@ namespace Wireless_Battery_Monitor_Widget.UI
             if (_alwaysOnTop)
                 Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, 0, 0, 0, 0,
                     Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER);
+        }
+
+        /// <summary>
+        /// Lets the taskbar the pill sits on own the pill's window (0: no owner), so the pill stays above it
+        /// while Explorer lifts it above every ordinary window (Start or Search open; <see cref="PillOwner"/>).
+        /// A drag keeps the owner until the pill is placed again.
+        /// </summary>
+        private void UpdateOwner(nint taskbar)
+        {
+            if (PillOwner.Next(_owner, taskbar, Native.IsAboveDesktopBand) is not { } owner) return;
+            Native.SetOwner(_hwnd, owner);
+            _owner = owner;
         }
 
         /// <summary>

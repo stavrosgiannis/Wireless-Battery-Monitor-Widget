@@ -17,5 +17,9 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # The Windows App SDK component packages (WinUI, Foundation, Runtime) must keep the same version, also on
+      # a major update: one pull request for all of them. Listed first, so the group below does not take them.
+      windows-app-sdk:
+        patterns: ["Microsoft.WindowsAppSDK*"]
       nuget:
         update-types: [minor, patch]

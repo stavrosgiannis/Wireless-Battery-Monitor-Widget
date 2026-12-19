@@ -151,8 +151,74 @@ internal static partial class Native
         nint foreground = GetForegroundWindow();
         if (foreground == 0 || IsDesktopWindow(foreground) || MonitorFromWindow(foreground) != monitor) return false;
         if (!GetWindowRect(foreground, out var window)) return false;
-        return window.Left <= info.Bounds.Left && window.Top <= info.Bounds.Top
+        bool coversMonitor = window.Left <= info.Bounds.Left && window.Top <= info.Bounds.Top
             && window.Right >= info.Bounds.Right && window.Bottom >= info.Bounds.Bottom;
+        // Start, Search and the Widgets board are screen-sized foreground windows as well, but the taskbar
+        // stays in front of them; a full-screen app covers it.
+        return coversMonitor && !IsTaskbarInFront(taskbar);
+    }
+
+    private const uint GA_ROOT = 2;
+
+    [DllImport("user32.dll")]
+    private static extern nint WindowFromPoint(POINT point);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetAncestor(nint hWnd, uint flags);
+
+    /// <summary>
+    /// True when a click at one of a few points along the taskbar (an eighth from each end, the middle) would
+    /// land on the taskbar itself, so nothing covers it there. Hit testing skips hidden and click-through
+    /// windows. A hit on the pill doesn't count.
+    /// </summary>
+    private static bool IsTaskbarInFront(nint taskbar)
+    {
+        if (!GetWindowRect(taskbar, out var bar) || bar.Width <= 0 || bar.Height <= 0) return false;
+        bool horizontal = bar.Width >= bar.Height;
+        foreach (int eighths in (ReadOnlySpan<int>)[1, 4, 7])
+        {
+            var point = horizontal
+                ? new POINT { X = bar.Left + bar.Width * eighths / 8, Y = bar.Top + bar.Height / 2 }
+                : new POINT { X = bar.Left + bar.Width / 2, Y = bar.Top + bar.Height * eighths / 8 };
+            nint hit = WindowFromPoint(point);
+            if (hit != 0 && GetAncestor(hit, GA_ROOT) == taskbar) return true;
+        }
+        return false;
+    }
+
+    private const int GWLP_HWNDPARENT = -8;
+
+    /// <summary>
+    /// Makes <paramref name="owner"/> (0: none) the owner of the top-level window <paramref name="hWnd"/>:
+    /// an owned window always stays above its owner, also when the owner changes z-order band.
+    /// </summary>
+    public static void SetOwner(nint hWnd, nint owner) => SetWindowLong(hWnd, GWLP_HWNDPARENT, owner);
+
+    private const uint ZBID_DESKTOP = 1; // the z-order band of every ordinary window
+    private static bool s_hasWindowBand = true;
+
+    // Undocumented, exported by user32 since Windows 8; reading another process's band needs no rights.
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowBand(nint hWnd, out uint band);
+
+    /// <summary>
+    /// True while the window is in a z-order band above the desktop's, where no ordinary window can get
+    /// above it: Explorer lifts the taskbar there while Start or Search is open. False for a window that
+    /// is gone, and when Windows can't tell.
+    /// </summary>
+    public static bool IsAboveDesktopBand(nint hWnd)
+    {
+        if (!s_hasWindowBand || hWnd == 0) return false;
+        try
+        {
+            return GetWindowBand(hWnd, out uint band) && band > ZBID_DESKTOP;
+        }
+        catch (EntryPointNotFoundException)
+        {
+            s_hasWindowBand = false;
+            return false;
+        }
     }
 
     private static bool IsDesktopWindow(nint hWnd)

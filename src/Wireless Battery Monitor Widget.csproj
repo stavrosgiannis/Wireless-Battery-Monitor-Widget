@@ -84,10 +84,28 @@
   -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" /><!-- pinned: a floating "*" made builds unreproducible; raise by hand -->
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" /><!-- 2.7.2 needs Microsoft.WindowsAppSDK.Runtime 2.7.2, not on nuget.org yet (2026-12-08); back to "*" once it is -->
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="0.8.0" /><!-- pinned, see above -->
+  </ItemGroup>
+
+  <!--
+    Only the parts of the Windows App SDK that the app uses, not the Microsoft.WindowsAppSDK metapackage: that one
+    also brings the AI, ML (onnxruntime, DirectML), Search, Widgets and DWriteCore components, about 57 MB of the
+    self-contained output (portable ZIP, MSIX) that the app never loads.
+      WinUI       XAML; brings Foundation, InteractiveExperiences (windowing, input, composition) and Base
+      Foundation  AppNotifications, AppLifecycle (AppInstance), MRT Core resources and language override
+      Runtime     framework package reference for the packaged default build (dotnet run / Visual Studio);
+                  WindowsAppSDKSelfContained builds (portable, release MSIX) carry the files instead
+    All three must have the same version (the Runtime package checks it); Dependabot updates them together.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="2.7.2" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- TransparentTintBackdrop for the see-through taskbar window -->
-    <PackageReference Include="WinUIEx" Version="2.9.3" />
+    <PackageReference Include="WinUIEx" Version="2.10.0" />
     <!-- Composition root for the battery providers (Composition/ProviderRegistration.cs) -->
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
   </ItemGroup>
@@ -101,11 +119,28 @@
     <HasPackageAndPublishMenu>true</HasPackageAndPublishMenu>
   </PropertyGroup>
 
-  <!-- Publish Properties -->
+  <!--
+    Publish Properties. `dotnet publish` (portable ZIP and MSIX of a release) compiles the app to native code
+    (Native AOT, trimmed): one exe instead of the .NET runtime and the managed DLLs, less memory and a faster
+    start. `dotnet build`, `dotnet run` and F5 in Visual Studio are not affected (JIT, as before); here the
+    property only turns on the trim and AOT analyzers, whose warnings point at code that would break.
+    Publishing needs the MSVC linker: Visual Studio (or its Build Tools) with "Desktop development with C++",
+    plus the "MSVC ... ARM64" build tools for an ARM64 publish. The GitHub runners have both.
+  -->
   <PropertyGroup>
-    <PublishReadyToRun Condition="'$(Configuration)' == 'Debug'">False</PublishReadyToRun>
-    <PublishReadyToRun Condition="'$(Configuration)' != 'Debug'">True</PublishReadyToRun>
-    <PublishTrimmed Condition="'$(Configuration)' == 'Debug'">False</PublishTrimmed>
-    <PublishTrimmed Condition="'$(Configuration)' != 'Debug'">True</PublishTrimmed>
+    <PublishAot>true</PublishAot>
+    <!-- See src/Library's project file: COM vtables for .NET types handed to WinRT APIs -->
+    <CsWinRTAotOptimizerEnabled>Auto</CsWinRTAotOptimizerEnabled>
+    <!-- The exe's native .pdb is large: it stays in obj\, out of the portable ZIP and the MSIX -->
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
+
+  <!-- Native AOT compiles src/Library into the exe as well: its .pdb and XML doc file, copied along with the
+       project reference, are of no use next to it. -->
+  <Target Name="DropLibraryFilesFromAotPublish" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(PublishAot)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="'%(Filename)' == 'WirelessBatteryMonitor.Library' and ('%(Extension)' == '.pdb' or '%(Extension)' == '.xml')" />
+    </ItemGroup>
+  </Target>
 </Project>

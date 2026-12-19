@@ -121,10 +121,11 @@ Providers/                       one self-contained folder per source
   Logitech/ (headsets)           LogitechHeadsetDevices + LogitechHeadsetProtocol (HID++ at a fixed feature index,
                                  voltage curve per model); provider "logitech-headsets", search family "logitech"
 Infrastructure/Hid/              shared HID transport: IHidTransport / IHidConnection (the seam tests fake),
-                                 WindowsHidTransport (the real one), HidDevice (overlapped I/O; features-only handles
+                                 WindowsHidTransport (the real one), HidInterfaces (lists the present collections and
+                                 their usage through cfgmgr32), HidDevice (overlapped I/O; features-only handles
                                  for mouse / keyboard collections), HidDeviceFilter
                                  (VID / usage / PIDs), HidPath (id parsing, USB and Bluetooth paths), HidDeviceWatcher (arrival /
-                                 removal), HidInputListener (own handle, pushes input reports)
+                                 removal, all watchers on one HidClassNotification), HidInputListener (own handle, pushes input reports)
 Services/                        AppIdentity (packaged?)
   Autostart/                     IAutostartService: StartupTaskAutostart (MSIX), RegistryAutostart (HKCU Run)
   Settings/                      ISettingsStore: LocalSettingsStore (ApplicationData LocalSettings, packaged),
@@ -141,7 +142,7 @@ Services/                        AppIdentity (packaged?)
 UI/                              the pill's logic without WinUI: TaskbarFreeSpace (free gaps between the shell's
                                  buttons), PillActivity (which timers and animations may run), PillHover (when the
                                  pill steps aside for the cursor), PillMenu (the context menu's entries; strings
-                                 passed in)
+                                 passed in), PillOwner (which taskbar owns the pill's window, and when it may change)
 Interop/SystemActivity.cs        session locked / display off (the value; SystemResumeWatcher in the app reports it)
 ```
 
@@ -152,8 +153,9 @@ The split between the two projects is the WinUI boundary:
 - **`src/Library/WirelessBatteryMonitor.Library.csproj`** (class library, `net10.0-windows10.0.26100.0`, no
   `UseWinUI`, no Windows App SDK package): everything that can run without a window, a dispatcher or the
   Windows App SDK. It builds on any OS (`EnableWindowsTargeting`), so everything in it can be unit-tested,
-  and new logic there is testable by default. `IsTrimmable` turns on the trim analyzer (the app's Release
-  publish is trimmed). Internals are visible to the app and the tests (`InternalsVisibleTo`), so the move
+  and new logic there is testable by default. `IsAotCompatible` turns on the trim and AOT analyzers (the
+  app's Release publish is Native AOT), so a problem fails the library's build on any OS instead of the app's
+  publish on Windows. Internals are visible to the app and the tests (`InternalsVisibleTo`), so the move
   did not widen any type. Assembly `WirelessBatteryMonitor.Library`, root namespace unchanged.
 - **`src/Wireless Battery Monitor Widget.csproj`** (WinUI exe) references the library. The library lives in
   a subfolder of the app project, so the app excludes `Library\**` from its default items
@@ -412,7 +414,10 @@ calls `UpdateService.InstallAsync`; nothing is downloaded before that click.
    handles it before WinUI starts, without a window) and quits. The helper waits for the old process to
    end, then `PortableUpdate.Apply` moves every top-level file or folder that the new version has from the
    app folder into `.update-backup\` and copies the new one in its place (retrying files that are still
-   locked for a moment). Anything else in the folder is left alone, and the folder keeps its path, so the
+   locked for a moment). Files of the old version that the new one no longer has go to the backup too: those
+   named by the old folder's `app-files.txt` or, for releases before that list (1.0.0 to 1.2.3), by
+   `LegacyAppFiles` (the names in their ZIPs), such as the .NET runtime files after the switch to Native AOT.
+   Anything else in the folder is left alone, and the folder keeps its path, so the
    autostart Run entry and shortcuts stay valid. Settings are in `%LOCALAPPDATA%\WirelessBatteryMonitor`,
    outside the app folder, and never touched.
 5. The helper starts the new version with `--updated`; it writes `.update\started` once it runs, and the
@@ -515,10 +520,22 @@ never touched it.
 - Dragging follows the taskbar under the cursor (or the cursor's monitor), only into free gaps.
   Without UI Automation the pill is only kept inside the taskbar.
 - The pill hides while a full-screen app covers its own monitor; the app window opens above the pill.
+  A foreground window that covers the monitor only counts while the taskbar is covered too (hit-tested at
+  three points along it): Start, Search and the Widgets board are screen-sized foreground windows as well,
+  but the taskbar stays in front of them.
 - Fixed mode ignores the saved position (kept for free mode) and always uses the default place, on the
   monitor chosen in the settings (else the primary). A drag ends by saving that monitor as well.
 - Always on top: the pill re-asserts `HWND_TOPMOST` on every placement tick (750 ms), because the taskbar
   comes forward when clicked. Off: it is no longer re-asserted, so the taskbar may cover the pill.
+- Start, Search and other shell flyouts: while one is open, Explorer lifts the taskbar out of the desktop
+  z-order band (where every ordinary window lives, topmost or not) into the shell's band
+  (`ZBID_IMMERSIVE_MOGO`), and no ordinary window gets above it there. With "always on top" the taskbar
+  the pill sits on therefore owns the pill's window (`GWLP_HWNDPARENT`): an owned window is lifted along
+  and stays above its owner. `PillOwner` (unit-tested) changes the owner only while neither taskbar is
+  lifted (`GetWindowBand`, an undocumented user32 export), because a window whose owner changes meanwhile is
+  left behind in that band, hidden. A drag keeps the owner until the pill is placed again; after an
+  Explorer restart the new taskbar becomes the owner. Owning across processes attaches the input queues of
+  the pill's UI thread and Explorer's taskbar thread, so the UI thread must never block.
 - Hide on hover: the window hides while the cursor is over its spot (clicks then reach the taskbar) and
   is placed again when the cursor leaves. The pill notices the cursor coming by its pointer events (the
   placement tick as a fallback); only while it is hidden for the cursor does a 100 ms poll watch for it
@@ -574,10 +591,22 @@ Language override, single instance (`AppInstance`), restart and the `.pri` strin
 
 Builds (`Wireless Battery Monitor Widget.csproj`):
 
+- Windows App SDK: only the component packages `Microsoft.WindowsAppSDK.WinUI`, `.Foundation` and `.Runtime`,
+  not the `Microsoft.WindowsAppSDK` metapackage, whose AI, ML (onnxruntime, DirectML), Search, Widgets and
+  DWriteCore files would add about 57 MB to every self-contained build. A new Windows App SDK feature may need
+  its component package added (the build fails on the missing namespace, not at runtime).
 - default: packaged (`EnableMsixTooling`), as Visual Studio and `dotnet run` use it.
 - `-p:Portable=true`: `WindowsPackageType=None`, self-contained .NET and Windows App SDK, `Assets\` copied
   next to the exe. `dotnet publish -c Release -p:Platform=x64 -p:Portable=true -p:Version=1.2.3`.
-  Release builds are trimmed and ReadyToRun (as before; the portable build was tested trimmed).
+- `dotnet publish` (portable ZIP, MSIX) is Native AOT (`PublishAot`): one native exe instead of the .NET
+  runtime and the managed DLLs, so less memory and a faster start; the exe's native `.pdb` stays in `obj\`
+  (`CopyOutputSymbolsToPublishDirectory=false`). Build, `dotnet run` and F5 still use the JIT. Publishing needs
+  the MSVC linker (Visual Studio or Build Tools with "Desktop development with C++", plus the ARM64 build
+  tools for ARM64). Both projects set `CsWinRTAotOptimizerEnabled=Auto`: the CsWinRT generator then also
+  writes the COM vtables for .NET types handed to WinRT APIs (the `string[]` of property keys for
+  `DeviceInformation.CreateWatcher` becomes an `IIterable<string>`); with the default it does not, and the AOT
+  app fails with "Failed to create a CCW for object of type 'System.String[]'". XAML gets strings, not app
+  objects (the monitor dropdown shows labels and maps the index back), so no app type needs such a wrapper.
 - MSIX for a release: `-p:GenerateAppxPackageOnBuild=true -p:WindowsAppSDKSelfContained=true
   -p:AppxPackageSigningEnabled=false`, then `signtool sign` with the PFX (self-contained, so installing
   needs no framework packages). The manifest's `Publisher` must equal the certificate subject.
@@ -593,13 +622,14 @@ so the tag is found and fails when the built package version does not match `git
 `release.yml` ("Run workflow" without input: last `v*` tag + 1 patch, or the chosen `bump` minor/major, or an
 exact `version`, which must be higher than the last `v*` tag; or a pushed tag `v1.2.3`): the run creates the tag
 itself. Only commits on master are released, and only after the unit tests pass. Per architecture (x64, arm64) a portable
-ZIP (`WirelessBatteryMonitor-<version>-win-<arch>.zip` with LICENSE.txt and README.txt) and, when the
+ZIP (`WirelessBatteryMonitor-<version>-win-<arch>.zip` with LICENSE.txt, README.txt and `app-files.txt`, the
+list of its top-level files and folders for the next in-app update) and, when the
 secrets `MSIX_CERT_PFX_BASE64` / `MSIX_CERT_PASSWORD` exist, a signed `.msix` (package version
 `<version>.0`, signed with an RFC 3161 timestamp) plus the public `WirelessBatteryMonitor.cer`; then one
 GitHub release with all files and generated notes below `.github/release-files/notes.md`. The release is
 created as a draft, gets its files and is published last, so `releases/latest` (the in-app updater) never
-shows a release without its downloads. `build.yml` also runs the same portable Release publish (trimmed,
-ReadyToRun) for x64 and ARM64 on every pull request. `global.json` sets the SDK floor (10.0.100, latest
+shows a release without its downloads. `build.yml` also runs the same portable Release publish (Native AOT)
+for x64 and ARM64 on every pull request. `global.json` sets the SDK floor (10.0.100, latest
 feature band), which the workflows install via `global-json-file`; the build-tools packages are pinned. Every
 action is pinned to a commit SHA with its version as a comment; Dependabot raises both.
 
@@ -609,8 +639,15 @@ action is pinned to a commit SHA with its version as a comment; Dependabot raise
    resolves `BatteryMonitor`.
 2. `BatteryMonitor.Start()` starts every `IBatteryProvider`.
    - Event-driven providers (Bluetooth) run their own watchers. A `DeviceWatcher` that Windows aborts
-     (Bluetooth endpoints, `HidDeviceWatcher`) is recreated after 5 s, doubling up to 5 min; what changed
-     meanwhile is then reported like a live change.
+     (Bluetooth endpoints) is recreated after 5 s, doubling up to 5 min; what changed meanwhile is then
+     reported like a live change.
+   - HID is found and watched through the configuration manager, not `DeviceInformation`: `HidInterfaces`
+     lists the present collections and reads their usage page / usage (well under 1 ms), and every
+     `HidDeviceWatcher` shares one `CM_Register_Notification` for the HID interface class. Measured on a
+     Ryzen 7 5800X3D (2026-12): the 20 `FindAllAsync` and 19 HID `DeviceWatcher`s that the readers used to
+     start at once cost about 4 of the 4.8 s of CPU the app used in its first 5 s, and blocked the UI thread
+     in `BatteryMonitor.Start()` for 0.8 s (a single `FindAllAsync` costs 7-9 ms, 20 at once over 100 ms each;
+     a `DeviceWatcher` 80-200 ms, however narrow its selector). Keep new HID code on `IHidTransport`.
    - HID sources implement `IBatteryReader`; `ReaderBatteryProvider` reads them at start, one read at a
      time, and only raises `DevicesChanged` when the result differs. Poll and event reads (here and in the
      Bluetooth provider) never wait for a running read: they are merged into one follow-up read when it
@@ -620,7 +657,7 @@ action is pinned to a commit SHA with its version as a comment; Dependabot raise
      are only polled at their `SafetyPollInterval`; plain readers every 60 s. A manual refresh (also the one
      after resume / unlock) calls `IWatchingBatteryReader.RescanOnNextRead` first.
    - A `HidProtocolReader` polls cheaply: while watching it keeps the collection paths its last scan found
-     (`HidProtocolReader.Presence.cs`) and does not enumerate again (PnP `FindAllAsync`, one per filter)
+     (`HidProtocolReader.Presence.cs`) and does not list the collections again (`HidInterfaces`, one per filter)
      until the arrival watcher reports a change. With no table device present a poll does no I/O at all;
      with one present it only opens and queries that device. A full scan still runs on the first read, after
      an arrival / removal / ended listener / collection that failed to open (and for 10 s after a change,
