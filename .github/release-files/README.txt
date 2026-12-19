@@ -1,8 +1,8 @@
 Wireless Battery Monitor
 ========================
 
-Shows the battery level of wireless mice and headsets (Bluetooth, Logitech LIGHTSPEED,
-SteelSeries) as a small widget on the Windows 11 taskbar.
+Shows the battery level of wireless mice, headsets, keyboards and controllers (Bluetooth,
+Logitech, SteelSeries, Razer, Corsair and more) as a small widget on the Windows 11 taskbar.
 
 ENGLISH
 -------
@@ -13,14 +13,16 @@ Portable (ZIP), nothing to install:
      (do not leave it in the Downloads folder if you use "Start with Windows").
   2. Start "Wireless Battery Monitor Widget.exe". If Windows SmartScreen says
      "Windows protected your PC": "More info" → "Run anyway".
-  3. The widget appears on the taskbar, its icon in the notification area. A click opens the window.
+  3. The widget appears on the taskbar once a device reports its battery level. A click opens the
+     window, a right-click a short menu. There is no tray icon: while the widget is hidden, start
+     the .exe again to open the window.
   Settings: %LOCALAPPDATA%\WirelessBatteryMonitor\settings.json
   "Start with Windows": entry under HKCU\Software\Microsoft\Windows\CurrentVersion\Run
   To remove: turn off "Start with Windows", quit the app, delete the folder and
   %LOCALAPPDATA%\WirelessBatteryMonitor.
   After moving the folder, start the app once from the new place (the autostart entry follows).
-  Updates: when a new version exists, click "Install now" (notification, tray menu or
-  General → System). The app downloads it, checks it and replaces its files; settings stay.
+  Updates: when a new version exists, click "Install now" (notification), "Install update"
+  (right-click menu of the widget) or "Install" (General → System). The app downloads it, checks it and replaces its files; settings stay.
 
 MSIX (installed, with a Start menu entry):
   The package is signed with its own (self-signed) certificate. Once:
@@ -41,14 +43,16 @@ Portable (ZIP), keine Installation nötig:
      (nicht im Download-Ordner lassen, wenn "Mit Windows starten" genutzt wird).
   2. "Wireless Battery Monitor Widget.exe" starten. Meldet Windows SmartScreen
      "Der Computer wurde durch Windows geschützt": "Weitere Informationen" → "Trotzdem ausführen".
-  3. Das Widget erscheint in der Taskleiste, das Symbol im Infobereich. Ein Klick öffnet das Fenster.
+  3. Das Widget erscheint in der Taskleiste, sobald ein Gerät seinen Akkustand meldet. Ein Klick
+     öffnet das Fenster, ein Rechtsklick ein kurzes Menü. Ein Tray-Symbol gibt es nicht: Solange das
+     Widget ausgeblendet ist, die .exe erneut starten, um das Fenster zu öffnen.
   Einstellungen: %LOCALAPPDATA%\WirelessBatteryMonitor\settings.json
   "Mit Windows starten": Eintrag unter HKCU\Software\Microsoft\Windows\CurrentVersion\Run
   Entfernen: "Mit Windows starten" ausschalten, App beenden, Ordner und
   %LOCALAPPDATA%\WirelessBatteryMonitor löschen.
   Nach dem Verschieben des Ordners die App einmal von dort starten (der Autostart-Eintrag folgt).
-  Updates: Gibt es eine neue Version, "Jetzt installieren" klicken (Benachrichtigung, Tray-Menü oder
-  Allgemein → System). Die App lädt sie herunter, prüft sie und ersetzt ihre Dateien; die Einstellungen bleiben.
+  Updates: Gibt es eine neue Version, "Jetzt installieren" (Benachrichtigung), "Update installieren"
+  (Rechtsklick-Menü des Widgets) oder "Installieren" (Allgemein → System) klicken. Die App lädt sie herunter, prüft sie und ersetzt ihre Dateien; die Einstellungen bleiben.
 
 MSIX (Installation mit Startmenü-Eintrag):
   Das Paket ist mit einem eigenen (selbst signierten) Zertifikat signiert. Einmalig:
