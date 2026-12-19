@@ -12,7 +12,9 @@ namespace Wireless_Battery_Monitor_Widget.UI
     /// <item>Mode and monitor: free (dragged position) or fixed at the default spot of the chosen monitor.</item>
     /// <item>Always on top: the window stays a topmost window either way, but off stops re-asserting the
     /// z-order after the taskbar raised itself (a click on the taskbar), so the taskbar may then cover the
-    /// pill until another topmost change brings it back (e.g. the app window closing).</item>
+    /// pill until another topmost change brings it back (e.g. the app window closing). On, the taskbar
+    /// also owns the pill's window, so the pill stays above it while Start or Search is open (see
+    /// <see cref="PillOwner"/>); off, it has no owner.</item>
     /// <item>Hide on hover: while the cursor is over the pill it is hidden, so clicks reach the taskbar; it
     /// returns when the cursor leaves the spot, or while Ctrl is held (to click it or open its menu). The
     /// pill hears the cursor coming (pointer events, the placement tick as a fallback); its leaving (or
