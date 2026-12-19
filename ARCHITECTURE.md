@@ -586,6 +586,10 @@ Language override, single instance (`AppInstance`), restart and the `.pri` strin
 
 Builds (`Wireless Battery Monitor Widget.csproj`):
 
+- Windows App SDK: only the component packages `Microsoft.WindowsAppSDK.WinUI`, `.Foundation` and `.Runtime`,
+  not the `Microsoft.WindowsAppSDK` metapackage, whose AI, ML (onnxruntime, DirectML), Search, Widgets and
+  DWriteCore files would add about 57 MB to every self-contained build. A new Windows App SDK feature may need
+  its component package added (the build fails on the missing namespace, not at runtime).
 - default: packaged (`EnableMsixTooling`), as Visual Studio and `dotnet run` use it.
 - `-p:Portable=true`: `WindowsPackageType=None`, self-contained .NET and Windows App SDK, `Assets\` copied
   next to the exe. `dotnet publish -c Release -p:Platform=x64 -p:Portable=true -p:Version=1.2.3`.

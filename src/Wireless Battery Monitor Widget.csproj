@@ -84,8 +84,26 @@
   -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" /><!-- pinned: a floating "*" made builds unreproducible; raise by hand -->
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" /><!-- 2.7.2 needs Microsoft.WindowsAppSDK.Runtime 2.7.2, not on nuget.org yet (2026-12-08); back to "*" once it is -->
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="0.8.0" /><!-- pinned, see above -->
+  </ItemGroup>
+
+  <!--
+    Only the parts of the Windows App SDK that the app uses, not the Microsoft.WindowsAppSDK metapackage: that one
+    also brings the AI, ML (onnxruntime, DirectML), Search, Widgets and DWriteCore components, about 57 MB of the
+    self-contained output (portable ZIP, MSIX) that the app never loads.
+      WinUI       XAML; brings Foundation, InteractiveExperiences (windowing, input, composition) and Base
+      Foundation  AppNotifications, AppLifecycle (AppInstance), MRT Core resources and language override
+      Runtime     framework package reference for the packaged default build (dotnet run / Visual Studio);
+                  WindowsAppSDKSelfContained builds (portable, release MSIX) carry the files instead
+    All three must have the same version (the Runtime package checks it); Dependabot updates them together.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="2.7.2" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- TransparentTintBackdrop for the see-through taskbar window -->
     <PackageReference Include="WinUIEx" Version="2.9.3" />
     <!-- Composition root for the battery providers (Composition/ProviderRegistration.cs) -->
