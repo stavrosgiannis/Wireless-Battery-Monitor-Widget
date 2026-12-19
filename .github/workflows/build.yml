@@ -117,6 +117,12 @@ jobs:
             $_.Extension -eq '.pdb' -or $_.Name -in 'coreclr.dll', 'System.Private.CoreLib.dll', 'Wireless Battery Monitor Widget.dll', 'WirelessBatteryMonitor.Library.dll'
           }
           if ($unexpected) { throw "Not a clean Native AOT publish, found: $($unexpected.Name -join ', ')" }
+          # WinUI's translations only for the app's languages (KeepWinUIStringsOfAppLanguagesOnly in the csproj).
+          $languages = (Get-ChildItem out/app -Directory | Where-Object { $_.Name -match '^[a-z]{2,3}(-[A-Za-z]+)+$' } | ForEach-Object Name | Sort-Object) -join ', '
+          if ($languages -ne 'de-DE, en-us') { throw "Language folders: '$languages', expected 'de-DE, en-us'" }
+          # Unpackaged, only the window logo and the notification icon are read from Assets\.
+          $assets = (Get-ChildItem out/app/Assets -File | ForEach-Object Name | Sort-Object) -join ', '
+          if ($assets -ne 'AppLogo.png, Square44x44Logo.scale-200.png') { throw "Assets: '$assets', expected 'AppLogo.png, Square44x44Logo.scale-200.png'" }
           # The size of what the portable ZIP carries, so that a pull request shows when it grows.
           $files = Get-ChildItem out/app -Recurse -File
           $mb = [math]::Round(($files | Measure-Object Length -Sum).Sum / 1MB, 1)

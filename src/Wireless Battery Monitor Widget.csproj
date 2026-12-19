@@ -56,10 +56,29 @@
     <Content Include="Assets\*.png" />
     <Content Include="Assets\AppIcon.ico" />
   </ItemGroup>
-  <!-- After the Content items: unpackaged, the tray and notification icons are read from Assets\ next to the exe. -->
+  <!--
+    After the Content items. Unpackaged, only two of them are read from Assets\ next to the exe: the logo in the
+    window header (ms-appx:///Assets/AppLogo.png) and the notification icon (NotificationService). The tile,
+    splash, Store and lock screen logos are for the MSIX manifest only, and the exe carries AppIcon.ico itself.
+  -->
   <ItemGroup Condition="'$(Portable)' == 'true'">
-    <Content Update="Assets\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Update="Assets\AppLogo.png;Assets\Square44x44Logo.scale-200.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!--
+    Self-contained builds (portable ZIP, MSIX) get WinUI's own translations as a folder per language, 86 of them
+    with Microsoft.ui.xaml.dll.mui and Microsoft.UI.Xaml.Phone.dll.mui (built-in texts such as the context menu of
+    a text box). The app speaks German and English only (Strings/de-DE, Strings/en-US), so only those two stay;
+    on a Windows in another language WinUI falls back to en-US, the language the rest of the app shows there.
+    The files come in as None items of the Windows App SDK's AddMicrosoftWindowsAppSDKPayloadFilesFromComponents
+    target (Link = "<language>\<file>.mui").
+  -->
+  <Target Name="KeepWinUIStringsOfAppLanguagesOnly" AfterTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents">
+    <ItemGroup>
+      <None Remove="@(None)"
+            Condition="'%(None.Extension)' == '.mui' and !$([System.Text.RegularExpressions.Regex]::IsMatch('%(None.Link)', '^(?i:de-DE|en-US)[\\/]'))" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <Manifest Include="$(ApplicationManifest)" />

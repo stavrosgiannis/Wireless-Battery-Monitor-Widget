@@ -596,8 +596,15 @@ Builds (`Wireless Battery Monitor Widget.csproj`):
   DWriteCore files would add about 57 MB to every self-contained build. A new Windows App SDK feature may need
   its component package added (the build fails on the missing namespace, not at runtime).
 - default: packaged (`EnableMsixTooling`), as Visual Studio and `dotnet run` use it.
-- `-p:Portable=true`: `WindowsPackageType=None`, self-contained .NET and Windows App SDK, `Assets\` copied
-  next to the exe. `dotnet publish -c Release -p:Platform=x64 -p:Portable=true -p:Version=1.2.3`.
+- `-p:Portable=true`: `WindowsPackageType=None`, self-contained .NET and Windows App SDK, and of `Assets\` only
+  what the unpackaged app reads next to the exe (`AppLogo.png` for the window header, the notification icon
+  `Square44x44Logo.scale-200.png`; the other logos are for the MSIX manifest).
+  `dotnet publish -c Release -p:Platform=x64 -p:Portable=true -p:Version=1.2.3`.
+- Self-contained builds (portable, MSIX) keep WinUI's own translations (`<language>\Microsoft.ui.xaml.dll.mui`,
+  built-in texts like a text box's context menu) only for `de-DE` and `en-US`, the app's languages, instead of
+  86 language folders (`KeepWinUIStringsOfAppLanguagesOnly`); elsewhere WinUI falls back to en-US. `build.yml`
+  fails when other language folders or assets show up in the portable output. A portable update removes the
+  old folders (`app-files.txt` / `LegacyAppFiles`).
 - `dotnet publish` (portable ZIP, MSIX) is Native AOT (`PublishAot`): one native exe instead of the .NET
   runtime and the managed DLLs, so less memory and a faster start; the exe's native `.pdb` stays in `obj\`
   (`CopyOutputSymbolsToPublishDirectory=false`). Build, `dotnet run` and F5 still use the JIT. Publishing needs
