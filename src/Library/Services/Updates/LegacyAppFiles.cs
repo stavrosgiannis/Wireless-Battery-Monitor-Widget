@@ -2,7 +2,7 @@ namespace Wireless_Battery_Monitor_Widget.Services.Updates;
 
 /// <summary>
 /// The top-level files and folders of every portable ZIP before <see cref="PortableUpdate.FileListName"/>
-/// existed (releases 1.0.0 to 1.2.2, x64 and arm64), read from the ZIPs on GitHub. Those versions do not say
+/// existed (releases 1.0.0 to 1.2.3, x64 and arm64), read from the ZIPs on GitHub. Those versions do not say
 /// which files are theirs, so an update from one of them goes by this list: whatever it names that the new
 /// version no longer has (the .NET runtime files since Native AOT, the AI, ML, Search and Widgets parts of the
 /// Windows App SDK metapackage) is removed with the old version (<see cref="PortableUpdate.ObsoleteNames"/>).

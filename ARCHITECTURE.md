@@ -415,7 +415,7 @@ calls `UpdateService.InstallAsync`; nothing is downloaded before that click.
    end, then `PortableUpdate.Apply` moves every top-level file or folder that the new version has from the
    app folder into `.update-backup\` and copies the new one in its place (retrying files that are still
    locked for a moment). Files of the old version that the new one no longer has go to the backup too: those
-   named by the old folder's `app-files.txt` or, for releases before that list (1.0.0 to 1.2.2), by
+   named by the old folder's `app-files.txt` or, for releases before that list (1.0.0 to 1.2.3), by
    `LegacyAppFiles` (the names in their ZIPs), such as the .NET runtime files after the switch to Native AOT.
    Anything else in the folder is left alone, and the folder keeps its path, so the
    autostart Run entry and shortcuts stay valid. Settings are in `%LOCALAPPDATA%\WirelessBatteryMonitor`,

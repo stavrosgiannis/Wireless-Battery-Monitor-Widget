@@ -93,7 +93,7 @@ New vendors are added as self-contained providers, see [How to add a provider](A
 - Windows 11
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
 - Visual Studio with the *WinUI application development* workload (optional, for F5 debugging)
-- For a Release publish (Native AOT) also *Desktop development with C++* (the MSVC linker; Build Tools are enough)
+- For a Release publish (Native AOT) also *Desktop development with C++* (the MSVC linker; Build Tools are enough). If `dotnet publish` fails with MSB3073 because `vswhere.exe` is not found, add `C:\Program Files (x86)\Microsoft Visual Studio\Installer` to `PATH`.
 
 **Run from the command line**
 

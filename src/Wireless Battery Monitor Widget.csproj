@@ -134,4 +134,13 @@
     <!-- The exe's native .pdb is large: it stays in obj\, out of the portable ZIP and the MSIX -->
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
+
+  <!-- Native AOT compiles src/Library into the exe as well: its .pdb and XML doc file, copied along with the
+       project reference, are of no use next to it. -->
+  <Target Name="DropLibraryFilesFromAotPublish" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(PublishAot)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="'%(Filename)' == 'WirelessBatteryMonitor.Library' and ('%(Extension)' == '.pdb' or '%(Extension)' == '.xml')" />
+    </ItemGroup>
+  </Target>
 </Project>
