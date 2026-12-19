@@ -13,7 +13,7 @@
 ![C#](https://img.shields.io/badge/C%23-239120?style=for-the-badge&logo=csharp&logoColor=white)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge)](LICENSE)
 
-<img src="docs/images/pill.png" alt="Battery pill on the Windows 11 taskbar" width="420" />
+<img src="docs/images/pill.png" alt="Battery pill on the Windows 11 taskbar" width="398" />
 
 [Features](#features) · [Screenshots](#screenshots) · [Download](#download) · [Usage](#usage) · [Supported devices](#supported-devices) · [Request a device](#request-a-device) · [Build](#build) · [Architecture](#architecture)
 
