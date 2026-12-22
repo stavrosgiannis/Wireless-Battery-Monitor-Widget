@@ -1,6 +1,5 @@
-# Updates a real version 1.2.5 to the setups in a release folder, with version 1's own updater code
-# (Program.cs), as the portable app and as the MSIX. For the build machine only: it installs and removes
-# programs of the current user and trusts a throwaway certificate.
+# Updates a real version 1.2.5 to the setup in a release folder, with version 1's own updater code
+# (Program.cs). For the build machine only: it installs and removes programs of the current user.
 param(
     [Parameter(Mandatory)] [string] $Version,
     [string] $ReleaseDir = (Join-Path $PSScriptRoot '..\..\..\release')
@@ -66,23 +65,23 @@ function UnpackVersion1([string] $dir) {
     Set-ItemProperty $run 'WirelessBatteryMonitor' "`"$(Join-Path $dir $oldExe)`""
 }
 
-Write-Host "`nPortable: update from $old"
+Write-Host "`nUpdate from $old"
 $app = Join-Path $work "WirelessBatteryMonitor-$old-win-x64"
 UnpackVersion1 $app
-& $updater portable $ReleaseDir $Version $app
+& $updater $ReleaseDir $Version $app
 Check ($LASTEXITCODE -eq 0) 'version 1 finds, downloads and starts the update'
 Check (Wait { SetupIsDone }) 'the update finishes'
 CheckInstalled
 Check (((Get-ChildItem $app -Force).Name -join ', ') -eq 'my notes.txt') "only the user's own file is left in the folder of version 1"
 Uninstall
 
-Write-Host "`nPortable: the new program cannot be installed"
+Write-Host "`nThe new program cannot be installed"
 $app = Join-Path $work 'again'
 UnpackVersion1 $app
 $before = (Get-ChildItem $app -Recurse -File | Get-FileHash).Hash -join ' '
 $blocker = Split-Path $installDir
 Set-Content $blocker 'a file where the folder should be'
-& $updater portable $ReleaseDir $Version $app
+& $updater $ReleaseDir $Version $app
 Check ($LASTEXITCODE -eq 0) 'version 1 starts the update'
 Check (Wait { (Get-Content $setupLog -ErrorAction SilentlyContinue) -match 'Version 1 stays' }) 'the setup gives up'
 Start-Sleep 3
@@ -94,43 +93,6 @@ Check ((RunValue 'WirelessBatteryMonitor') -like "*$oldExe*") 'and still starts 
 Remove-Item $blocker
 Remove-ItemProperty $run 'WirelessBatteryMonitor'
 Remove-Item $setupLog
-
-Write-Host "`nMSIX: update from $old"
-# Signed with a throwaway certificate of the same publisher; a release is signed with the real one.
-$certificate = New-SelfSignedCertificate -Type Custom -Subject 'CN=stavrosgiannis' -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My `
-    -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}'
-$password = [guid]::NewGuid().ToString()
-$pfx = Join-Path $work 'throwaway.pfx'
-Export-PfxCertificate $certificate -FilePath $pfx -Password (ConvertTo-SecureString $password -AsPlainText -Force) | Out-Null
-$public = Join-Path $work 'throwaway.cer'
-Export-Certificate $certificate -FilePath $public | Out-Null
-$oldPublic = Join-Path $work 'WirelessBatteryMonitor.cer'
-Invoke-WebRequest "$repo/releases/download/v$old/WirelessBatteryMonitor.cer" -OutFile $oldPublic
-$public, $oldPublic | ForEach-Object { Import-Certificate $_ -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null }
-
-$msixDir = Join-Path $work 'msix'
-& (Join-Path $PSScriptRoot '..\pack.ps1') -Setup (Join-Path $ReleaseDir "WirelessBatteryMonitor-Setup-v$Version.exe") `
-    -Version $Version -Arch x64 -OutDir $msixDir -Pfx $pfx -PfxPassword $password
-
-$oldMsix = Join-Path $work "$old.msix"
-Invoke-WebRequest "$repo/releases/download/v$old/WirelessBatteryMonitor-$old-win-x64.msix" -OutFile $oldMsix
-Add-AppxPackage $oldMsix
-$package = Get-AppxPackage '9f8676b6-fd41-4633-9c94-56dc765f905b'
-Check ($package.Version -eq "$old.0") "version $old is installed"
-
-$download = & $updater msix $msixDir $Version
-Check ($LASTEXITCODE -eq 0) 'version 1 finds and downloads the update'
-# What App Installer does with the file: update the package, then start it.
-Add-AppxPackage $download -ForceApplicationShutdown
-$package = Get-AppxPackage $package.Name
-Check ($package.Version -eq "$Version.0") 'Windows takes the new package as an update'
-Start-Process "shell:AppsFolder\$($package.PackageFamilyName)!App"
-Check (Wait { SetupIsDone }) 'the update finishes'
-Check ((Get-Item $newExe).VersionInfo.ProductVersion -eq $Version) "the new program is installed in version $Version"
-Check ($null -eq (Get-AppxPackage $package.Name)) 'the package of version 1 is gone'
-Check (IsRunning $newExe) 'the new program runs'
-Get-Content $setupLog | Out-Host
-Uninstall
 
 git worktree remove --force $sources
 Write-Host "`nAll updates from version 1 work."

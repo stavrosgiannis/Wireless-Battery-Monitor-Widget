@@ -44,7 +44,12 @@ $sums = Get-ChildItem release\*.exe | ForEach-Object { '{0}  {1}' -f (Get-FileHa
 
 foreach ($triple in $suffix.Keys) {
     $arch = if ($suffix[$triple]) { 'arm64' } else { 'x64' }
-    & "$PSScriptRoot\installer\version1\pack.ps1" -Setup $setups[$triple] -Version $version -Arch $arch -OutDir release
+    # Version 1 only takes a ZIP with an exe of its own name at the top.
+    $folder = New-Item -ItemType Directory (Join-Path ([IO.Path]::GetTempPath()) "wbm-version1-$([guid]::NewGuid())")
+    Copy-Item $setups[$triple] (Join-Path $folder 'Wireless Battery Monitor Widget.exe')
+    Copy-Item LICENSE (Join-Path $folder 'LICENSE.txt')
+    Compress-Archive "$folder\*" "release\WirelessBatteryMonitor-$version-win-$arch.zip"
+    Remove-Item $folder -Recurse -Force
 }
 
 # With a release-signing key (scripts\new-signing-key.ps1), SHA256SUMS.txt is signed: programs

@@ -40,7 +40,7 @@ The app updates itself. It asks GitHub for a newer version each time it starts a
 - No check at the start: *Settings* → *Automatically check for updates*
 - Go back to an older version: *Help* → *Install another version...*
 
-**From version 1** (1.1.4 to 1.2.5): press *Install* in version 1 as for any other update. It installs version 2, keeps *Start with Windows* and removes itself. Version 2 is a new program, so set up its look again. If you installed the MSIX, confirm the update in the Windows window that opens and start the app once. Versions before 1.1.4 have no *Install* button: use the setup.
+**From version 1** (1.1.4 to 1.2.5): press *Install* in version 1 as for any other update. It installs version 2, keeps *Start with Windows* and removes itself. Version 2 is a new program, so set up its look again. The MSIX of version 1 and versions before 1.1.4 cannot do this: remove them and run the setup.
 
 ## Features
 

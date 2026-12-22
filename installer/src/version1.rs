@@ -1,28 +1,22 @@
 //! Takes over from version 1, the WinUI app that Wireless Battery Monitor was before version 2, so
 //! that its "Install" button updates to this program.
 //!
-//! The updater of version 1 (1.1.4 to 1.2.5) knows two downloads of a release. Both hold this setup
-//! under the name of version 1's exe (see installer/version1):
-//!  * `WirelessBatteryMonitor-<version>-win-<arch>.zip` for the portable app. It is unpacked to
-//!    `.update\app` in the app's folder, its exe is started with `--apply-update --pid N --app-dir
-//!    "C:\..." --exe "Name.exe"`, and version 1 quits. That exe has to do the rest. Here it installs
-//!    this program, sees it running, and only then removes the files of version 1. When anything
-//!    fails, version 1 is as it was and starts again with `--update-failed`, which tells the user.
-//!  * `WirelessBatteryMonitor-<version>-win-<arch>.msix` for the installed package. Windows replaces
-//!    version 1 with it and starts it. It installs this program and removes the package.
+//! The updater of version 1 (1.1.4 to 1.2.5) downloads `WirelessBatteryMonitor-<version>-win-<arch>.zip`,
+//! which holds this setup under the name of version 1's exe (see installer/version1). It is unpacked to
+//! `.update\app` in the app's folder, its exe is started with `--apply-update --pid N --app-dir "C:\..."
+//! --exe "Name.exe"`, and version 1 quits. That exe has to do the rest. Here it installs this program,
+//! sees it running, and only then removes the files of version 1. When anything fails, version 1 is as
+//! it was and starts again with `--update-failed`, which tells the user.
 //!
 //! The command line and the exit codes are version 1's: they cannot change any more.
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use batteryhub::install::{self as inst, Edition, HKCU, Log};
-use windows::ApplicationModel::{StartupTask, StartupTaskState};
-use windows::Management::Deployment::PackageManager;
-use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, WAIT_OBJECT_0};
-use windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName;
+use windows::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};
 use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
 use windows::Win32::UI::WindowsAndMessaging::FindWindowW;
-use windows::core::{HSTRING, PCWSTR, PWSTR};
+use windows::core::{HSTRING, PCWSTR};
 
 use crate::setup::{self, Choices, Plan};
 
@@ -30,9 +24,6 @@ const APPLY_UPDATE: &str = "--apply-update";
 const UPDATE_FAILED: &str = "--update-failed";
 /// Ours: this setup runs from the temporary files, so that the folder of version 1 can go.
 const FROM_TEMP: &str = "--from-temp";
-/// Ours: `--from-package <full name> yes|no`, started by the setup in the package of version 1's MSIX
-/// (yes: it started with Windows).
-const FROM_PACKAGE: &str = "--from-package";
 
 // Exit codes of version 1's update helper.
 const SUCCESS: i32 = 0;
@@ -40,8 +31,6 @@ const INVALID_ARGUMENTS: i32 = 2;
 const APP_DID_NOT_QUIT: i32 = 3;
 const NEW_VERSION_DID_NOT_START: i32 = 5;
 
-/// Startup task of version 1's MSIX.
-const STARTUP_TASK: &str = "WirelessBatteryMonitorStartup";
 /// Written into the ZIPs from 1.2.4 on: the top-level files and folders of version 1, one per line.
 const FILE_LIST: &str = "app-files.txt";
 /// The same for the ZIPs before that (1.0.0 to 1.2.3).
@@ -75,58 +64,46 @@ fn plain_name(name: &str) -> bool {
 
 /// Runs the update when version 1 started this setup. None: it is an ordinary start of the setup.
 pub fn run(ed: &Edition, payload: &[u8], args: &[String]) -> Option<i32> {
-    match args.first().map(String::as_str) {
-        Some(APPLY_UPDATE) => {
-            let Some(request) = parse(args) else { return Some(INVALID_ARGUMENTS) };
-            if args.last().is_some_and(|a| a != FROM_TEMP) {
-                let again: Vec<String> = args.iter().cloned().chain([FROM_TEMP.to_string()]).collect();
-                if continue_from_temp(&again).is_ok() {
-                    return Some(SUCCESS);
-                }
-            }
-            Some(replace_portable(ed, payload, &request))
-        }
-        Some(FROM_PACKAGE) => replace_package(ed, payload, args.get(1)?, args.get(2).is_some_and(|a| a == "yes")),
-        _ => {
-            let package = current_package()?;
-            let autostart = if startup_task_on().unwrap_or(false) { "yes" } else { "no" };
-            continue_from_temp(&[FROM_PACKAGE.to_string(), package, autostart.to_string()]).ok().map(|()| SUCCESS)
-        }
+    if args.first()? != APPLY_UPDATE {
+        return None;
     }
+    let Some(request) = parse(args) else { return Some(INVALID_ARGUMENTS) };
+    if args.last().is_some_and(|a| a != FROM_TEMP) && continue_from_temp(args).is_ok() {
+        return Some(SUCCESS);
+    }
+    Some(replace(ed, payload, &request))
 }
 
-/// Starts a copy of this setup from the temporary files: a running program cannot delete itself, and
-/// one inside a package ends with the package. The copy has a fixed name, so there is only ever one.
+/// Starts a copy of this setup from the temporary files: a running program cannot delete itself. The
+/// copy has a fixed name, so there is only ever one.
 fn continue_from_temp(args: &[String]) -> std::io::Result<()> {
     let temp = std::env::temp_dir();
     let copy = temp.join("WirelessBatteryMonitor-Setup-from-version-1.exe");
     std::fs::copy(std::env::current_exe()?, &copy)?;
-    std::process::Command::new(&copy).args(args).current_dir(&temp).spawn().map(|_| ())
+    std::process::Command::new(&copy).args(args).arg(FROM_TEMP).current_dir(&temp).spawn().map(|_| ())
 }
 
-// ---- portable ZIP ------------------------------------------------------------------------------
-
-fn replace_portable(ed: &Edition, payload: &[u8], request: &Request) -> i32 {
-    let log = Log::new(&format!("{} {} - Update from version 1 (portable)", ed.name, inst::version_label()), None);
+fn replace(ed: &Edition, payload: &[u8], request: &Request) -> i32 {
+    let log = Log::new(&format!("{} {} - Update from version 1", ed.name, inst::version_label()), None);
     if !wait_for_exit(request.pid) {
         log.error("Version 1 did not quit. Nothing was changed.");
         return APP_DID_NOT_QUIT;
     }
     let old_exe = request.app_dir.join(&request.exe);
-    if let Err(e) = take_over(ed, payload, &log, run_value_on(), inst::file_version(&old_exe)) {
+    if let Err(e) = install(ed, payload, &log, inst::file_version(&old_exe)) {
         log.error(format!("Version 1 stays: {e}"));
         if let Err(e) = std::process::Command::new(&old_exe).arg(UPDATE_FAILED).current_dir(&request.app_dir).spawn() {
             log.error(format!("Could not start {}: {e}", old_exe.display()));
         }
         return NEW_VERSION_DID_NOT_START;
     }
-    remove_portable(&log, request);
+    remove_version_1(&log, request);
     log.ok("Done");
     SUCCESS
 }
 
 /// Deletes the files and folders of version 1. Anything else in its folder is the user's and stays.
-fn remove_portable(log: &Log, request: &Request) {
+fn remove_version_1(log: &Log, request: &Request) {
     let list = std::fs::read_to_string(request.app_dir.join(FILE_LIST)).ok();
     for name in names_to_remove(list.as_deref(), &request.exe) {
         let path = request.app_dir.join(&name);
@@ -175,8 +152,8 @@ fn wait_for_exit(pid: u32) -> bool {
     }
 }
 
-/// "Start with Windows" of the portable version 1, also not switched off in Windows Settings (then
-/// the first byte is odd).
+/// "Start with Windows" of version 1, also not switched off in Windows Settings (then the first byte
+/// is odd).
 fn run_value_on() -> bool {
     batteryhub::util::reg_get_string(inst::RUN_KEY, setup::WINUI_RUN_VALUE).is_some()
         && batteryhub::util::reg_get_binary(inst::STARTUP_APPROVED_KEY, setup::WINUI_RUN_VALUE)
@@ -184,48 +161,11 @@ fn run_value_on() -> bool {
             .is_none_or(|first| first & 1 == 0)
 }
 
-// ---- MSIX --------------------------------------------------------------------------------------
-
-fn current_package() -> Option<String> {
-    let mut name = [0u16; 256];
-    let mut len = name.len() as u32;
-    let found = unsafe { GetCurrentPackageFullName(&mut len, Some(PWSTR(name.as_mut_ptr()))) } == ERROR_SUCCESS;
-    found.then(|| batteryhub::util::from_wide(&name))
-}
-
-fn startup_task_on() -> windows::core::Result<bool> {
-    let state = StartupTask::GetAsync(&HSTRING::from(STARTUP_TASK))?.join()?.State()?;
-    Ok(state == StartupTaskState::Enabled || state == StartupTaskState::EnabledByPolicy)
-}
-
-/// None when it failed: then the setup opens its window, where the user can try again.
-fn replace_package(ed: &Edition, payload: &[u8], package: &str, autostart: bool) -> Option<i32> {
-    let log = Log::new(&format!("{} {} - Update from version 1 (MSIX)", ed.name, inst::version_label()), None);
-    log.info(format!("package of version 1: {package}; this process runs in the package: {}", current_package().is_some()));
-    if let Err(e) = take_over(ed, payload, &log, autostart, None) {
-        log.error(e);
-        return None;
-    }
-    // Windows may refuse, for example on a managed PC. Then it stays in Settings > Apps, and starting
-    // it only does all this again.
-    match remove_package(package) {
-        Ok(()) => log.ok(format!("Removed the package {package}")),
-        Err(e) => log.warn(format!("Could not remove the package {package}: {e}")),
-    }
-    log.ok("Done");
-    Some(SUCCESS)
-}
-
-fn remove_package(package: &str) -> windows::core::Result<()> {
-    PackageManager::new()?.RemovePackageAsync(&HSTRING::from(package))?.join()?.ExtendedErrorCode()?.ok()
-}
-
-// ---- both --------------------------------------------------------------------------------------
-
 /// Installs this program, starts it and waits until it runs. On an error nothing of it stays.
-fn take_over(ed: &Edition, payload: &[u8], log: &Log, autostart: bool, from: Option<String>) -> Result<(), String> {
+fn install(ed: &Edition, payload: &[u8], log: &Log, from: Option<String>) -> Result<(), String> {
     let quiet = |_: f32, _: &str| {};
     let st = setup::read_state(ed);
+    let autostart = run_value_on();
     let old_run_value = batteryhub::util::reg_get_string(inst::RUN_KEY, setup::WINUI_RUN_VALUE);
     log.info(format!("Version 1: {}, starts with Windows: {autostart}", from.as_deref().unwrap_or("version unknown")));
 
@@ -327,7 +267,7 @@ mod tests {
         std::fs::write(dir.join(FILE_LIST), format!("\u{feff}{app}\r\nAssets\r\nresources.pri\r\n..\r\n..\\outside\r\n\r\n{FILE_LIST}\r\n")).unwrap();
         let request = Request { pid: 0, app_dir: dir.clone(), exe: app.into() };
         let log = Log::new("test", None);
-        remove_portable(&log, &request);
+        remove_version_1(&log, &request);
         let left = |dir: &Path| {
             let mut names: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
             names.sort();
@@ -337,7 +277,7 @@ mod tests {
         // Nothing of the user's left: the folder goes too.
         std::fs::remove_dir(dir.join("mine")).unwrap();
         std::fs::remove_file(dir.join("notes.txt")).unwrap();
-        remove_portable(&log, &request);
+        remove_version_1(&log, &request);
         assert!(!dir.exists());
         std::fs::remove_dir(dir.parent().unwrap()).unwrap();
     }

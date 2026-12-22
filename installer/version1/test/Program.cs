@@ -1,8 +1,7 @@
 // Updates version 1 with its own code: UpdateChecker, UpdateInstaller and UpdateHelper of the released
 // sources. Only GitHub is replaced, by the files of a release folder on this PC.
 //
-//   OldUpdater portable <release folder> <version> <folder of the portable app>
-//   OldUpdater msix     <release folder> <version>       prints the path of the downloaded package
+//   OldUpdater <release folder> <version> <folder of version 1>
 using System.Diagnostics;
 using System.Net;
 using System.Runtime.InteropServices;
@@ -11,12 +10,10 @@ using System.Text.Json;
 using Wireless_Battery_Monitor_Widget.Services.Updates;
 
 const string ExeName = "Wireless Battery Monitor Widget.exe";
-var kind = args[0] == "msix" ? UpdatePackageKind.Msix : UpdatePackageKind.Portable;
-string appDir = kind == UpdatePackageKind.Portable ? args[3] : AppContext.BaseDirectory;
 
-var github = new GitHubFolder(args[1], args[2]);
+var github = new GitHubFolder(args[0], args[1]);
 var checker = new UpdateChecker(new HttpClient(github));
-var installer = new UpdateInstaller(checker, new HttpClient(github), kind, appDir, ExeName, Architecture.X64);
+var installer = new UpdateInstaller(checker, new HttpClient(github), UpdatePackageKind.Portable, args[2], ExeName, Architecture.X64);
 
 var check = await checker.CheckAsync(new ReleaseVersion(1, 2, 5));
 Console.Error.WriteLine($"1.2.5 checks for updates: {check.Status} {check.Latest}");
@@ -25,13 +22,6 @@ if (check is not { Status: UpdateCheckStatus.UpdateAvailable, Latest: { } latest
 var result = await installer.PrepareAsync(latest);
 Console.Error.WriteLine($"1.2.5 downloads and checks the package: {result.Error?.ToString() ?? "ok"}");
 if (result.Prepared is not { } prepared) return 1;
-
-if (kind == UpdatePackageKind.Msix)
-{
-    // Version 1 now opens this file in Windows' App Installer.
-    Console.WriteLine(prepared.FilePath);
-    return 0;
-}
 
 // As in UpdateCoordinator.StartPreparedUpdate: start the helper, then quit.
 var info = new ProcessStartInfo(prepared.FilePath) { UseShellExecute = false, WorkingDirectory = installer.Portable!.StagedAppDir };

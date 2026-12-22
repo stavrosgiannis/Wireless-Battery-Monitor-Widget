@@ -16,12 +16,6 @@ on:
         description: 'Version to build, Major.Minor.Patch'
         required: true
         type: string
-    secrets:
-      MSIX_CERT_PFX_BASE64:
-        description: 'Certificate of version 1 (its MSIX only takes an update signed by CN=stavrosgiannis)'
-        required: false
-      MSIX_CERT_PASSWORD:
-        required: false
 
 permissions:
   contents: read
@@ -82,37 +76,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Update from version 1 (portable and MSIX)
+      - name: Update from version 1
         shell: pwsh
         run: .\installer\version1\test\test.ps1 -Version $env:WBM_VERSION
-
-      - name: Sign the MSIX for version 1
-        if: ${{ inputs.version }}
-        shell: pwsh
-        env:
-          PFX_BASE64: ${{ secrets.MSIX_CERT_PFX_BASE64 }}
-          PFX_PASSWORD: ${{ secrets.MSIX_CERT_PASSWORD }}
-        run: |
-          # Secrets pasted into GitHub often carry line breaks or a trailing newline.
-          $password = "$env:PFX_PASSWORD".Trim()
-          $bytes = [Convert]::FromBase64String(("$env:PFX_BASE64" -replace '\s', ''))
-          if (-not $bytes -or -not $password) {
-            Write-Host '::warning::MSIX_CERT_PFX_BASE64 / MSIX_CERT_PASSWORD are not set: without the MSIX an installed MSIX of version 1 cannot update.'
-            exit 0
-          }
-          $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
-          try {
-            [IO.File]::WriteAllBytes($pfx, $bytes)
-            foreach ($arch in 'x64', 'arm64') {
-              $suffix = if ($arch -eq 'arm64') { '-arm64' } else { '' }
-              .\installer\version1\pack.ps1 -Setup "release\WirelessBatteryMonitor-Setup-v$env:WBM_VERSION$suffix.exe" `
-                -Version $env:WBM_VERSION -Arch $arch -OutDir release -Pfx $pfx -PfxPassword $password `
-                -TimestampUrl http://timestamp.digicert.com
-            }
-          }
-          finally {
-            Remove-Item $pfx -Force -ErrorAction SilentlyContinue
-          }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

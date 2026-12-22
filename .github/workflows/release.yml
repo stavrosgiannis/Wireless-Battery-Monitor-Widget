@@ -2,8 +2,7 @@
 #   WirelessBatteryMonitor-Setup-v<version>.exe        x64
 #   WirelessBatteryMonitor-Setup-v<version>-arm64.exe  ARM64
 #   SHA256SUMS.txt                                     checked by the in-app updater
-#   WirelessBatteryMonitor-<version>-win-<arch>.zip / .msix
-#                                                      the same setups for the updater of version 1
+#   WirelessBatteryMonitor-<version>-win-<arch>.zip    the same setups for the updater of version 1
 #                                                      (installer/version1/README.md)
 #
 # Start a release:   Actions → Release → Run workflow → Run (no input needed). The version is the last
@@ -19,10 +18,6 @@
 # Releases are made only from commits on master, and only after all tests pass. An exact version must
 # be higher than the last v* tag. The GitHub release is created as a draft, gets its files, and is published
 # last: the in-app updater reads releases/latest, which must never be a release without its downloads.
-#
-# Secrets for the .msix (Settings → Secrets and variables → Actions); without them it is left out with a warning:
-#   MSIX_CERT_PFX_BASE64  the code-signing PFX of version 1 (CN=stavrosgiannis), base64
-#   MSIX_CERT_PASSWORD    the PFX password
 name: Release
 
 on:
@@ -114,9 +109,6 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       version: ${{ needs.version.outputs.version }}
-    secrets:
-      MSIX_CERT_PFX_BASE64: ${{ secrets.MSIX_CERT_PFX_BASE64 }}
-      MSIX_CERT_PASSWORD: ${{ secrets.MSIX_CERT_PASSWORD }}
 
   release:
     needs: [version, build]
