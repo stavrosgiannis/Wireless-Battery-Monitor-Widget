@@ -1,0 +1,2 @@
+# Our own README stays when a newer BatteryHub is merged (needs the one-time setup in docs/UPSTREAM.md).
+README.md merge=ours

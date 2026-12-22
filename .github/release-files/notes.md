@@ -7,7 +7,7 @@
 
 Run the setup and click *Install*. The setup is not signed: if SmartScreen says "Windows protected your PC", choose *More info* → *Run anyway*.
 
-**Coming from version 1?** Version 2 is a different program, based on [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor) by ferloom. Your version 1 cannot install it, and settings are not taken over. Quit version 1 (right-click → *Quit*), run the setup, then delete the folder of the portable version 1 or uninstall its MSIX in *Settings → Apps*.
+**Updating:** installed versions offer this one by themselves. In version 1 (1.1.4 to 1.2.5) press *Install* as usual: it installs version 2, which is a new program based on [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor) by ferloom, and removes itself. *Start with Windows* is kept, the other settings of version 1 are not. The `.zip` and `.msix` files below are only for this update.
 
 ## Deutsch
 
@@ -18,4 +18,4 @@ Run the setup and click *Install*. The setup is not signed: if SmartScreen says 
 
 Setup starten und auf *Installieren* klicken. Das Setup ist nicht signiert: Meldet SmartScreen „Der Computer wurde durch Windows geschützt“, wähle *Weitere Informationen* → *Trotzdem ausführen*.
 
-**Du hast noch Version 1?** Version 2 ist ein anderes Programm und basiert auf [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor) von ferloom. Deine Version 1 kann es nicht installieren, und die Einstellungen werden nicht übernommen. Beende Version 1 (Rechtsklick → *Beenden*), starte das Setup und lösche danach den Ordner der portablen Version 1 oder deinstalliere ihr MSIX unter *Einstellungen → Apps*.
+**Aktualisieren:** Installierte Versionen bieten diese Version selbst an. In Version 1 (1.1.4 bis 1.2.5) klickst du wie gewohnt auf *Installieren*: Das installiert Version 2, ein neues Programm auf Basis von [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor) von ferloom, und entfernt Version 1. *Mit Windows starten* bleibt erhalten, die übrigen Einstellungen von Version 1 nicht. Die Dateien `.zip` und `.msix` unten sind nur für dieses Update da.
