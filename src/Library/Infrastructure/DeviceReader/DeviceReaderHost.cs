@@ -18,7 +18,8 @@ internal enum ReadScope
 /// Keeps one helper program running and talks to it, one command at a time. It starts the newest of
 /// <see cref="DevicePrograms"/> with the first command, checks what it says about itself, and falls back to the next
 /// one when it does not answer. A program that ends or hangs is started again with a later command, after a pause
-/// that grows while it keeps failing.
+/// that grows while it keeps failing; after a few failures in a row the next older one gets its turn, because a
+/// fetched one is made from BatteryHub's newest code and nobody has tried it before.
 /// </summary>
 public sealed class DeviceReaderHost : IDisposable
 {
@@ -26,6 +27,7 @@ public sealed class DeviceReaderHost : IDisposable
     private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan FirstPause = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan LongestPause = TimeSpan.FromMinutes(10);
+    private const int FailuresBeforeOlder = 3;
 
     private readonly DevicePrograms _programs;
     private readonly Func<string, IDeviceReaderProcess> _start;
@@ -34,6 +36,7 @@ public sealed class DeviceReaderHost : IDisposable
     private readonly CancellationTokenSource _shutdown = new();
 
     private IDeviceReaderProcess? _process;
+    private readonly HashSet<DeviceProgram> _unfit = []; // failed too often; only used when there is no other
     private bool _isFresh;
     private int _failures;
     private long _failedAt;
@@ -75,6 +78,7 @@ public sealed class DeviceReaderHost : IDisposable
                 string line = await AskAsync(process, command, ReadTimeout, token).ConfigureAwait(false);
                 var reply = Parse(line, ReaderJson.Default.ReaderReply);
                 var devices = reply?.Devices ?? throw new IOException($"The device reader reports: {reply?.Error ?? "something unexpected"}");
+                if (_isFresh) _programs.DeleteDownloadsReplacedBy(Current!.Value.Program); // not before: it may have to come back
                 _isFresh = false;
                 _failures = 0;
                 return devices;
@@ -84,6 +88,11 @@ public sealed class DeviceReaderHost : IDisposable
                 Stop();
                 _failures++;
                 _failedAt = _time.GetTimestamp();
+                if (_failures >= FailuresBeforeOlder && Current is { } current && _unfit.Add(current.Program) && _programs.Find().Any(p => !_unfit.Contains(p)))
+                {
+                    AppLog.Error("Devices", $"{Path.GetFileName(current.Program.Path)} failed {_failures} times; the next older one takes over");
+                    _failures = 0;
+                }
                 throw;
             }
         }
@@ -106,7 +115,11 @@ public sealed class DeviceReaderHost : IDisposable
         await _gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
-            if (restart) Stop();
+            if (restart)
+            {
+                Stop();
+                _unfit.Clear();
+            }
             await RunningAsync(token).ConfigureAwait(false);
             _failures = 0;
             return Current?.Info;
@@ -126,7 +139,7 @@ public sealed class DeviceReaderHost : IDisposable
     {
         if (_process is not null) return _process;
         ObjectDisposedException.ThrowIf(_shutdown.IsCancellationRequested, this);
-        foreach (var program in _programs.Find())
+        foreach (var program in _programs.Find().OrderBy(_unfit.Contains)) // stable: newest first within each
         {
             IDeviceReaderProcess? process = null;
             try
@@ -142,7 +155,6 @@ public sealed class DeviceReaderHost : IDisposable
                 if (changed)
                 {
                     AppLog.Info("Devices", $"device state {info.Version} (BatteryHub {info.Commit})");
-                    _programs.DeleteDownloadsReplacedBy(program);
                     CurrentChanged?.Invoke(this, EventArgs.Empty);
                 }
                 return process;

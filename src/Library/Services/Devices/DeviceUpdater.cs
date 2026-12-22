@@ -23,10 +23,11 @@ public enum DeviceUpdateStatus
 
 /// <summary>
 /// <c>DevicesUpdateButton</c>: fetches the newest device state without an update of the app. A device state is a
-/// build of the helper program that reads the devices (<see cref="DeviceProgram"/>), made by this repository's
-/// workflow devices.yml from a fixed BatteryHub commit and published as release "devices-&lt;version&gt;". The
-/// download is checked like an app update (<see cref="VerifiedDownload"/>) and used at once; the app itself never
-/// gets anything from the BatteryHub repository. Only runs on the button press. Used on the UI thread.
+/// build of the helper program that reads the devices (<see cref="DeviceProgram"/>). This repository's workflow
+/// devices.yml makes it from every new BatteryHub commit, unreviewed, and publishes it as release
+/// "devices-&lt;version&gt;" when it builds and answers. The download is checked like an app update
+/// (<see cref="VerifiedDownload"/>), has to read this PC's devices once without failing, and is used at once;
+/// otherwise the program before it goes on. Only runs on the button press. Used on the UI thread.
 /// </summary>
 /// <param name="api">A client for GitHub's API (<see cref="UpdateChecker.ConfigureClient"/>).</param>
 /// <param name="download">A client for the download (<see cref="UpdateInstaller.ConfigureDownloadClient"/>).</param>
@@ -97,15 +98,31 @@ public sealed class DeviceUpdater(
             return DeviceUpdateStatus.Failed; // logged there
         File.Move(part, path, overwrite: true);
 
-        var info = await host.SwitchToNewestAsync().ConfigureAwait(false);
-        if (info?.Version != version)
+        if (await RunsHereAsync(version).ConfigureAwait(false))
         {
-            UpdateLog.Fail($"Device state {version} does not run here; back to {info?.Version}");
-            DevicePrograms.TryDelete(path);
-            return DeviceUpdateStatus.Failed;
+            UpdateLog.Write($"Device state {version} in use");
+            return DeviceUpdateStatus.Updated;
         }
-        UpdateLog.Write($"Device state {version} in use");
-        return DeviceUpdateStatus.Updated;
+        DevicePrograms.TryDelete(path); // it has ended; the one before it is still there
+        var info = await host.SwitchToNewestAsync().ConfigureAwait(false);
+        UpdateLog.Fail($"Device state {version} does not work here; back to {info?.Version}");
+        return DeviceUpdateStatus.Failed;
+    }
+
+    /// <summary>The program starts, says what it is, and gets through a read of the devices of this PC.</summary>
+    private async Task<bool> RunsHereAsync(Version version)
+    {
+        try
+        {
+            if ((await host.SwitchToNewestAsync().ConfigureAwait(false))?.Version != version) return false;
+            await host.ReadAsync(ReadScope.Rescan, default).ConfigureAwait(false);
+            return host.Current?.Info.Version == version;
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException)
+        {
+            UpdateLog.Fail($"Device state {version}: {ex.Message}");
+            return false;
+        }
     }
 
     /// <summary>The device states of a /releases answer.</summary>

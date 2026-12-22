@@ -20,13 +20,13 @@ src/                             the app project (WinUI exe): Wireless Battery M
 src/Library/                     the library project (WirelessBatteryMonitor.Library.csproj): model, reading, settings,
                                  updates, diagnostics and the pill's pure logic; no WinUI (see "Projects")
 native/device-reader/            the helper program that reads the devices (Rust); native/build.ps1 builds it to native/out/
-external/BatteryHub              git submodule: the drivers, pinned to one commit
+external/BatteryHub              git submodule: the drivers, at the commit a build from source uses
 tests/                           unit tests of the library (see "Tests")
 .github/ISSUE_TEMPLATE/          device-request.yml (issue form the app's GitHub link fills)
 .github/workflows/               build.yml (compile check + unit tests + Release publish x64/ARM64), release.yml (ZIPs + MSIX on a v* tag)
-                                 devices.yml (publishes a device state when external/BatteryHub moves on master)
+                                 devices.yml (every hour: builds and publishes BatteryHub's newest commit as a device state)
                                  codeql.yml (code scanning: C# without a build, and the workflows)
-.github/dependabot.yml           weekly update PRs for the actions and NuGet packages (minor/patch grouped), daily for BatteryHub
+.github/dependabot.yml           weekly update PRs for the actions and NuGet packages (minor/patch grouped)
 .github/release-files/           README.txt (into the ZIP), notes.md (top of the GitHub release text)
 ```
 
@@ -399,19 +399,22 @@ updates itself.
 ### Updating the devices
 
 "Geräte aktualisieren" (*Allgemein → Kompatibilität*) calls `DeviceUpdater.UpdateAsync`: a newer helper program
-without a new version of the app. Nothing is fetched before that click, and never from BatteryHub itself: the app only
-runs programs that this repository's workflow built from a reviewed BatteryHub commit.
+without a new version of the app. Nothing is fetched before that click, and only programs that this repository's
+workflow built and tried ("Following BatteryHub").
 
 1. It lists this repository's releases and takes the newest `devices-<version>` that has a program for the app's
    protocol and architecture (`WirelessBatteryMonitor.Devices-p<protocol>-<version>-win-<arch>.exe`). If the newest one
    only has a newer protocol, the row says that the app has to be updated first.
 2. The program is downloaded next to the others as `.part` and checked like an update of the app
    (`VerifiedDownload`: size and SHA-256, URLs of this repository only), then renamed.
-3. `DeviceReaderHost.SwitchToNewestAsync` ends the running program and starts the new one. When it does not answer,
-   its file is deleted and the previous one goes on. The devices are read again at once.
+3. `DeviceReaderHost.SwitchToNewestAsync` ends the running program and starts the new one, which then has to read the
+   devices of this PC once. When it does not start, answer or get through that read, its file is deleted and the
+   previous one goes on: that one's file is only deleted after the new one's first read.
 
 Fetched programs live outside the app's folder, because that one is read-only for the MSIX and replaced by an update
 for the portable app: `%LOCALAPPDATA%\WirelessBatteryMonitor\devices` (portable) or `LocalState\devices` of the package.
+When a program fails three reads in a row later on, the next older one takes over until the next start of the app. By
+hand, the way back is to delete that folder: then the bundled program is the newest.
 The app always starts the newest program of its protocol, bundled or fetched, so an update of the app never brings
 back an older device state, and a newer bundled one replaces the fetched one.
 
@@ -654,14 +657,31 @@ apps can ignore needs no new number; anything else raises both, and older apps a
 **Version.** The time of the BatteryHub commit in UTC, `year.month.day.hhmm` (`version.rs`). A change to
 `native/device-reader` alone keeps the version, so it reaches users with the next release of the app.
 
-### A new BatteryHub state
+### Following BatteryHub
 
-1. Dependabot opens a pull request that moves `external/BatteryHub` (daily). Read the diff it links: this is the
-   review of code that will run on the users' PCs. `build.yml` checks that it still builds, that clippy and the tests
-   pass, that the list of supported devices can be read, and that the program starts.
-2. Check whether a new driver writes to a device beyond its query; if so, add its receiver to `skipped.rs`.
-3. Merging it runs `devices.yml`, which publishes the pre-release `devices-<version>` with one program per
-   architecture. From then on "Geräte aktualisieren" offers it. The next release of the app bundles it.
+`devices.yml` runs every hour and needs nobody:
+
+1. `check` compares BatteryHub's newest commit with the published device states. A commit that failed twice is not tried
+   again (each failure is one mail from GitHub).
+2. `build` builds the helper program with it for x64 and ARM64, starts the x64 one and reads its replies with the app's
+   code (`DeviceReaderProgramTests`). `build.rs` fails when the list of supported devices cannot be read any more.
+3. `release` publishes both programs as the pre-release `devices-<version>` and keeps the last five. From then on
+   "Geräte aktualisieren" offers it.
+
+`release.yml` builds an app release with the newest published device state (`-BatteryHub <commit>`), so a new
+installation starts with it. `external/BatteryHub` only decides what `build.yml` and a build from source use; move it
+when `native/device-reader` has to follow a change in BatteryHub.
+
+**This is unreviewed code on the users' PCs**, on purpose: the button is meant to bring BatteryHub's newest devices
+without anyone here in between. What limits the damage: BatteryHub's code is built only in jobs
+that cannot write to the repository and do not see the signing certificate; what does not build or answer is not published; the receivers in `skipped.rs` stay off whatever BatteryHub
+does with them (a new driver that switches a receiver is not noticed, though: add it there when it is found); the app
+falls back as described under "Updating the devices"; and nothing is fetched without a click. The SHA-256 only proves
+that the program is the one this workflow built.
+
+To stop it: Actions → Devices → "Disable workflow", then delete the bad `devices-*` release. When BatteryHub changes a
+function that `native/device-reader` uses, the runs fail and the users stay on the last state until that is adapted here;
+the push to master then starts the next try.
 
 `devices-*` releases are pre-releases and never "latest", so the app's own update check does not see them.
 
@@ -685,7 +705,8 @@ A device that is missing or read wrongly is fixed in BatteryHub, not here.
      so that reading does not keep the PC awake (BatteryHub's `InputWatch`, `mind_the_idle_timer` in `devices.rs`).
 4. `DeviceReaderHost` starts the newest helper program on the first read, passes the command on and waits up to a
    minute for the answer. A program that fails, hangs or ends is stopped and started again after 10 s, doubling up to
-   10 min; meanwhile the last devices stay. A program that never answers is skipped for the next older one.
+   10 min; meanwhile the last devices stay. A program that never answers, or fails three reads in a row, makes room for
+   the next older one.
 5. `BatteryMonitor` raises its own `DevicesChanged`, which the pill and the app window render. It skips the event when
    the list did not change, so the UI never rebuilds for nothing. One physical device that is there twice (a headset
    paired over Bluetooth that is also on its base station) is recognized by kind and name (letters and digits, case

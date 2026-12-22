@@ -98,6 +98,36 @@ public sealed class DeviceReaderHostTests : IDisposable
     }
 
     [Fact]
+    public async Task A_program_that_keeps_failing_makes_room_for_the_older_one()
+    {
+        _readers.AddBundled("2026.12.1.0");
+        string newer = _readers.AddDownload("2026.12.15.2152");
+        _readers.FailingReads.Add(FakeDeviceReaders.FileName("2026.12.15.2152"));
+
+        for (int i = 0; i < 3; i++)
+        {
+            await Assert.ThrowsAsync<IOException>(() => _host.ReadAsync(ReadScope.Full, Ct));
+            _time.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        Assert.Single((await _host.ReadAsync(ReadScope.Full, Ct))!);
+        Assert.Equal(new Version(2026, 12, 1, 0), _host.Current!.Value.Info.Version);
+        Assert.True(File.Exists(newer)); // it gets another chance at the next start of the app
+    }
+
+    [Fact]
+    public async Task A_replaced_program_stays_until_the_new_one_has_read()
+    {
+        string old = _readers.AddDownload("2026.12.1.0");
+        _readers.AddDownload("2026.12.15.2152");
+
+        await _host.GetInfoAsync(Ct);
+        Assert.True(File.Exists(old));
+        await _host.ReadAsync(ReadScope.Full, Ct);
+        Assert.False(File.Exists(old));
+    }
+
+    [Fact]
     public async Task A_program_that_hangs_is_ended()
     {
         _readers.AddBundled("2026.12.1.0");
@@ -126,9 +156,9 @@ public sealed class DeviceReaderHostTests : IDisposable
         Assert.Equal(new Version(2026, 12, 20, 800), info!.Version);
         Assert.Equal(1, changes);
         Assert.Equal(1, _readers.Running);
-        Assert.False(File.Exists(old));
         await _host.ReadAsync(ReadScope.Quick, Ct);
         Assert.Equal("rescan", _readers.Commands.Last());
+        Assert.False(File.Exists(old));
     }
 
     [Fact]

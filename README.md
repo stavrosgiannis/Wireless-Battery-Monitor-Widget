@@ -85,7 +85,9 @@ The app reads devices with the drivers of **[BatteryHub](https://github.com/ferl
 
 To look up a device, type its name into the search under *General* → **Compatibility**.
 
-**New devices without an app update:** *General* → *Compatibility* → **Update devices** fetches the newest device state and uses it right away. It is built from BatteryHub by this repository's GitHub Actions; the app verifies its SHA-256 before it runs it.
+**New devices without an app update:** *General* → *Compatibility* → **Update devices** fetches the newest device state and uses it right away. This repository's GitHub Actions look for new BatteryHub code every hour and build it by themselves, so the button is usually one to two hours behind BatteryHub at most.
+
+That code is not reviewed here before you get it. What protects you: it is only published when it builds and answers the app in a test, the app verifies its SHA-256, and a device state that cannot read your devices gives way to the one before it. Without a click on the button, the app stays with the state it came with.
 
 **Not read:** a few receivers have to be switched to another mode before they tell their battery level, and this app only ever asks. That leaves out the Razer BlackShark V2 Pro (2023) and the Barracuda X, Pro and 2.4 on their dongles and the Logitech G435 on its first receiver (046D:0ACB). The search says so for each of them.
 
@@ -106,7 +108,7 @@ cd Wireless-Battery-Monitor-Widget
 dotnet run --project src -p:Platform=x64 -p:WinAppRunDevTools=off
 ```
 
-In a clone made without `--recurse-submodules`, run `git submodule update --init` first, and again after a pull that moves `external/BatteryHub`. Without the helper program the app builds and starts, but finds no devices.
+In a clone made without `--recurse-submodules`, run `git submodule update --init` first. `./native/build.ps1 -BatteryHub main` takes BatteryHub's newest drivers instead of the ones this repository points to. Without the helper program the app builds and starts, but finds no devices.
 
 `dotnet run` registers the app as a development package, so afterwards it can also be started from the Start menu (the `.exe` in `bin\` does not start on its own). `-p:WinAppRunDevTools=off` hides the developer tools button that would sit on top of the pill. In Visual Studio, open `Wireless Battery Monitor Widget.slnx`, choose `x64` and press <kbd>F5</kbd>.
 

@@ -87,7 +87,7 @@ mod tests {
     }
 
     #[test]
-    fn finds_the_families_of_the_pinned_batteryhub() {
+    fn finds_the_families_of_this_batteryhub() {
         let readme =
             std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../external/BatteryHub/README.md"))
                 .unwrap();

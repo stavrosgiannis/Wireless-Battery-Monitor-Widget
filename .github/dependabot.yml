@@ -1,4 +1,4 @@
-# Weekly update pull requests for the workflow actions and the NuGet packages, daily ones for BatteryHub.
+# Weekly update pull requests for the workflow actions and the NuGet packages.
 # Actions are pinned to commit SHAs (with the version as a comment); Dependabot updates both together.
 # Minor and patch updates come grouped in one pull request per ecosystem; a major update gets its own.
 version: 2
@@ -24,10 +24,5 @@ updates:
       nuget:
         update-types: [minor, patch]
 
-  # external/BatteryHub, the drivers of all devices. Merging the pull request publishes the new device state for
-  # "Update devices" in the app (devices.yml). The crates of native/ are not listed: Dependabot cannot resolve a
-  # crate that lies in a submodule.
-  - package-ecosystem: gitsubmodule
-    directory: /
-    schedule:
-      interval: daily
+  # Not here: external/BatteryHub and the crates of native/. devices.yml follows BatteryHub by itself, and
+  # Dependabot cannot resolve a crate that lies in a submodule.

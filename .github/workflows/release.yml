@@ -53,6 +53,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       previous: ${{ steps.version.outputs.previous }}
+      batteryhub: ${{ steps.devices.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -109,6 +110,21 @@ jobs:
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
           echo "### Release $v" >> "$GITHUB_STEP_SUMMARY"
 
+      # The release brings the newest device state that devices.yml has built, tested and published. Before the
+      # first one this stays empty: then it is the BatteryHub commit that external/BatteryHub points to.
+      - id: devices
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name | select(startswith("devices-"))' | sort -V | tail -n 1)
+          commit=''
+          if [ -n "$tag" ]; then
+            commit=$(gh release view "$tag" --json body --jq .body | grep -oE '/tree/[0-9a-f]{40}' | head -n 1 | cut -d / -f 3)
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "Devices: ${tag:-as in the repository} ${commit}" >> "$GITHUB_STEP_SUMMARY"
+
   test:
     needs: version
     runs-on: windows-latest
@@ -124,8 +140,34 @@ jobs:
         shell: pwsh
         run: dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj -c Debug
 
+  # The program that reads the devices. A job of its own, because it runs code of BatteryHub that nobody here has
+  # reviewed (its build script): nothing of it may run next to the signing certificate or a token that can write.
+  devices:
+    needs: version
+    runs-on: windows-latest
+    env:
+      COMMIT: ${{ needs.version.outputs.batteryhub }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true # BatteryHub's drivers
+          persist-credentials: false
+
+      - name: Build
+        shell: pwsh
+        run: |
+          ./native/build.ps1 -Arch x64 -BatteryHub $env:COMMIT
+          ./native/build.ps1 -Arch arm64
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: devices
+          path: native/out
+          if-no-files-found: error
+          retention-days: 7 # only carries the files to the other jobs
+
   portable:
-    needs: [version, test]
+    needs: [version, test, devices]
     runs-on: windows-latest
     strategy:
       fail-fast: false # one architecture failing should not cancel the other
@@ -139,16 +181,15 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: true # BatteryHub's drivers
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
-      - name: Build the device program
-        shell: pwsh
-        run: ./native/build.ps1 -Arch ${{ matrix.arch }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: devices
+          path: native/out
 
       - name: Publish (unpackaged, self-contained)
         shell: pwsh
@@ -180,7 +221,7 @@ jobs:
           retention-days: 7 # only carries the files to the release job
 
   msix:
-    needs: [version, test]
+    needs: [version, test, devices]
     runs-on: windows-latest
     strategy:
       fail-fast: false # one architecture failing should not cancel the other
@@ -200,18 +241,17 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.HAS_CERT == 'true'
-        with:
-          submodules: true # BatteryHub's drivers
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         if: env.HAS_CERT == 'true'
         with:
           global-json-file: global.json
 
-      - name: Build the device program
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: env.HAS_CERT == 'true'
-        shell: pwsh
-        run: ./native/build.ps1 -Arch ${{ matrix.arch }}
+        with:
+          name: devices
+          path: native/out
 
       - name: Build MSIX (unsigned)
         if: env.HAS_CERT == 'true'
@@ -320,6 +360,7 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: '{zip,msix}-*' # not "devices": those programs are in the ZIPs and MSIX files
           path: dist
           merge-multiple: true
 

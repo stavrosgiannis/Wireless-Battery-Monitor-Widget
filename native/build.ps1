@@ -10,10 +10,12 @@ from there. Needs Rust (https://rustup.rs), the MSVC build tools and the submodu
 ./native/build.ps1              # for this PC
 ./native/build.ps1 -Arch arm64
 ./native/build.ps1 -Test        # with format check, lints and unit tests
+./native/build.ps1 -BatteryHub main   # with BatteryHub's newest commit instead of the one the submodule points to
 #>
 param(
     [ValidateSet('x64', 'arm64')]
     [string] $Arch = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant(),
+    [string] $BatteryHub, # a commit or branch of BatteryHub; empty: what is checked out in external/BatteryHub
     [switch] $Test
 )
 
@@ -28,6 +30,12 @@ function Invoke-Checked([string] $Program, [string[]] $Arguments) {
 
 if (-not (Test-Path (Join-Path $PSScriptRoot '../external/BatteryHub/Cargo.toml'))) {
     throw 'external/BatteryHub is empty: run "git submodule update --init" first.'
+}
+
+if ($BatteryHub) {
+    $drivers = Join-Path $PSScriptRoot '../external/BatteryHub'
+    Invoke-Checked git @('-C', $drivers, 'fetch', '--quiet', 'origin', $BatteryHub)
+    Invoke-Checked git @('-C', $drivers, 'checkout', '--quiet', '--detach', 'FETCH_HEAD')
 }
 
 # From the crate's folder: its rust-toolchain.toml and .cargo/config.toml apply only there.

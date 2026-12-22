@@ -21,6 +21,9 @@ internal sealed class FakeDeviceReaders(string root)
     /// <summary>File names that start but never answer anything sensible.</summary>
     public HashSet<string> Broken { get; } = [];
 
+    /// <summary>File names that answer "info" but fail every read.</summary>
+    public HashSet<string> FailingReads { get; } = [];
+
     /// <summary>Every command but "info", in order.</summary>
     public ConcurrentQueue<string> Commands { get; } = new();
 
@@ -59,6 +62,7 @@ internal sealed class FakeDeviceReaders(string root)
             string name = Path.GetFileName(path);
             if (readers.Broken.Contains(name)) return "Bad image";
             if (command != "info") readers.Commands.Enqueue(command);
+            if (command != "info" && readers.FailingReads.Contains(name)) return """{"error":"a driver failed"}""";
             if (readers.Reply(command) is { } reply)
             {
                 if (reply == "hang") await Task.Delay(Timeout.Infinite, token);

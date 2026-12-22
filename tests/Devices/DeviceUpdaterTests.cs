@@ -105,6 +105,21 @@ public sealed class DeviceUpdaterTests : IDisposable
     }
 
     [Fact]
+    public async Task A_program_that_cannot_read_the_devices_gives_way_to_the_fetched_one_before_it()
+    {
+        string before = _readers.AddDownload("2026.12.10.0");
+        Releases(Release(Newer, Asset(Newer)));
+        _download.Respond(HttpStatusCode.OK, Program);
+        _readers.FailingReads.Add(FakeDeviceReaders.FileName(Newer));
+
+        Assert.Equal(DeviceUpdateStatus.Failed, await _updater.UpdateAsync());
+
+        Assert.False(File.Exists(Downloaded));
+        Assert.True(File.Exists(before));
+        Assert.Equal("2026.12.10.0", _host.Current!.Value.Info.Version.ToString());
+    }
+
+    [Fact]
     public async Task Offline_is_a_failure_not_an_exception()
     {
         _api.Throw(new HttpRequestException("offline"));

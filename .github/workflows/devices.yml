@@ -1,23 +1,32 @@
 # Publishes the device state for "Update devices" in the app (Services/Devices/DeviceUpdater.cs): the helper
-# program native/device-reader, built with the BatteryHub commit that external/BatteryHub points to.
+# program native/device-reader, built with the newest commit of BatteryHub.
 #
-# Runs when that commit changes on master, which happens by merging Dependabot's pull request. The release is
-# devices-<version>, with the version made from the time of the BatteryHub commit. It is a pre-release and never
-# "latest": releases/latest belongs to the app's own update check.
-# A change to native/ alone keeps the version, so there is nothing to publish: it comes with the next app release.
+# Runs every hour by itself: when BatteryHub has a new commit, it builds the program, starts it and reads its
+# replies the way the app does, and publishes it. Nobody reviews that commit first; that is the point of the
+# button. A commit that does not build or whose program does not answer is not published, and the state before
+# it stays the newest. external/BatteryHub in the repository only says what a build from source uses.
+#
+# The release is devices-<version>, with the version made from the time of the BatteryHub commit. It is a
+# pre-release and never "latest": releases/latest belongs to the app's own update check. The last few are kept.
+#
+# BatteryHub's code (its build script and its drivers) runs only in the job "build", which cannot write to the
+# repository. The job that can only checks and uploads two files.
+#
+# GitHub turns the schedule off after 60 days without a commit in this repository; it sends a mail before, and
+# Actions → Devices has a button to turn it on again.
 name: Devices
 
 on:
-  push:
+  schedule:
+    - cron: '17 * * * *'
+  push: # the first state, and a try with a repaired native/ after BatteryHub changed something it uses
     branches: [master]
     paths:
-      - external/BatteryHub
       - native/**
       - .github/workflows/devices.yml
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: devices
@@ -28,13 +37,48 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
-  build:
+  check:
     if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # the marks of failed builds
+    outputs:
+      commit: ${{ steps.check.outputs.commit }}
+      build: ${{ steps.check.outputs.build }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          commit=$(git ls-remote https://github.com/ferloom/Wireless-Device-Battery-Monitor refs/heads/main | cut -f 1)
+          if ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::Unexpected answer: '$commit'"; exit 1; fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          published=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq "[.[] | select((.tag_name | startswith(\"devices-\")) and ((.body // \"\") | contains(\"$commit\")))] | length")
+          # A commit that does not build would fail, and send a mail, every hour: two tries are enough.
+          failed=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=failed-$commit" --jq .total_count)
+          if [ "$published" -gt 0 ]; then build=false; why='already published'
+          elif [ "$failed" -ge 2 ] && [ "$EVENT" = schedule ]; then build=false; why='failed twice'
+          else build=true; why='new'; fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "BatteryHub $commit: $why" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
     runs-on: windows-latest
+    permissions:
+      contents: read
+    env:
+      COMMIT: ${{ needs.check.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true # BatteryHub's drivers
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -43,7 +87,7 @@ jobs:
       - name: Build
         shell: pwsh
         run: |
-          ./native/build.ps1 -Arch x64
+          ./native/build.ps1 -Arch x64 -BatteryHub $env:COMMIT
           ./native/build.ps1 -Arch arm64
 
       # Starts the x64 program and reads its replies the way the app does (DeviceReaderProgramTests).
@@ -68,40 +112,55 @@ jobs:
           if-no-files-found: error
           retention-days: 7 # only carries the files to the release job
 
+      - name: Mark the failure
+        if: failure()
+        shell: pwsh
+        run: Set-Content failed.txt "BatteryHub $env:COMMIT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: failed-${{ needs.check.outputs.commit }} # counted by the job "check"
+          path: failed.txt
+          retention-days: 7
+
   release:
-    needs: build
+    needs: [check, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      COMMIT: ${{ needs.check.outputs.commit }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: devices
           path: dist
 
       - name: Publish the device state
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          name=$(basename dist/*-win-x64.exe)
-          if ! [[ "$name" =~ -p[0-9]+-([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)-win-x64\.exe$ ]]; then
-            echo "::error::Unexpected file name $name"; exit 1
+          names=$(cd dist && ls -A | sort)
+          pattern='^(WirelessBatteryMonitor\.Devices-p[0-9]+-([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+))-win-arm64\.exe$'
+          if ! [[ "$(head -n 1 <<< "$names")" =~ $pattern ]] \
+            || [ "$names" != "${BASH_REMATCH[1]}-win-arm64.exe"$'\n'"${BASH_REMATCH[1]}-win-x64.exe" ]; then
+            echo "::error::Unexpected files: $names"; exit 1
           fi
-          version=${BASH_REMATCH[1]}
-          tag="devices-$version"
-          if gh release view "$tag" > /dev/null 2>&1; then
-            echo "::notice::$tag is already published; a change to native/ comes with the next app release."
-            exit 0
-          fi
-          commit=$(git rev-parse HEAD:external/BatteryHub)
+          version=${BASH_REMATCH[2]}
+          # release.yml takes the commit from the link in these notes, and the job "check" looks for it there.
           cat > notes.md <<EOF
           The app fetches this by itself: settings → General → "Update devices". There is nothing to download by hand.
 
-          Built from [BatteryHub ${commit:0:7}](https://github.com/ferloom/Wireless-Device-Battery-Monitor/tree/$commit) by ferloom (GPL-3.0-or-later).
+          Built from [BatteryHub ${COMMIT:0:7}](https://github.com/ferloom/Wireless-Device-Battery-Monitor/tree/$COMMIT) by ferloom (GPL-3.0-or-later).
           EOF
           # gh uploads the files to a draft first, so the app never sees a release without them.
-          gh release create "$tag" dist/*.exe --target "$GITHUB_SHA" --prerelease --latest=false \
+          gh release create "devices-$version" dist/*.exe --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "Devices $version" --notes-file notes.md
+
+      - name: Delete old device states
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name | select(startswith("devices-"))' \
+            | sort -V | head -n -5 | while read -r tag; do gh release delete "$tag" --cleanup-tag --yes; done
