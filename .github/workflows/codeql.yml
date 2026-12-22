@@ -1,9 +1,7 @@
-# CodeQL code scanning for the C# sources and the workflows themselves. Results appear under
-# Security → Code scanning. Not a required status check of master (only build.yml's jobs are).
+# CodeQL code scanning for the Rust sources and the workflows themselves. Results appear under
+# Security → Code scanning. Not a required status check of master (only the job of ci.yml is).
 #
-# C# uses build-mode "none": CodeQL reads the sources without compiling them. A traced build would need
-# the WinUI app build of build.yml again (Windows runner, XAML compiler) for little extra precision, and
-# "none" also covers code that only one build configuration compiles.
+# Rust uses build-mode "none", the only one CodeQL has for it: the sources are read without compiling them.
 name: CodeQL
 
 on:
@@ -32,18 +30,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - language: csharp
+          - language: rust
             build-mode: none
           - language: actions
             build-mode: none
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # Without a build CodeQL still restores the NuGet packages to resolve types; that needs the SDK of global.json.
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        if: matrix.language == 'csharp'
-        with:
-          global-json-file: global.json
 
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:

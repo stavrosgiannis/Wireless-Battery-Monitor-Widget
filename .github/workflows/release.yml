@@ -1,21 +1,23 @@
-# Builds the downloads of a release and publishes them on GitHub:
-#   - portable ZIP per architecture (unpackaged, self-contained: unzip and run)
-#   - signed MSIX per architecture plus the public certificate, when the signing secrets exist
+# Builds the setups of a release and publishes them on GitHub:
+#   WirelessBatteryMonitor-Setup-v<version>.exe        x64
+#   WirelessBatteryMonitor-Setup-v<version>-arm64.exe  ARM64
+#   SHA256SUMS.txt                                     checked by the in-app updater
+#   WirelessBatteryMonitor-<version>-win-<arch>.zip    the same setups for the updater of version 1
+#                                                      (installer/version1/README.md)
 #
 # Start a release:   Actions → Release → Run workflow → Run (no input needed). The version is the last
-#                    v* tag plus one patch (v1.1.0 → 1.1.1); the run tags the commit and creates the release.
-#                    Optional: "bump" minor/major (v1.1.0 → 1.2.0 / 2.0.0) or an exact "version".
-# Or with a tag:     git tag v1.2.0 && git push origin v1.2.0
-# The version is passed to the build as -p:Version (src/build/Versioning.targets stamps the assembly and the
-# MSIX manifest); nothing is committed, Package.appxmanifest keeps its placeholder version.
-# Releases are made only from commits on master, and only after the unit tests pass. An exact version must
+#                    v* tag plus one patch (v2.1.0 → 2.1.1); the run tags the commit and creates the release.
+#                    The first release of this app, after the last v1.* tag, is 2.0.0.
+#                    Optional: "bump" minor/major (v2.1.0 → 2.2.0 / 3.0.0) or an exact "version".
+# Or with a tag:     git tag v2.2.0 && git push origin v2.2.0
+# The version is passed to the build as WBM_VERSION (res/resources.rs); nothing is committed. The file
+# VERSION is not our version but the one of BatteryHub this program is based on (docs/UPSTREAM.md).
+#
+# Never push BatteryHub's own v* tags to this repository: each one would start this workflow.
+#
+# Releases are made only from commits on master, and only after all tests pass. An exact version must
 # be higher than the last v* tag. The GitHub release is created as a draft, gets its files, and is published
 # last: the in-app updater reads releases/latest, which must never be a release without its downloads.
-#
-# MSIX signing secrets (Settings → Secrets and variables → Actions):
-#   MSIX_CERT_PFX_BASE64  the code-signing PFX, base64; its subject must equal Publisher in Package.appxmanifest
-#   MSIX_CERT_PASSWORD    the PFX password
-# Without them the MSIX job is skipped with a warning and the release has the ZIPs only.
 name: Release
 
 on:
@@ -41,11 +43,6 @@ permissions:
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
-
-env:
-  PROJECT: src/Wireless Battery Monitor Widget.csproj
-  DOTNET_NOLOGO: true
-  DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
   version:
@@ -83,14 +80,15 @@ jobs:
               minor) v="$major.$((minor + 1)).0" ;;
               *)     v="$major.$minor.$((patch + 1))" ;;
             esac
+            # Version 1 was the WinUI app: whatever the bump, the first release after it is 2.0.0.
+            if [ "$major" -lt 2 ]; then v=2.0.0; fi
             echo "Last release tag: ${last:-none}; bump ${INPUT_BUMP:-patch} → $v"
             if [ -n "$last" ] && [ "$(git rev-parse "$last^{commit}")" = "$GITHUB_SHA" ]; then
               echo "::error::This commit is already released as $last. Merge a change first or give an exact version."; exit 1
             fi
           fi
-          # MSIX needs a numeric Major.Minor.Build (the package version becomes Major.Minor.Build.0).
           if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Version '$v' is not Major.Minor.Build (e.g. 1.0.0)"; exit 1
+            echo "::error::Version '$v' is not Major.Minor.Patch (e.g. 2.0.0)"; exit 1
           fi
           if [ "$EVENT" = "workflow_dispatch" ] && git rev-parse -q --verify "refs/tags/v$v" > /dev/null; then
             echo "::error::Tag v$v already exists."; exit 1
@@ -105,191 +103,15 @@ jobs:
           echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "### Release $v" >> "$GITHUB_STEP_SUMMARY"
 
-  test:
+  # The same tests and the same build as for a pull request, with the version of the release.
+  build:
     needs: version
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
-
-      # Same tests as the Test step of build.yml (which also uploads the reports).
-      - name: Test
-        shell: pwsh
-        run: dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj -c Debug
-
-  portable:
-    needs: [version, test]
-    runs-on: windows-latest
-    strategy:
-      fail-fast: false # one architecture failing should not cancel the other
-      matrix:
-        include:
-          - arch: x64
-            platform: x64
-          - arch: arm64
-            platform: ARM64
-    env:
-      VERSION: ${{ needs.version.outputs.version }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
-
-      - name: Publish (unpackaged, self-contained)
-        shell: pwsh
-        run: |
-          dotnet publish "$env:PROJECT" -c Release `
-            -p:Platform=${{ matrix.platform }} -p:RuntimeIdentifier=win-${{ matrix.arch }} `
-            -p:Portable=true -p:Version=$env:VERSION `
-            -o out/app
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Zip
-        shell: pwsh
-        run: |
-          Copy-Item LICENSE out/app/LICENSE.txt
-          Copy-Item .github/release-files/README.txt out/app/README.txt
-          # The ZIP's top-level files and folders, one per line (PortableUpdate.FileListName): at the next
-          # in-app update, what this list names and the newer version no longer has is removed.
-          $names = @(Get-ChildItem out/app | ForEach-Object Name) + 'app-files.txt' | Sort-Object -Unique
-          Set-Content out/app/app-files.txt $names -Encoding utf8
-          New-Item -ItemType Directory -Force dist | Out-Null
-          Compress-Archive -Path out/app/* -DestinationPath "dist/WirelessBatteryMonitor-$env:VERSION-win-${{ matrix.arch }}.zip"
-          Get-ChildItem dist | Format-Table Name, Length
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: zip-${{ matrix.arch }}
-          path: dist/*.zip
-          if-no-files-found: error
-          retention-days: 7 # only carries the files to the release job
-
-  msix:
-    needs: [version, test]
-    runs-on: windows-latest
-    strategy:
-      fail-fast: false # one architecture failing should not cancel the other
-      matrix:
-        include:
-          - arch: x64
-            platform: x64
-          - arch: arm64
-            platform: ARM64
-    env:
-      VERSION: ${{ needs.version.outputs.version }}
-      HAS_CERT: ${{ secrets.MSIX_CERT_PFX_BASE64 != '' && secrets.MSIX_CERT_PASSWORD != '' }}
-    steps:
-      - name: Check signing secrets
-        if: env.HAS_CERT != 'true'
-        run: echo "::warning::MSIX_CERT_PFX_BASE64 / MSIX_CERT_PASSWORD are not set; no MSIX in this release (ZIPs only)."
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.HAS_CERT == 'true'
-
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        if: env.HAS_CERT == 'true'
-        with:
-          global-json-file: global.json
-
-      - name: Build MSIX (unsigned)
-        if: env.HAS_CERT == 'true'
-        shell: pwsh
-        # Self-contained: the package carries .NET and the Windows App SDK, so installing it needs no
-        # framework packages. Signed in the next step (signtool with the PFX file works on a clean runner).
-        run: |
-          $packageDir = (Join-Path $env:RUNNER_TEMP 'msix') + '/'
-          dotnet publish "$env:PROJECT" -c Release `
-            -p:Platform=${{ matrix.platform }} -p:RuntimeIdentifier=win-${{ matrix.arch }} `
-            -p:Version=$env:VERSION -p:WindowsAppSDKSelfContained=true `
-            -p:GenerateAppxPackageOnBuild=true -p:AppxBundle=Never -p:UapAppxPackageBuildMode=SideloadOnly `
-            -p:AppxPackageSigningEnabled=false "-p:AppxPackageDir=$packageDir"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Sign MSIX
-        if: env.HAS_CERT == 'true'
-        shell: pwsh
-        env:
-          PFX_BASE64: ${{ secrets.MSIX_CERT_PFX_BASE64 }}
-          PFX_PASSWORD: ${{ secrets.MSIX_CERT_PASSWORD }}
-        run: |
-          # Secrets pasted into GitHub often carry line breaks or a trailing newline.
-          $b64 = "$env:PFX_BASE64" -replace '\s', ''
-          $pw = "$env:PFX_PASSWORD".Trim()
-          if (-not $b64) { throw 'MSIX_CERT_PFX_BASE64 is empty (after removing whitespace).' }
-          if (-not $pw) { throw 'MSIX_CERT_PASSWORD is empty (after trimming whitespace).' }
-
-          try { $bytes = [Convert]::FromBase64String($b64) }
-          catch { throw "MSIX_CERT_PFX_BASE64 is not valid Base64 (length $($b64.Length)): $($_.Exception.Message)" }
-
-          # Diagnostics (not secret): compare with the local PFX to tell a wrong secret from a pipeline fault.
-          # Nothing about the password is logged, not even its length.
-          $sha = [BitConverter]::ToString([Security.Cryptography.SHA256]::HashData($bytes)) -replace '-', ''
-          Write-Host "PFX bytes=$($bytes.Length) SHA256=$sha"
-
-          $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
-          [IO.File]::WriteAllBytes($pfx, $bytes)
-
-          # EphemeralKeySet: keep the private key in memory, the runner has no loaded user key store to persist it to.
-          $flags = [Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet
-          try { $cert = [Security.Cryptography.X509Certificates.X509Certificate2]::new($bytes, $pw, $flags) }
-          catch { throw "PFX could not be opened: wrong MSIX_CERT_PASSWORD or damaged MSIX_CERT_PFX_BASE64 ($($_.Exception.Message))" }
-          Write-Host "Signing certificate: Subject=$($cert.Subject) Thumbprint=$($cert.Thumbprint) NotAfter=$($cert.NotAfter.ToString('u'))"
-
-          $publisher = ([xml](Get-Content src/Package.appxmanifest -Raw)).Package.Identity.Publisher
-          if ($cert.Subject -ne $publisher) {
-            throw "Certificate subject '$($cert.Subject)' does not match Publisher '$publisher' in Package.appxmanifest."
-          }
-
-          $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe' |
-            Sort-Object FullName -Descending | Select-Object -First 1
-          if (-not $signtool) { throw 'signtool.exe not found' }
-
-          $msix = Get-ChildItem "$env:RUNNER_TEMP\msix" -Recurse -Filter *.msix | Select-Object -First 1
-          if (-not $msix) { throw 'No .msix was built' }
-          # The package version comes from -p:Version (src/build/Versioning.targets), not from the checked-in manifest.
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $zip = [IO.Compression.ZipFile]::OpenRead($msix.FullName)
-          try {
-            $reader = New-Object IO.StreamReader($zip.GetEntry('AppxManifest.xml').Open())
-            $packaged = [xml]$reader.ReadToEnd()
-            $reader.Dispose()
-          }
-          finally { $zip.Dispose() }
-          if ($packaged.Package.Identity.Version -ne "$env:VERSION.0") {
-            throw "MSIX has version $($packaged.Package.Identity.Version), expected $env:VERSION.0"
-          }
-
-          # RFC 3161 timestamp: the signature stays valid after the certificate expires.
-          & $signtool.FullName sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f $pfx /p $pw $msix.FullName
-          if ($LASTEXITCODE -ne 0) { throw "signtool failed ($LASTEXITCODE)" }
-
-          New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item $msix.FullName "dist/WirelessBatteryMonitor-$env:VERSION-win-${{ matrix.arch }}.msix"
-
-          # The public part only, for "Trusted People" on the user's PC.
-          [IO.File]::WriteAllBytes('dist/WirelessBatteryMonitor.cer', $cert.Export('Cert'))
-          Get-ChildItem dist | Format-Table Name, Length
-
-      - name: Remove the PFX
-        if: always()
-        shell: pwsh
-        run: Remove-Item (Join-Path $env:RUNNER_TEMP 'signing.pfx') -Force -ErrorAction SilentlyContinue
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.HAS_CERT == 'true'
-        with:
-          name: msix-${{ matrix.arch }}
-          path: dist/*
-          if-no-files-found: error
-          retention-days: 7 # only carries the files to the release job
+    uses: ./.github/workflows/ci.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
 
   release:
-    needs: [version, portable, msix]
+    needs: [version, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -302,11 +124,19 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          name: WirelessBatteryMonitor-Setup
           path: dist
-          merge-multiple: true
 
-      - name: List files
-        run: ls -l dist
+      - name: Check the files
+        run: |
+          ls -l dist
+          # The names the in-app updater looks for (src/update.rs).
+          test -f "dist/WirelessBatteryMonitor-Setup-v$VERSION.exe"
+          test -f "dist/WirelessBatteryMonitor-Setup-v$VERSION-arm64.exe"
+          # And the ones the updater of version 1 looks for (installer/version1).
+          test -f "dist/WirelessBatteryMonitor-$VERSION-win-x64.zip"
+          test -f "dist/WirelessBatteryMonitor-$VERSION-win-arm64.zip"
+          cd dist && sha256sum -c SHA256SUMS.txt
 
       # A draft first: drafts are invisible to releases/latest (the in-app updater) and, for a new tag, the
       # tag is only created when the release is published.
@@ -337,4 +167,3 @@ jobs:
             echo "::error::The draft release has $uploaded assets, expected $expected; it stays a draft."; exit 1
           fi
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false -f make_latest=true --jq '.html_url'
-

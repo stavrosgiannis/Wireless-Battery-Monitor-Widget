@@ -1,37 +1,21 @@
 ## English
 
-Requires Windows 11, x64 or ARM64.
+| Your PC | File |
+|---|---|
+| Intel or AMD (most PCs) | `WirelessBatteryMonitor-Setup-v<version>.exe` |
+| Windows on ARM (Snapdragon) | `WirelessBatteryMonitor-Setup-v<version>-arm64.exe` |
 
-| | x64 (most PCs) | ARM64 (Snapdragon) |
-|---|---|---|
-| **Portable**: extract and run, nothing to install | `WirelessBatteryMonitor-<version>-win-x64.zip` | `…-win-arm64.zip` |
-| **MSIX**: installed, with a Start menu entry | `WirelessBatteryMonitor-<version>-win-x64.msix` | `…-win-arm64.msix` |
+Run the setup and click *Install*. The setup is not signed: if SmartScreen says "Windows protected your PC", choose *More info* → *Run anyway*.
 
-**ZIP:** extract it to a permanent folder and start `Wireless Battery Monitor Widget.exe`. If SmartScreen says "Windows protected your PC", choose "More info" → "Run anyway". Nothing else is needed. Settings are stored in `%LOCALAPPDATA%\WirelessBatteryMonitor\settings.json`.
-
-**MSIX:** the package is self-signed. Once, install `WirelessBatteryMonitor.cer` as administrator into "Local Machine" → "Trusted People":
-
-```powershell
-Import-Certificate -FilePath .\WirelessBatteryMonitor.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
-```
-
-Then double-click the `.msix`. Details: `README.txt` in the ZIP.
+**Updating:** installed versions offer this one by themselves. In version 1 (1.1.4 to 1.2.5) press *Install* as usual: it installs version 2, which is a new program based on [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor) by ferloom, and removes itself. *Start with Windows* is kept, the other settings of version 1 are not. The `.zip` files below are only for this update. If you installed the MSIX of version 1, uninstall it and run the setup.
 
 ## Deutsch
 
-Benötigt Windows 11, x64 oder ARM64.
+| Dein PC | Datei |
+|---|---|
+| Intel oder AMD (die meisten PCs) | `WirelessBatteryMonitor-Setup-v<version>.exe` |
+| Windows on ARM (Snapdragon) | `WirelessBatteryMonitor-Setup-v<version>-arm64.exe` |
 
-| | x64 (die meisten PCs) | ARM64 (Snapdragon) |
-|---|---|---|
-| **Portable**: entpacken und starten, keine Installation | `WirelessBatteryMonitor-<version>-win-x64.zip` | `…-win-arm64.zip` |
-| **MSIX**: Installation mit Startmenü-Eintrag | `WirelessBatteryMonitor-<version>-win-x64.msix` | `…-win-arm64.msix` |
+Setup starten und auf *Installieren* klicken. Das Setup ist nicht signiert: Meldet SmartScreen „Der Computer wurde durch Windows geschützt“, wähle *Weitere Informationen* → *Trotzdem ausführen*.
 
-**ZIP:** in einen dauerhaften Ordner entpacken und `Wireless Battery Monitor Widget.exe` starten. Meldet SmartScreen „Der Computer wurde durch Windows geschützt“: „Weitere Informationen“ → „Trotzdem ausführen“. Sonst ist nichts nötig. Die Einstellungen liegen in `%LOCALAPPDATA%\WirelessBatteryMonitor\settings.json`.
-
-**MSIX:** das Paket ist selbst signiert. Einmalig `WirelessBatteryMonitor.cer` als Administrator in „Lokaler Computer“ → „Vertrauenswürdige Personen“ installieren:
-
-```powershell
-Import-Certificate -FilePath .\WirelessBatteryMonitor.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
-```
-
-Danach die `.msix` doppelklicken. Details: `README.txt` im ZIP.
+**Aktualisieren:** Installierte Versionen bieten diese Version selbst an. In Version 1 (1.1.4 bis 1.2.5) klickst du wie gewohnt auf *Installieren*: Das installiert Version 2, ein neues Programm auf Basis von [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor) von ferloom, und entfernt Version 1. *Mit Windows starten* bleibt erhalten, die übrigen Einstellungen von Version 1 nicht. Die `.zip`-Dateien unten sind nur für dieses Update da. Hast du Version 1 als MSIX installiert, deinstalliere sie und starte das Setup.
