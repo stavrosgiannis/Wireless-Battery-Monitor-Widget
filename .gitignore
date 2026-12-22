@@ -2,3 +2,15 @@
 /installer/target/
 # Built setup files: upload them to a GitHub release instead of committing them.
 /release/
+
+# Left behind in a clone that was built before version 2.0, when this was a WinUI app
+/.vs/
+/out/
+/src/obj/
+/src/bin/x64/
+/src/bin/ARM64/
+/src/bin/Debug/
+/src/bin/Release/
+/tests/bin/
+/tests/obj/
+*.user

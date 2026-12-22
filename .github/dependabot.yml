@@ -1,0 +1,15 @@
+# Weekly update pull requests for the workflow actions. They are pinned to commit SHAs (with the
+# version as a comment); Dependabot updates both together. Minor and patch updates come in one pull
+# request, a major update gets its own.
+#
+# The Rust crates are not listed on purpose: BatteryHub updates them, and they come here when a newer
+# BatteryHub is merged (docs/UPSTREAM.md). Own bumps would only make conflicts in Cargo.lock.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        update-types: [minor, patch]
