@@ -31,6 +31,7 @@ Then open a pull request and merge it with **Create a merge commit**. Squash or 
 | | Where |
 |---|---|
 | Name, credit to BatteryHub, requests to GitHub instead of Discord | `src/brand.rs`. The sources and `lang/*.txt` keep BatteryHub's texts; `i18n::tr` passes each one through `brand::text` |
+| Our version at the bottom left of the window, beside *Quick tour* | `sidebar` in `src/dashboard.rs` |
 | Own folders, registry keys, autostart entry, setup name | `src/install.rs`, `src/cpuhelper.rs` (names of the CPU temperature helper) |
 | Own window classes and mutex, so that both programs can run side by side | `src/bin/taskbar.rs` and the modules with windows |
 | Updates from this repository; the check at every start is on unless switched off | `src/update.rs`, `auto_update` in `src/bin/taskbar.rs` |
