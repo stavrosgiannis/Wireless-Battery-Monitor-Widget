@@ -99,7 +99,7 @@
   -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" /><!-- pinned: a floating "*" made builds unreproducible; raise by hand -->
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="0.8.0" /><!-- pinned, see above -->
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="0.9.0" /><!-- pinned, see above -->
   </ItemGroup>
 
   <!--
