@@ -265,7 +265,6 @@ GPU = GPU
 Recent updates = Son güncellemeler
 RAM = RAM
 Loading... = Yükleniyor...
-Join the Discord server = Discord sunucusuna katıl
 Information display = Bilgi gösterimi
 New device defaults = Yeni cihaz varsayılanları
 Defaults for all new devices = Tüm yeni cihazların varsayılanları

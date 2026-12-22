@@ -3,7 +3,7 @@
 //! belongs to the device key, so it stays after a reconnect or a restart.
 //!
 //! Runs as its own process (`batteryhub-taskbar.exe --rename <device>`), like the dashboard, and
-//! tells the taskbar program (registered message "BatteryHub.NamesChanged") when it saved.
+//! tells the taskbar program (registered message "WirelessBatteryMonitor.NamesChanged") when it saved.
 use std::cell::RefCell;
 
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
@@ -20,7 +20,7 @@ use crate::gui::{self, Buffer, Face, Fonts, Hits, Theme, rect};
 use crate::i18n::{tr, trf};
 use crate::settings::{self, NAME_MAX};
 
-const CLASS: PCWSTR = w!("BatteryHub.Rename");
+const CLASS: PCWSTR = w!("WirelessBatteryMonitor.Rename");
 const SETTINGS_KEY: &str = crate::install::TASKBAR.settings_key;
 const ID_EDIT: i32 = 100;
 const ID_SAVE: u32 = 1;
@@ -31,7 +31,7 @@ const EM_LIMITTEXT: u32 = 0xC5;
 
 /// Message the taskbar program registers to hear about renamed devices.
 pub fn names_changed_message() -> u32 {
-    unsafe { RegisterWindowMessageW(w!("BatteryHub.NamesChanged")) }
+    unsafe { RegisterWindowMessageW(w!("WirelessBatteryMonitor.NamesChanged")) }
 }
 
 /// Starts the dialog for `s` (one at a time: an open one comes to the front).
@@ -158,7 +158,7 @@ impl Dlg {
         let name = name.and_then(settings::clean_name).filter(|n| *n != self.reported);
         settings::set_name(SETTINGS_KEY, &self.status.key, name.as_deref());
         unsafe {
-            if let Ok(main) = FindWindowW(w!("BatteryHub.Taskbar.Main"), None) {
+            if let Ok(main) = FindWindowW(w!("WirelessBatteryMonitor.Taskbar.Main"), None) {
                 let _ = PostMessageW(Some(main), names_changed_message(), WPARAM(0), LPARAM(0));
             }
             let _ = DestroyWindow(self.hwnd);

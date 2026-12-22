@@ -23,10 +23,12 @@ use windows::core::{HSTRING, PCWSTR, w};
 
 use crate::setup::{self, Choices, Opts, Plan, State};
 
-const CLASS: PCWSTR = w!("BatteryHub.Setup");
+const CLASS: PCWSTR = w!("WirelessBatteryMonitor.Setup");
 const WM_WORK: u32 = WM_APP + 1;
 const TIMER_ANIM: usize = 1;
 const W: f32 = 640.0;
+/// `header`: the app's logo instead of a glyph.
+const LOGO: char = '\0';
 const H: f32 = 480.0;
 
 // Hit ids.
@@ -350,15 +352,19 @@ impl Ui {
         self.buf = Some(b);
     }
 
-    /// Big round icon with a glyph, the title and a line under it.
+    /// Big round icon with a glyph (or the app's logo), the title and a line under it.
     #[allow(clippy::too_many_arguments)]
     fn header(&mut self, b: &mut Buffer, w: i32, top: i32, glyph: char, color: windows::Win32::Foundation::COLORREF, title: &str, sub: &str) -> i32 {
         let t = self.theme;
         let p = self.px(32.0);
         let r = self.px(24.0) as f32;
-        b.circle(p as f32 + r, top as f32 + r, r, gui::mix(t.bg, color, 0.2), 1.0);
-        let gf = self.fonts.get(self.px(22.0), 400, Face::Icons);
-        b.text(&glyph.to_string(), gf, color, rect(p, top, 2 * r as i32, 2 * r as i32), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        if glyph == LOGO {
+            b.app_icon(p, top, 2 * r as i32);
+        } else {
+            b.circle(p as f32 + r, top as f32 + r, r, gui::mix(t.bg, color, 0.2), 1.0);
+            let gf = self.fonts.get(self.px(22.0), 400, Face::Icons);
+            b.text(&glyph.to_string(), gf, color, rect(p, top, 2 * r as i32, 2 * r as i32), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        }
         let x = p + 2 * r as i32 + self.px(16.0);
         let tf = self.fonts.get(self.px(24.0), 600, Face::Display);
         b.text(title, tf, t.text, rect(x, top - self.px(1.0), w - x - p, self.px(32.0)), DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
@@ -414,7 +420,7 @@ impl Ui {
         let p = self.px(32.0);
         let st = self.st.clone();
         let plan = setup::plan(&st);
-        let mut y = self.header(b, w, self.px(28.0) + dy, '\u{E83F}', t.accent, &format!("BatteryHub {}", self.version_label()), &tr(self.ed.description));
+        let mut y = self.header(b, w, self.px(28.0) + dy, LOGO, t.accent, &format!("{} {}", batteryhub::brand::NAME, self.version_label()), &tr(self.ed.description));
         // What is installed now.
         let card_h = self.px(96.0);
         b.card(p as f32, y as f32, (w - 2 * p) as f32, card_h as f32, 8.0 * self.s, t.card, t.stroke);

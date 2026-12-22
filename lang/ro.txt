@@ -142,7 +142,6 @@ Install updates silently = Instalează actualizările în fundal
 Jan = Ian
 Join "{a}" and "{b}" as one device?\n\nTheir battery history and settings are combined under "{b}". Both connections then show one device. They can be separated again from the device menu, which brings back their battery history from before the join. = Unești „{a}” și „{b}” într-un singur dispozitiv?\n\nIstoricul bateriei și setările vor fi reunite sub „{b}”. Ambele conexiuni vor afișa un singur dispozitiv. Le poți separa din nou din meniul dispozitivului, iar istoricul bateriei dinaintea unirii revine.
 These are different kinds of device. Join them only if they are two connections of one device. = Sunt tipuri diferite de dispozitive. Unește-le doar dacă sunt două conexiuni ale aceluiași dispozitiv.
-Join the Discord server = Accesează serverul Discord
 Join with another connection = Unește cu altă conexiune
 Ask to join devices with the same name = Întreabă dacă să unească dispozitivele cu același nume
 Jul = Iul

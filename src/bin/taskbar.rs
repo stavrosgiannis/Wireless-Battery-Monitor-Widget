@@ -468,12 +468,8 @@ const SIDE_FREE: u32 = 4;
 const ID_HELP_GITHUB: usize = 200;
 const ID_HELP_RELEASE_FIRST: usize = 201;
 const HELP_RELEASES: usize = 5;
-const ID_HELP_DISCORD: usize = 207;
-/// The project's Discord server (a permanent invite).
-const DISCORD_URL: &str = "https://discord.gg/aVp2E7a9tb";
-/// "BatteryHub is free and will stay free": opens the page for a tip.
-const ID_HELP_FREE: usize = 208;
-const SUPPORT_URL: &str = "https://ferloom.lol/donate";
+/// "Based on BatteryHub": the version, the license and the credit to BatteryHub.
+const ID_HELP_ABOUT: usize = 208;
 const SPEED_TEST_URL: &str = "https://speed.cloudflare.com/";
 /// "Show the icon when no device is connected".
 const ID_SHOW_EMPTY: usize = 210;
@@ -501,8 +497,8 @@ const _: () = assert!(
     "menu ids overlap"
 );
 
-pub const MAIN_CLASS: windows::core::PCWSTR = w!("BatteryHub.Taskbar.Main");
-const STRIP_CLASS: windows::core::PCWSTR = w!("BatteryHub.Taskbar.Strip");
+pub const MAIN_CLASS: windows::core::PCWSTR = w!("WirelessBatteryMonitor.Taskbar.Main");
+const STRIP_CLASS: windows::core::PCWSTR = w!("WirelessBatteryMonitor.Taskbar.Strip");
 const SETTINGS_KEY: &str = batteryhub::install::TASKBAR.settings_key;
 const OVERFLOW_NOTICE_SHOWN: &str = "TaskbarOverflowNoticeShown";
 /// Folder name of this edition's data (%LOCALAPPDATA%\BatteryHub\Taskbar).
@@ -8427,7 +8423,7 @@ impl App {
         d.uCallbackMessage = WM_TRAY;
         d.hIcon = icon;
         d.dwInfoFlags = NIIF_INFO;
-        ui::fill_wide(&mut d.szTip, "BatteryHub");
+        ui::fill_wide(&mut d.szTip, batteryhub::brand::NAME);
         ui::fill_wide(&mut d.szInfoTitle, title);
         ui::fill_wide(&mut d.szInfo, text);
         unsafe {
@@ -8923,7 +8919,7 @@ fn on_update_downloaded(main: HWND, result: Result<batteryhub::update::Verified,
 /// (any release, also an older one; verified like an update).
 /// Opens an approved public page in the default browser.
 fn open_url(url: &str) {
-    if !url.starts_with("https://github.com/") && url != DISCORD_URL && url != SUPPORT_URL && url != SPEED_TEST_URL {
+    if !url.starts_with("https://github.com/") && url != SPEED_TEST_URL {
         return;
     }
     unsafe {
@@ -8975,7 +8971,7 @@ fn recent_releases() -> Vec<(String, String)> {
 }
 
 fn open_version_list(main: HWND) {
-    let setup = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("BatteryHub-Setup.exe")));
+    let setup = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join(batteryhub::install::SETUP_COPY)));
     match setup {
         Some(s) if s.exists() => {
             let _ = std::process::Command::new(s).arg("/versions").spawn();
@@ -9286,7 +9282,7 @@ fn hold_tray_edge(held: &mut Option<(i32, Instant)>, left: i32, now: Instant) ->
 }
 
 fn autostart_name() -> &'static str {
-    batteryhub::install::TASKBAR.run_value.unwrap_or("BatteryHub Taskbar")
+    batteryhub::install::TASKBAR.run_value.unwrap_or(batteryhub::brand::NAME)
 }
 
 /// This exe is set to "Run this program as an administrator", which keeps Windows from starting it
@@ -9685,24 +9681,28 @@ fn is_our_strip(h: HWND) -> bool {
         GetWindowThreadProcessId(h, Some(&mut pid));
         let mut class = [0u16; 64];
         let n = GetClassNameW(h, &mut class) as usize;
-        pid == std::process::id() && String::from_utf16_lossy(&class[..n]) == "BatteryHub.Taskbar.Strip"
+        pid == std::process::id() && String::from_utf16_lossy(&class[..n]) == "WirelessBatteryMonitor.Taskbar.Strip"
     }
 }
 
-/// "BatteryHub is free": shown once after a new installation.
-fn free_notice() {
-    let text = tr(FREE_NOTICE);
-    unsafe {
+/// "Based on BatteryHub" in the Help menu: this version, the BatteryHub version it is based on, the
+/// credit and the license. Yes opens BatteryHub's page. (The text shown is in brand.rs.)
+fn about() {
+    let text = trf(FREE_NOTICE, &[("version", &batteryhub::install::version_label()), ("upstream", batteryhub::brand::UPSTREAM_VERSION)]);
+    let yes = unsafe {
         MessageBoxW(
             None,
             &windows::core::HSTRING::from(text),
             &windows::core::HSTRING::from(tr("BatteryHub is free")),
-            MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND | MB_TOPMOST,
-        );
+            MB_YESNO | MB_ICONINFORMATION | MB_SETFOREGROUND | MB_TOPMOST,
+        )
+    } == IDYES;
+    if yes {
+        open_url(batteryhub::brand::UPSTREAM_URL);
     }
 }
 
-/// Once after a new installation, after the notice that BatteryHub is free: whether new versions
+/// Once after a new installation: whether new versions
 /// install themselves. Yes turns on the automatic check and the silent install (the same two
 /// options as in the widget menu).
 fn silent_update_question() {
@@ -10598,10 +10598,8 @@ unsafe fn show_menu_once(
                 let _ = AppendMenuW(sub, MF_SEPARATOR, 0, windows::core::PCWSTR::null());
                 let _ = AppendMenuW(sub, MF_STRING, ID_HELP_GITHUB, &windows::core::HSTRING::from(tr("Go to the GitHub page")));
                 icons.set(sub, ID_HELP_GITHUB as u32, false, ui::glyph::INFO);
-                let _ = AppendMenuW(sub, MF_STRING, ID_HELP_DISCORD, &windows::core::HSTRING::from(tr("Join the Discord server")));
-                icons.set(sub, ID_HELP_DISCORD as u32, false, ui::glyph::CHAT);
-                let _ = AppendMenuW(sub, MF_STRING, ID_HELP_FREE, &windows::core::HSTRING::from(format!("{}  ♥", tr("BatteryHub is free and will stay free"))));
-                icons.set(sub, ID_HELP_FREE as u32, false, ui::glyph::HEART);
+                let _ = AppendMenuW(sub, MF_STRING, ID_HELP_ABOUT, &windows::core::HSTRING::from(tr("BatteryHub is free and will stay free")));
+                icons.set(sub, ID_HELP_ABOUT as u32, false, ui::glyph::HEART);
                 let _ = AppendMenuW(sub, MF_SEPARATOR, 0, windows::core::PCWSTR::null());
                 let _ = AppendMenuW(sub, MF_STRING | MF_GRAYED, 0, &windows::core::HSTRING::from(tr("Recent updates")));
                 let releases = recent_releases();
@@ -10784,8 +10782,9 @@ unsafe fn show_menu_once(
                     });
                 }
                 ID_HELP_GITHUB => open_url(&format!("https://github.com/{}", batteryhub::update::REPO)),
-                ID_HELP_DISCORD => open_url(DISCORD_URL),
-                ID_HELP_FREE => open_url(SUPPORT_URL),
+                ID_HELP_ABOUT => {
+                    std::thread::spawn(about);
+                }
                 id if (ID_HELP_RELEASE_FIRST..ID_HELP_RELEASE_FIRST + HELP_RELEASES).contains(&id) => {
                     if let Some((_, url)) = recent_releases().get(id - ID_HELP_RELEASE_FIRST) {
                         open_url(url);
@@ -11761,7 +11760,7 @@ const TASKBAR_PARTS: [&str; 16] = [
     "TrayButton",
     "TrayShowDesktopButtonWClass",
     "SIBTrayButton",
-    "BatteryHub.Taskbar.Strip",
+    "WirelessBatteryMonitor.Taskbar.Strip",
 ];
 
 /// Screen x where the room left of the notification area (from `tray_left`) ends: Windows 10 puts
@@ -12381,7 +12380,7 @@ impl Drop for Surface {
     }
 }
 
-const CARD_CLASS: windows::core::PCWSTR = w!("BatteryHub.Taskbar.Card");
+const CARD_CLASS: windows::core::PCWSTR = w!("WirelessBatteryMonitor.Taskbar.Card");
 
 /// The hover card: a layered, topmost popup owned by the main window. It takes the mouse (to pick
 /// an hour on its chart) but is never activated.
@@ -13121,7 +13120,7 @@ fn main() {
         // One instance only (diagnostic runs with BH_DEBUG may start a second one for testing).
         // GetLastError must be read right after CreateMutexW: reading an environment variable that
         // is not set overwrites it (ERROR_ENVVAR_NOT_FOUND), which used to let every copy start.
-        let _mutex = CreateMutexW(None, true, w!("Local\\BatteryHub.Taskbar"));
+        let _mutex = CreateMutexW(None, true, w!("Local\\WirelessBatteryMonitor.Taskbar"));
         let already_running = GetLastError() == ERROR_ALREADY_EXISTS;
         let second_ok = std::env::var_os("BH_DEBUG").is_some() || std::env::var_os("BH_SECOND_INSTANCE").is_some();
         if already_running && !second_ok {
@@ -13147,7 +13146,7 @@ fn main() {
             };
             RegisterClassExW(&wc);
         }
-        let Ok(main) = CreateWindowExW(WS_EX_TOOLWINDOW, MAIN_CLASS, w!("BatteryHub Taskbar"), WS_POPUP, 0, 0, 0, 0, None, None, Some(hinst.into()), None)
+        let Ok(main) = CreateWindowExW(WS_EX_TOOLWINDOW, MAIN_CLASS, w!("Wireless Battery Monitor"), WS_POPUP, 0, 0, 0, 0, None, None, Some(hinst.into()), None)
         else {
             return;
         };
@@ -13216,14 +13215,11 @@ fn main() {
         // The Help menu's latest releases, asked for now, so they are there the first time the
         // menu opens (not "Loading...").
         let _ = recent_releases();
-        // Started by the setup after a new installation: say once that BatteryHub is free (people
-        // were found selling it). Its own thread, so the strip keeps working while it is open.
+        // Started by the setup after a new installation: ask once whether updates install
+        // themselves. Its own thread, so the strip keeps working while the question is open.
         if batteryhub::util::reg_get_string(SETTINGS_KEY, "FreeNotice").is_some() {
             batteryhub::util::reg_delete_value(SETTINGS_KEY, "FreeNotice");
-            std::thread::spawn(|| {
-                free_notice();
-                silent_update_question();
-            });
+            std::thread::spawn(silent_update_question);
         }
         // Autostart is on but cannot work (marked to run as administrator): say so once, as the
         // user had to start BatteryHub by hand to see it.

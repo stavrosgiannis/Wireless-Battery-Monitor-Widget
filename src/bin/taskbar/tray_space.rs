@@ -75,7 +75,7 @@ impl Reservation {
                     d.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
                     d.uCallbackMessage = WM_TRAY;
                     d.hIcon = icon;
-                    ui::fill_wide(&mut d.szTip, &format!("BatteryHub widget {}/{}", slot + 1, COUNT));
+                    ui::fill_wide(&mut d.szTip, &format!("{} widget {}/{}", batteryhub::brand::NAME, slot + 1, COUNT));
                     *added = Shell_NotifyIconW(NIM_ADD, &d).as_bool();
                 }
                 let _ = DestroyIcon(icon);

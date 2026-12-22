@@ -1,4 +1,4 @@
-//! BatteryHub Taskbar setup: install, update, reinstall, downgrade or uninstall the taskbar
+//! Wireless Battery Monitor setup: install, update, reinstall, downgrade or uninstall the taskbar
 //! edition, with a window, or silently with /S.
 #![windows_subsystem = "windows"]
 
@@ -7,7 +7,7 @@ mod setup;
 #[path = "../window.rs"]
 mod window;
 
-const PAYLOAD: &[u8] = include_bytes!(concat!(env!("BH_PAYLOAD_DIR"), "/batteryhub-taskbar.exe"));
+const PAYLOAD: &[u8] = include_bytes!(concat!(env!("BH_PAYLOAD_DIR"), "/wireless-battery-monitor.exe"));
 
 fn main() {
     let ed = batteryhub::install::TASKBAR;

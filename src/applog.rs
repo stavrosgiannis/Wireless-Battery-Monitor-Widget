@@ -6,7 +6,7 @@ const MAX_BYTES: u64 = 256 * 1024;
 const KEEP_BYTES: usize = 128 * 1024;
 
 pub fn path() -> std::path::PathBuf {
-    crate::util::data_dir(crate::install::TASKBAR.short).join("BatteryHub.log")
+    crate::util::data_dir(crate::install::TASKBAR.short).join("WirelessBatteryMonitor.log")
 }
 
 /// Called once at start: a log that has grown too long is cut to its newest half, the start is
@@ -20,7 +20,7 @@ pub fn init() {
         let from = bytes[from..].iter().position(|&b| b == b'\n').map_or(from, |i| from + i + 1);
         let _ = std::fs::write(&file, &bytes[from..]);
     }
-    line(&format!("start BatteryHub {}, Windows build {}", crate::install::version_label(), crate::report::windows_build()));
+    line(&format!("start {} {} (BatteryHub {}), Windows build {}", crate::brand::NAME, crate::install::version_label(), crate::brand::UPSTREAM_VERSION, crate::report::windows_build()));
     std::panic::set_hook(Box::new(|info| line(&format!("crash: {info}"))));
 }
 

@@ -265,7 +265,6 @@ Go to the GitHub page = Открыть страницу на GitHub
 RAM = ОЗУ
 Recent updates = Последние обновления
 Loading... = Загрузка...
-Join the Discord server = Присоединиться к серверу Discord
 Information display = Отображение информации
 New device defaults = Настройки новых устройств по умолчанию
 Defaults for all new devices = Настройки всех новых устройств по умолчанию

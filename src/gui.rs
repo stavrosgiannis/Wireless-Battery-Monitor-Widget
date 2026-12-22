@@ -344,6 +344,20 @@ impl Buffer {
         }
     }
 
+    /// The logo: the program's own icon, `size` px wide.
+    pub fn app_icon(&mut self, x: i32, y: i32, size: i32) {
+        use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+        use windows::Win32::UI::WindowsAndMessaging::{DI_NORMAL, DestroyIcon, DrawIconEx, HICON, IMAGE_ICON, LR_DEFAULTCOLOR, LoadImageW};
+        unsafe {
+            let hinst = GetModuleHandleW(None).unwrap_or_default();
+            let id = windows::core::PCWSTR(std::ptr::without_provenance(1)); // MAKEINTRESOURCE(1)
+            let Ok(icon) = LoadImageW(Some(hinst.into()), id, IMAGE_ICON, size, size, LR_DEFAULTCOLOR) else { return };
+            let icon = HICON(icon.0);
+            let _ = DrawIconEx(self.dc, x, y, icon, size, size, 0, None, DI_NORMAL);
+            let _ = DestroyIcon(icon);
+        }
+    }
+
     /// Copies all pixels of `other` (same size) into this buffer.
     pub fn copy_from(&mut self, other: &mut Buffer) {
         if other.w == self.w && other.h == self.h {

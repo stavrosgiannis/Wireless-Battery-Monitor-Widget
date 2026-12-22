@@ -26,7 +26,7 @@ use crate::history::{self, Point};
 use crate::i18n::{n_, tr, trf};
 use crate::stats::{self, Stats, fmt_hours, fmt_rate};
 
-pub const CLASS: PCWSTR = w!("BatteryHub.Dashboard");
+pub const CLASS: PCWSTR = w!("WirelessBatteryMonitor.Dashboard");
 /// Posted by the taskbar program: the history file was written (read it again).
 pub const WM_DASH_RELOAD: u32 = WM_APP + 30;
 /// Posted by the taskbar program: show tab `wparam` and come to the front.
@@ -47,9 +47,9 @@ pub const COPY_RESET_ICON: usize = 5;
 /// (U+001F) and the item number (the Settings tab's controls).
 pub const COPY_ACTION: usize = 6;
 /// The taskbar program's hidden main window.
-const TASKBAR_CLASS: PCWSTR = w!("BatteryHub.Taskbar.Main");
+const TASKBAR_CLASS: PCWSTR = w!("WirelessBatteryMonitor.Taskbar.Main");
 const TIMER_ANIM: usize = 1;
-const KEY_PROP: PCWSTR = w!("BatteryHub.DeviceKey");
+const KEY_PROP: PCWSTR = w!("WirelessBatteryMonitor.DeviceKey");
 const SETTINGS_KEY: &str = crate::install::TASKBAR.settings_key;
 const EDITION: &str = crate::install::TASKBAR.short;
 
@@ -1145,6 +1145,7 @@ impl Dash {
         let cy = (r.top + self.px(70.0)) as f32;
         let (glyph, title, body) = TOUR[step];
         let tf = self.fonts.get(self.px(24.0), 600, Face::Display);
+        let tf_small = self.fonts.get(self.px(19.0), 600, Face::Display);
         let bf = self.fonts.get(self.px(14.0), 400, Face::Text);
         let gf = self.fonts.get(self.px(30.0), 400, Face::Icons);
         let draw = |me: &mut Self, b: &mut Buffer, glyph: char, title: &str, body: &str, parts: [(f32, i32); 3]| {
@@ -1154,6 +1155,7 @@ impl Dash {
             b.circle((cx + idx) as f32, cy, rr, gui::mix(t.card, t.accent, 0.16 * ik), 1.0);
             b.text(&glyph.to_string(), gf, gui::mix(t.card, t.accent, ik), rect(cx + idx - me.px(34.0), cy as i32 - me.px(34.0), me.px(68.0), me.px(68.0)), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
             let (tk, tdx) = parts[1];
+            let tf = if b.measure(title, tf).cx > cw - me.px(48.0) { tf_small } else { tf };
             b.text(title, tf, gui::mix(t.card, t.text, tk), rect(r.left + tdx + me.px(24.0), r.top + me.px(122.0), cw - me.px(48.0), me.px(36.0)), DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
             let (bk, bdx) = parts[2];
             b.text(body, bf, gui::mix(t.card, t.dim, bk), rect(r.left + bdx + me.px(48.0), r.top + me.px(166.0), cw - me.px(96.0), me.px(80.0)), DT_CENTER | DT_WORDBREAK);
@@ -1236,8 +1238,14 @@ impl Dash {
         let t = self.theme;
         b.fill(0, 0, side, h, gui::mix(t.bg, t.card, 0.55));
         b.fill(side - self.px(1.0).max(1), 0, self.px(1.0).max(1), h, t.stroke);
-        let brand = self.fonts.get(self.px(15.0), 600, Face::Display);
-        b.text("BatteryHub", brand, t.text, rect(self.px(22.0), self.px(22.0), side - self.px(30.0), self.px(28.0)), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        // The logo and the name in two lines ("Wireless" / "Battery Monitor").
+        b.app_icon(self.px(20.0), self.px(21.0), self.px(32.0));
+        let brand = self.fonts.get(self.px(14.0), 600, Face::Display);
+        let (first_line, second_line) = crate::brand::NAME.split_once(' ').unwrap_or((crate::brand::NAME, ""));
+        for (i, line) in [first_line, second_line].into_iter().enumerate() {
+            let r = rect(self.px(62.0), self.px(19.0 + 18.0 * i as f32), side - self.px(68.0), self.px(18.0));
+            b.text(line, brand, t.text, r, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        }
         let small = self.fonts.get(self.px(12.0), 400, Face::Text);
         let link = rect(self.px(22.0), h - self.px(40.0), side - self.px(34.0), self.px(24.0));
         b.text(&tr("Quick tour"), small, if self.hover == Some(ID_TOUR_OPEN) { t.accent } else { t.dim }, link, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
@@ -2364,7 +2372,7 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
 
 fn set_title(hwnd: HWND, name: &str) {
     unsafe {
-        let _ = SetWindowTextW(hwnd, &HSTRING::from(format!("{name} - BatteryHub")));
+        let _ = SetWindowTextW(hwnd, &HSTRING::from(format!("{name} - {}", crate::brand::NAME)));
     }
 }
 
@@ -2400,7 +2408,7 @@ pub fn run_standalone(args: &[String]) {
         let Ok(hwnd) = CreateWindowExW(
             WINDOW_EX_STYLE::default(),
             CLASS,
-            &HSTRING::from(format!("{} - BatteryHub", status.name)),
+            &HSTRING::from(format!("{} - {}", status.name, crate::brand::NAME)),
             WS_OVERLAPPEDWINDOW,
             x,
             y,

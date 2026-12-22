@@ -18,7 +18,7 @@
 //! decimal separator, `.` (3.9, the default) or `,` (3,9), used by `decimal()`.
 //!
 //! The languages in `lang/` are built into the exe. Users can add their own (or fix a built-in
-//! one): any `*.txt` in `%LOCALAPPDATA%\BatteryHub\Languages` is listed in the Language menu, and
+//! one): any `*.txt` in `%LOCALAPPDATA%\WirelessBatteryMonitor\Languages` is listed in the Language menu, and
 //! one with the same `@code` as a built-in language replaces that language's texts it contains.
 //! `lang/en.txt` lists every text of the program and is the template for a new language.
 use std::collections::HashMap;
@@ -116,10 +116,10 @@ pub fn parse(src: &str) -> Language {
     l
 }
 
-/// `%LOCALAPPDATA%\BatteryHub\Languages`: the user's own language files.
+/// `%LOCALAPPDATA%\WirelessBatteryMonitor\Languages`: the user's own language files.
 pub fn user_dir() -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    base.join("BatteryHub").join("Languages")
+    base.join(crate::install::FOLDER).join("Languages")
 }
 
 fn user_files(dir: &Path) -> Vec<Language> {
@@ -253,7 +253,10 @@ pub fn current() -> String {
 
 /// The translation of an English text, or the text itself.
 pub fn tr(english: &str) -> String {
-    CURRENT.read().ok().and_then(|c| c.as_ref().and_then(|c| c.texts.get(english).cloned())).unwrap_or_else(|| english.to_string())
+    let current = CURRENT.read().ok();
+    let current = current.as_ref().and_then(|c| c.as_ref());
+    let translated = current.and_then(|c| c.texts.get(english).cloned()).unwrap_or_else(|| english.to_string());
+    crate::brand::text(english, translated, current.map_or("en", |c| &c.code))
 }
 
 /// `tr` with `{placeholders}` filled in: `trf("{name}: {level}%", &[("name", &n), ("level", &l)])`.

@@ -265,7 +265,6 @@ GPU = GPU
 Recent updates = 最近の更新
 RAM = RAM
 Loading... = 読み込み中...
-Join the Discord server = Discord サーバーに参加
 Information display = 情報の表示方法
 New device defaults = 新しいデバイスの既定値
 Defaults for all new devices = すべての新しいデバイスの既定値

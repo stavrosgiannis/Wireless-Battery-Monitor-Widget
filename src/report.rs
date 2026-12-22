@@ -1,8 +1,8 @@
 //! "Request support for a device": the device list and the text of the request.
 //!
 //! The window (report_window.rs) lets the user pick a device that is not shown, and *Send* copies
-//! what is shown in the window and opens the device-requests forum on Discord. Nothing is sent
-//! from the app itself: the user pastes the request there and sends it.
+//! what is shown in the window and opens a GitHub issue filled in with it. Nothing is sent from the
+//! app itself: the user presses Submit there.
 //!
 //! Privacy: the request holds the device name, its type, the user's own notes and a short technical
 //! summary (vendor / product id, HID usage pages and report sizes, USB interface classes, the Windows
@@ -27,6 +27,7 @@ pub const TYPE_LABELS: [&str; TYPES.len()] = [n_("Mouse"), n_("Keyboard"), n_("H
 /// A fixed phrase of the request: in the user's language and, for whoever reads it, in English.
 fn both(english: &'static str) -> String {
     let own = tr(english);
+    let english = crate::brand::text(english, english.to_string(), "en");
     if own == english { own } else { format!("{own} / {english}") }
 }
 
@@ -311,7 +312,7 @@ pub fn issue_body(r: &Request, c: Option<&Candidate>, windows_build: &str, app_v
     for line in tech_summary(c) {
         s += &format!("- {line}\n");
     }
-    s += &format!("- Windows build {windows_build}, BatteryHub {app_version}\n\n");
+    s += &format!("- Windows build {windows_build}, {} {app_version} (BatteryHub {})\n\n", crate::brand::NAME, crate::brand::UPSTREAM_VERSION);
     s += &format!("_{}_\n", both(n_("Sent from the BatteryHub app (Request support for a device).")));
     s
 }
@@ -332,8 +333,8 @@ pub fn feedback_body(name: &str, notes: &str, c: Option<&Candidate>, windows_bui
     for line in tech_summary(c) {
         s += &format!("- {line}\n");
     }
-    s += &format!("- Windows build {windows_build}, BatteryHub {app_version}\n\n");
-    s += "_Sent from the BatteryHub app (Send feedback). The report file with the log is attached below._\n";
+    s += &format!("- Windows build {windows_build}, {} {app_version} (BatteryHub {})\n\n", crate::brand::NAME, crate::brand::UPSTREAM_VERSION);
+    s += &format!("_Sent from {} (Send feedback). The report file with the log is attached below._\n", crate::brand::NAME);
     s
 }
 
@@ -367,23 +368,6 @@ pub fn url_encode(s: &str) -> String {
         }
     }
     out
-}
-
-/// Where device requests are posted: the Discord invite to the device-requests forum (it joins the
-/// server if needed). The app copies the request; the user makes a post for the device and pastes it.
-pub const REQUESTS_CHANNEL: &str = "https://discord.gg/ST5YWwcCxb";
-
-/// The request as one Discord message: the title in bold, then the body. Discord takes at most
-/// 2000 characters, so a longer one is cut at a line end (the HID list is the long part).
-pub fn discord_message(title: &str, body: &str) -> String {
-    const MAX: usize = 1990;
-    let mut s = format!("**{title}**\n{body}");
-    if s.chars().count() > MAX {
-        let cut: String = s.chars().take(MAX - 2).collect();
-        let end = cut.rfind('\n').unwrap_or(cut.len());
-        s = format!("{}\n…", &cut[..end]);
-    }
-    s
 }
 
 /// Link to GitHub's "new issue" form, filled in.
@@ -457,7 +441,7 @@ mod tests {
         assert!(body.contains("- IDs: `1E7D:3A3F`\n"));
         assert!(body.contains("`if3 FF00:0001 64/64/0`, `if4 000C:0001 3/0/0`"));
         assert!(body.contains("- USB: HIDClass (HidUsb) x2, MEDIA (usbaudio)\n"));
-        assert!(body.contains("- Windows build 26300.9974, BatteryHub v1.2\n"));
+        assert!(body.contains(&format!("- Windows build 26300.9974, {} v1.2 (BatteryHub {})\n", crate::brand::NAME, crate::brand::UPSTREAM_VERSION)));
         let none = issue_body(&Request { model: "X".into(), kind: "other".into(), name: "Kris".into(), notes: String::new() }, None, "1.0", "v1.2");
         assert!(!none.contains("### Notes"));
         assert!(none.contains("### Requested by\nKris\n\n"));
@@ -467,7 +451,7 @@ mod tests {
     #[test]
     fn url() {
         assert_eq!(url_encode("a b&c=ü/#"), "a%20b%26c%3D%C3%BC%2F%23");
-        assert_eq!(issue_url("T 1", "x\ny"), "https://github.com/ferloom/Wireless-Device-Battery-Monitor/issues/new?title=T%201&body=x%0Ay");
+        assert_eq!(issue_url("T 1", "x\ny"), "https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget/issues/new?title=T%201&body=x%0Ay");
     }
 
     #[test]

@@ -18,7 +18,7 @@ use windows::core::{HSTRING, PCWSTR, w};
 
 use crate::gui::{Face, Fonts, Theme};
 
-const CLASS: PCWSTR = w!("BatteryHub.DpiInline");
+const CLASS: PCWSTR = w!("WirelessBatteryMonitor.DpiInline");
 const ID_EDIT: i32 = 100;
 const EM_SETSEL: u32 = 0xB1;
 const EM_LIMITTEXT: u32 = 0xC5;

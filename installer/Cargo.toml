@@ -4,12 +4,12 @@ version = "1.0.1"
 edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-or-later"
-description = "Setup (install / update / uninstall) for BatteryHub"
+description = "Setup (install / update / uninstall) for Wireless Battery Monitor"
 
 # The program files are embedded at build time: BH_PAYLOAD_DIR must be the folder that holds
-# batteryhub-taskbar.exe (build-release.ps1 sets it).
+# wireless-battery-monitor.exe (build-release.ps1 sets it).
 [[bin]]
-name = "BatteryHub-Taskbar-Setup"
+name = "WirelessBatteryMonitor-Setup"
 path = "src/bin/taskbar_setup.rs"
 
 [dependencies]

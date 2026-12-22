@@ -186,11 +186,11 @@ pub fn pcwstr(w: &[u16]) -> PCWSTR {
     PCWSTR(w.as_ptr())
 }
 
-/// `%LOCALAPPDATA%\BatteryHub\<edition>`: data the program keeps (battery history). Separate from
+/// `%LOCALAPPDATA%\WirelessBatteryMonitor\<edition>`: data the program keeps (battery history). Separate from
 /// the program folder, so it survives an update and the uninstaller asks before removing it.
 pub fn data_dir(edition: &str) -> std::path::PathBuf {
     let base = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    base.join("BatteryHub").join(edition)
+    base.join(crate::install::FOLDER).join(edition)
 }
 
 /// Moves `from` over `to` in one step (MoveFileEx, REPLACE_EXISTING | WRITE_THROUGH): `to` is

@@ -7,6 +7,7 @@ pub mod applog;
 pub mod alerts_dialog;
 pub mod audio;
 pub mod ble;
+pub mod brand;
 pub mod cardfx;
 pub mod custom_icon;
 pub mod dashboard;

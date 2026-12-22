@@ -265,7 +265,6 @@ GPU = GPU
 Recent updates = Bản cập nhật gần đây
 RAM = RAM
 Loading... = Đang tải...
-Join the Discord server = Tham gia máy chủ Discord
 Information display = Cách hiển thị thông tin
 New device defaults = Mặc định cho thiết bị mới
 Defaults for all new devices = Mặc định cho tất cả thiết bị mới

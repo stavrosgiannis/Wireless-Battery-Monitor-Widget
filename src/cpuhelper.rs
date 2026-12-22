@@ -37,18 +37,18 @@ pub const SETUP_ARG: &str = "--cpu-temp-setup";
 pub const REMOVE_ARG: &str = "--cpu-temp-remove";
 
 /// The helper's shared memory: [magic u32][°C i32][Unix seconds i64].
-pub const MAP_NAME: PCWSTR = w!("Global\\BatteryHubCpuTemp");
+pub const MAP_NAME: PCWSTR = w!("Global\\WirelessBatteryMonitorCpuTemp");
 pub const MAGIC: u32 = 0x5443_4842; // "BHCT"
 /// Held by the widget while it shows the processor's temperature.
-const WANTED: PCWSTR = w!("Global\\BatteryHubCpuTempWanted");
+const WANTED: PCWSTR = w!("Global\\WirelessBatteryMonitorCpuTempWanted");
 /// Reads (2 s apart) without anybody holding `WANTED` before the helper ends.
 const UNWANTED_READS: u32 = 5;
 
-const FOLDER: &str = "BatteryHub CPU temperature";
-const EXE: &str = "batteryhub-cputemp.exe";
-const TASK: &str = "BatteryHub CPU temperature";
+const FOLDER: &str = "Wireless Battery Monitor CPU temperature";
+const EXE: &str = "wireless-battery-monitor-cputemp.exe";
+const TASK: &str = "Wireless Battery Monitor CPU temperature";
 /// Left in the folder when BatteryHub was the one to install PawnIO.
-const OUR_DRIVER: &str = "pawnio-installed-by-batteryhub";
+const OUR_DRIVER: &str = "pawnio-installed-by-wireless-battery-monitor";
 /// Left in the folder by a setup of this generation of the helper (1 started with Windows and
 /// could not be started by the widget; 2 neither, once the run begun by its setup had ended).
 const GENERATION: &str = "helper-3";
@@ -57,8 +57,8 @@ const GENERATION: &str = "helper-3";
 const TASK_ACCESS: &str = "D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;FRFX;;;IU)";
 /// The file description of BatteryHub (see build.rs) and the one its helper copy gets, which is
 /// what Task Manager calls the process. Not longer than the first.
-const APP_NAME: &str = "BatteryHub - battery levels of wireless devices";
-const HELPER_NAME: &str = "CPU temp (BatteryHub helper)";
+const APP_NAME: &str = "Wireless Battery Monitor - battery levels of wireless devices";
+const HELPER_NAME: &str = "CPU temp (Wireless Battery Monitor helper)";
 const PAWNIO_ID: &str = "namazso.PawnIO";
 const NO_WINDOW: u32 = 0x0800_0000;
 

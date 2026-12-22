@@ -265,7 +265,6 @@ GPU = ГП
 Recent updates = Останні оновлення
 RAM = ОЗП
 Loading... = Завантаження...
-Join the Discord server = Приєднатися до сервера Discord
 Information display = Відображення інформації
 New device defaults = Типові налаштування нових пристроїв
 Defaults for all new devices = Типові налаштування для всіх нових пристроїв

@@ -261,7 +261,6 @@ GPU = GPU
 Recent updates = সাম্প্রতিক আপডেট
 RAM = RAM
 Loading... = লোড হচ্ছে...
-Join the Discord server = Discord সার্ভারে যোগ দিন
 Information display = তথ্য প্রদর্শন
 New device defaults = নতুন ডিভাইসের ডিফল্ট
 Defaults for all new devices = সব নতুন ডিভাইসের ডিফল্ট

@@ -265,7 +265,6 @@ GPU = GPU
 Recent updates = 최근 업데이트
 RAM = RAM
 Loading... = 불러오는 중...
-Join the Discord server = Discord 서버 참여
 Information display = 정보 표시 방식
 New device defaults = 새 기기 기본값
 Defaults for all new devices = 모든 새 기기의 기본값

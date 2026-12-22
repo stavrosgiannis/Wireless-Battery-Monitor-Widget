@@ -30,7 +30,7 @@ fn label(c: &HidColl) -> String {
 fn message(text: &str, flags: windows::Win32::UI::WindowsAndMessaging::MESSAGEBOX_STYLE) -> bool {
     // On top: started from a terminal, the box can open behind its window and nothing seems to happen (#146).
     let flags = flags | MB_SETFOREGROUND | MB_TOPMOST;
-    unsafe { MessageBoxW(None, &HSTRING::from(text), &HSTRING::from("BatteryHub - listen"), flags) == IDOK }
+    unsafe { MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(format!("{} - listen", crate::brand::NAME)), flags) == IDOK }
 }
 
 fn desktop_dir() -> std::path::PathBuf {
@@ -88,7 +88,7 @@ fn ask(i: usize, c: &HidColl, tx: &mpsc::Sender<Line>) {
 /// Builds the report text (no UI).
 pub fn listen(vid: u16, pid: u16, ms: u64) -> String {
     let mut out = String::new();
-    let _ = writeln!(out, "BatteryHub {} listen {}:{}", crate::install::version_label(), hex4(vid), hex4(pid));
+    let _ = writeln!(out, "{} {} listen {}:{}", crate::brand::NAME, crate::install::version_label(), hex4(vid), hex4(pid));
     let colls: Vec<HidColl> = hid::enum_hid().into_iter().filter(|c| c.vid == vid && c.pid == pid).collect();
     if colls.is_empty() {
         let _ = writeln!(out, "No HID collections of this device found. Is the receiver plugged in?");
@@ -179,7 +179,7 @@ pub fn run(arg: Option<&str>) {
         return;
     }
     let report = listen(vid, pid, LISTEN_MS);
-    let path = desktop_dir().join(format!("BatteryHub-listen-{}-{}.txt", hex4(vid), hex4(pid)));
+    let path = desktop_dir().join(format!("WirelessBatteryMonitor-listen-{}-{}.txt", hex4(vid), hex4(pid)));
     let report = report.replace('\n', "\r\n");
     if std::fs::write(&path, report).is_ok() {
         let _ = std::process::Command::new("notepad.exe").arg(&path).spawn();

@@ -15,14 +15,19 @@ pub use windows::Win32::System::Registry::{HKEY_CURRENT_USER as HKCU, HKEY_LOCAL
 use windows::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_Programs, IShellLinkW, KF_FLAG_DEFAULT, SHGetKnownFolderPath, ShellLink};
 use windows::core::{HSTRING, Interface, PCWSTR, PWSTR};
 
-pub const PRODUCT: &str = "BatteryHub";
-/// App version from the VERSION file (set by build.rs; may have four parts, e.g. 1.0.1.1).
+pub const PRODUCT: &str = crate::brand::NAME;
+/// Folder of the program's data in %LOCALAPPDATA% (the WinUI app before version 2 kept its
+/// settings.json there).
+pub const FOLDER: &str = "WirelessBatteryMonitor";
+/// App version (set by build.rs from WBM_VERSION; may have four parts, e.g. 1.0.1.1).
 pub const VERSION: &str = env!("BH_VERSION");
 pub const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 pub const RUN_ONCE_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\RunOnce";
 pub const STARTUP_APPROVED_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+/// Copy of the setup kept in the install folder: "Uninstall" in Windows Settings runs it.
+pub const SETUP_COPY: &str = "WirelessBatteryMonitor-Setup.exe";
 /// Parent of the settings key (removed when empty).
-pub const ROOT_KEY: &str = r"Software\BatteryHub";
+pub const ROOT_KEY: &str = r"Software\WirelessBatteryMonitor";
 
 /// Whether Windows will run this copy at sign-in, including Task Manager's disable switch.
 pub fn autostart_enabled(name: &str, exe: &std::path::Path) -> bool {
@@ -75,7 +80,7 @@ pub fn label_of(version: &str) -> String {
 /// The installable program (names, folders and keys in one place).
 #[derive(Clone, Copy, Debug)]
 pub struct Edition {
-    /// "BatteryHub Taskbar"
+    /// "Wireless Battery Monitor"
     pub name: &'static str,
     /// "Taskbar"
     pub short: &'static str,
@@ -90,22 +95,22 @@ pub struct Edition {
 }
 
 pub const TASKBAR: Edition = Edition {
-    name: "BatteryHub Taskbar",
+    name: crate::brand::NAME,
     short: "Taskbar",
-    exe: "batteryhub-taskbar.exe",
-    settings_key: r"Software\BatteryHub\Taskbar",
-    window_class: "BatteryHub.Taskbar.Main",
-    run_value: Some("BatteryHub Taskbar"),
+    exe: "wireless-battery-monitor.exe",
+    settings_key: r"Software\WirelessBatteryMonitor\Taskbar",
+    window_class: "WirelessBatteryMonitor.Taskbar.Main",
+    run_value: Some(crate::brand::NAME),
     description: crate::i18n::n_("Battery levels of your wireless devices, right on the taskbar"),
 };
 
 impl Edition {
-    /// %LOCALAPPDATA%\Programs\BatteryHub (shared parent, removed only when empty).
+    /// %LOCALAPPDATA%\Programs\Wireless Battery Monitor (shared parent, removed only when empty).
     pub fn root_dir() -> PathBuf {
         let base = std::env::var("LOCALAPPDATA").unwrap_or_else(|_| ".".into());
         PathBuf::from(base).join("Programs").join(PRODUCT)
     }
-    /// %LOCALAPPDATA%\Programs\BatteryHub\Taskbar
+    /// %LOCALAPPDATA%\Programs\Wireless Battery Monitor\Taskbar
     pub fn default_dir(&self) -> PathBuf {
         Self::root_dir().join(self.short)
     }
@@ -153,7 +158,7 @@ pub enum Level {
 /// Listener of the setup's log lines (the setup window).
 pub type LogSink = Box<dyn Fn(Level, &str) + Send + Sync>;
 
-/// The setup's log: every line goes to a log file (`%TEMP%\BatteryHub-Setup.log`, shown by
+/// The setup's log: every line goes to a log file (`%TEMP%\WirelessBatteryMonitor-Setup.log`, shown by
 /// "Show details") and to an optional listener (the setup window). Each file and registry entry
 /// that is created or removed is logged with its full path.
 pub struct Log {
@@ -170,9 +175,9 @@ impl Log {
         log
     }
 
-    /// `%TEMP%\BatteryHub-Setup.log`
+    /// `%TEMP%\WirelessBatteryMonitor-Setup.log`
     pub fn path() -> PathBuf {
-        std::env::temp_dir().join("BatteryHub-Setup.log")
+        std::env::temp_dir().join("WirelessBatteryMonitor-Setup.log")
     }
 
     fn line(&self, level: Level, msg: &str) {
@@ -458,7 +463,7 @@ fn act_on_matching_process<H: Copy>(
 
 /// Window classes of BatteryHub's windows (the program and the windows it opens in their own
 /// processes: dashboard, rename dialog), asked to close before files are replaced.
-const WINDOW_CLASSES: [&str; 3] = ["BatteryHub.Dashboard", "BatteryHub.Rename", "BatteryHub.Taskbar.Main"];
+const WINDOW_CLASSES: [&str; 3] = ["WirelessBatteryMonitor.Dashboard", "WirelessBatteryMonitor.Rename", "WirelessBatteryMonitor.Taskbar.Main"];
 
 /// Stops every process that runs `exe` (the installed program file, full path): first asks its
 /// windows to close (WM_CLOSE), then, after ~3 s, ends what is still running - but only processes

@@ -265,7 +265,6 @@ GPU = GPU
 Recent updates = 最近更新
 RAM = RAM
 Loading... = 正在載入...
-Join the Discord server = 加入 Discord 伺服器
 Information display = 資訊顯示方式
 New device defaults = 新裝置預設值
 Defaults for all new devices = 所有新裝置預設值

@@ -69,7 +69,7 @@ pub struct State {
     pub start_menu: bool,
     pub autostart: bool,
     pub running: bool,
-    /// The original C++ BatteryHub (reported, never touched).
+    /// BatteryHub, by ferloom or the original in C++ (reported, never touched).
     pub original: Option<PathBuf>,
 }
 
@@ -87,6 +87,7 @@ pub fn read_state(ed: &Edition) -> State {
     let original = [
         PathBuf::from(&pf).join(r"BatteryHub\BatteryHub.exe"),
         PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default()).join(r"Programs\BatteryHub\BatteryHub.exe"),
+        PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default()).join(r"Programs\BatteryHub\Taskbar\batteryhub-taskbar.exe"),
     ]
     .into_iter()
     .find(|p| p.exists());
@@ -171,8 +172,7 @@ fn civil(t: SystemTime) -> (i64, i64, i64, i64, i64) {
 /// Progress of a running operation: share done (0..1) and what happens now.
 pub type Progress<'a> = &'a dyn Fn(f32, &str);
 
-/// Copy of the setup kept in the install folder: "Uninstall" in Windows Settings runs it.
-pub const SETUP_COPY: &str = "BatteryHub-Setup.exe";
+pub use inst::SETUP_COPY;
 
 /// Entry in Settings > Apps > Installed apps (also what winget reads for the installed version).
 pub fn apps_key(ed: &Edition) -> String {
@@ -190,7 +190,7 @@ pub fn apps_values(ed: &Edition, dir: &Path, exe: &Path, setup: &Path, version: 
     vec![
         ("DisplayName", ed.name.to_string()),
         ("DisplayVersion", version.to_string()),
-        ("Publisher", "ferloom".to_string()),
+        ("Publisher", batteryhub::brand::PUBLISHER.to_string()),
         ("DisplayIcon", format!("\"{}\",0", exe.display())),
         ("InstallLocation", dir.display().to_string()),
         ("InstallDate", today.to_string()),
@@ -349,6 +349,9 @@ pub fn install(ed: &Edition, payload: &[u8], log: &Log, st: &State, c: &Choices,
     if !c.keep_autostart {
         set_autostart(ed, log, &exe, c.autostart, &mut created);
     }
+    if owns_legacy_installation(ed) {
+        remove_winui_autostart(log);
+    }
 
     // A new installation (not an update): the program says once that it is free.
     if !st.installed
@@ -491,7 +494,7 @@ fn remove_dir_if_empty(log: &Log, p: &Path, removed: &mut Vec<String>) {
 
 /// Name of the setup copy in %TEMP% after it uninstalled itself (a fixed name: there is never more
 /// than one).
-const UNINSTALLED_COPY: &str = "BatteryHub-Setup-uninstalled.exe";
+const UNINSTALLED_COPY: &str = "WirelessBatteryMonitor-Setup-uninstalled.exe";
 
 /// Windows lets a running program be moved but not deleted, so the setup leaves the install folder
 /// for the temporary files, which Windows cleans up. The second folder is for a TEMP on another
@@ -539,31 +542,15 @@ fn owns_legacy_installation(ed: &Edition) -> bool {
     ed.settings_key == inst::TASKBAR.settings_key
 }
 
-/// Leftovers of the pre-release "BatteryHub 2" test builds (taskbar edition only).
-fn remove_legacy(log: &Log, removed: &mut Vec<String>) {
-    if inst::open(HKCU, inst::RUN_KEY, true).is_some_and(|r| r.delete_value("BatteryHub2")) {
-        removed.push(format!("autostart HKCU\\{}\\BatteryHub2", inst::RUN_KEY));
+/// Autostart entry of the WinUI app that Wireless Battery Monitor was before version 2.
+const WINUI_RUN_VALUE: &str = "WirelessBatteryMonitor";
+
+/// The WinUI app must not start next to this one at sign-in, or the taskbar shows both. Only its
+/// autostart entry goes: its files stay until the user deletes them.
+fn remove_winui_autostart(log: &Log) {
+    if inst::open(HKCU, inst::RUN_KEY, true).is_some_and(|r| r.delete_value(WINUI_RUN_VALUE)) {
+        log.ok(format!("Autostart of the version before 2.0 off: removed HKCU\\{}\\{WINUI_RUN_VALUE}", inst::RUN_KEY));
     }
-    for key in [r"Software\BatteryHub2", r"Software\Microsoft\Windows\CurrentVersion\Uninstall\BatteryHub2"] {
-        if inst::open(HKCU, key, false).is_some() && inst::delete_tree(HKCU, key) {
-            removed.push(format!("registry  HKCU\\{key}"));
-        }
-    }
-    let old_dir = Edition::root_dir().with_file_name("BatteryHub2");
-    for f in ["batteryhub-tray.exe", "uninstall.exe"] {
-        let p = old_dir.join(f);
-        if p.exists() && std::fs::remove_file(&p).is_ok() {
-            removed.push(format!("file      {}", p.display()));
-        }
-    }
-    if old_dir.exists() && std::fs::remove_dir(&old_dir).is_ok() {
-        removed.push(format!("folder    {}", old_dir.display()));
-    }
-    let old_lnk = inst::known_folder(&windows::Win32::UI::Shell::FOLDERID_Programs).join("BatteryHub 2.lnk");
-    if old_lnk.exists() && std::fs::remove_file(&old_lnk).is_ok() {
-        removed.push(format!("shortcut  {}", old_lnk.display()));
-    }
-    log.detail("checked old test-build leftovers");
 }
 
 /// Uninstalls: stops the program, removes its files, shortcuts, autostart and the Settings > Apps
@@ -649,9 +636,6 @@ pub fn uninstall(ed: &Edition, log: &Log, st: &State, purge: bool, progress: Pro
     }
 
     progress(0.9, &tr("Cleaning up"));
-    if owns_legacy_installation(ed) {
-        remove_legacy(log, &mut removed);
-    }
     progress(1.0, &tr("Done"));
     if errors.is_empty() { Ok(removed) } else { Err(errors.join("\n")) }
 }
@@ -718,7 +702,7 @@ mod tests {
             short: "PickerTest",
             exe: "picker-test-app.exe",
             settings_key: r"Software\BatteryHubPickerTest",
-            window_class: "BatteryHub.PickerTest.Main",
+            window_class: "WirelessBatteryMonitor.PickerTest.Main",
             run_value: None,
             description: "version picker regression test",
         };
@@ -793,7 +777,7 @@ mod tests {
             short: "SelfUninstallTest",
             exe: "self-uninstall-test-app.exe",
             settings_key: r"Software\BatteryHubSelfUninstallTest",
-            window_class: "BatteryHub.SelfUninstallTest.Main",
+            window_class: "WirelessBatteryMonitor.SelfUninstallTest.Main",
             run_value: None,
             description: "self uninstall regression test",
         };
@@ -836,7 +820,7 @@ mod tests {
             short: "SilentPurgeTest",
             exe: "purge-test-app.exe",
             settings_key: r"Software\BatteryHubPurgeTest",
-            window_class: "BatteryHub.PurgeTest.Main",
+            window_class: "WirelessBatteryMonitor.PurgeTest.Main",
             run_value: None,
             description: "silent purge regression test",
         };
@@ -869,7 +853,7 @@ mod tests {
 
     #[test]
     fn only_taskbar_owns_the_legacy_installation() {
-        let other = Edition { settings_key: r"Software\BatteryHub\SetupTest", ..inst::TASKBAR };
+        let other = Edition { settings_key: r"Software\WirelessBatteryMonitor\SetupTest", ..inst::TASKBAR };
         assert!(owns_legacy_installation(&inst::TASKBAR));
         assert!(!owns_legacy_installation(&other));
     }
@@ -917,15 +901,15 @@ mod tests {
         let dir = PathBuf::from(r"C:\Users\u\AppData\Local\Programs\BatteryHub\Taskbar");
         let v = apps_values(&t, &dir, &dir.join(t.exe), &dir.join(SETUP_COPY), "1.6", "20261124");
         let get = |n: &str| v.iter().find(|(k, _)| *k == n).map(|(_, v)| v.clone()).unwrap();
-        assert_eq!(get("DisplayName"), "BatteryHub Taskbar");
+        assert_eq!(get("DisplayName"), "Wireless Battery Monitor");
         assert_eq!(get("DisplayVersion"), "1.6");
-        assert_eq!(get("Publisher"), "ferloom");
+        assert_eq!(get("Publisher"), "stavrosgiannis");
         assert_eq!(get("InstallLocation"), dir.display().to_string());
         assert_eq!(get("UninstallString"), format!("\"{}\" /uninstall", dir.join(SETUP_COPY).display()));
         assert_eq!(get("QuietUninstallString"), format!("\"{}\" /uninstall /S", dir.join(SETUP_COPY).display()));
-        assert!(get("DisplayIcon").ends_with("batteryhub-taskbar.exe\",0"));
+        assert!(get("DisplayIcon").ends_with("wireless-battery-monitor.exe\",0"));
         // One fixed key per edition: an update or a downgrade rewrites it, never adds another.
-        assert_eq!(apps_key(&t), r"Software\Microsoft\Windows\CurrentVersion\Uninstall\BatteryHub Taskbar");
+        assert_eq!(apps_key(&t), r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Wireless Battery Monitor");
     }
 
     #[test]
@@ -945,8 +929,8 @@ mod tests {
             name: "BatteryHub Setup Test",
             short: "SetupTest",
             exe: "bh-setup-test.exe",
-            settings_key: r"Software\BatteryHub\SetupTest",
-            window_class: "BatteryHub.SetupTest.Main",
+            settings_key: r"Software\WirelessBatteryMonitor\SetupTest",
+            window_class: "WirelessBatteryMonitor.SetupTest.Main",
             run_value: Some("BatteryHub Setup Test"),
             description: "test",
         };

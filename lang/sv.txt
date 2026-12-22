@@ -265,7 +265,6 @@ GPU = GPU
 Recent updates = Senaste uppdateringarna
 RAM = RAM
 Loading... = Läser in...
-Join the Discord server = Gå med i Discord-servern
 Information display = Informationsvisning
 New device defaults = Standardinställningar för nya enheter
 Defaults for all new devices = Standardinställningar för alla nya enheter

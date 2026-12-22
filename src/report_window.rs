@@ -1,7 +1,7 @@
 //! The "Request support for a device" window (see report.rs for what goes into the request).
 //!
-//! Runs on the UI thread of the program; the device scan runs on a worker thread. *Send* copies the
-//! request and opens the device-requests forum on Discord, where the user posts it.
+//! Runs on the UI thread of the program; the device scan runs on a worker thread. *Send* opens
+//! a GitHub issue filled in with the request, which the user submits there.
 use std::cell::RefCell;
 use std::ffi::c_void;
 
@@ -26,7 +26,7 @@ use windows::core::{HSTRING, PCWSTR, w};
 use crate::i18n::{tr, trf};
 use crate::report::{self, Candidate, Request, TYPE_LABELS, TYPES};
 
-const CLASS: PCWSTR = w!("BatteryHubRequest");
+const CLASS: PCWSTR = w!("WirelessBatteryMonitorRequest");
 const WM_CANDIDATES: u32 = WM_APP + 20;
 
 const IDC_DEVICE: i32 = 101;
@@ -423,7 +423,7 @@ fn send_feedback() {
         }
     }
     let t = crate::dashboard::local(crate::history::now_secs());
-    let path = dir.join(format!("BatteryHub-feedback-{:04}{:02}{:02}-{:02}{:02}{:02}.txt", t.year, t.month, t.day, t.hour, t.minute, t.second));
+    let path = dir.join(format!("WirelessBatteryMonitor-feedback-{:04}{:02}{:02}-{:02}{:02}{:02}.txt", t.year, t.month, t.day, t.hour, t.minute, t.second));
     if std::fs::write(&path, file).is_err() {
         set_text(IDC_STATUS, &tr("The report could not be saved. Please try again."));
         return;
@@ -570,16 +570,16 @@ extern "system" fn proc_(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
                         if IsWindowEnabled(item(IDC_SEND)).as_bool() && feedback() {
                             send_feedback();
                         } else if IsWindowEnabled(item(IDC_SEND)).as_bool() {
-                            // Requests go to the device-requests forum on Discord: the request is
-                            // copied, the forum opened, and the user makes a post for the device.
+                            // Requests go to the project's GitHub issues: a filled-in issue opens, and
+                            // the user submits it. Copied too, in case the browser does not open.
                             let (title, body) = issue();
-                            let copied = copy_to_clipboard(h, &report::discord_message(&title, &body));
-                            let r = ShellExecuteW(None, w!("open"), &HSTRING::from(report::REQUESTS_CHANNEL), None, None, SW_SHOWNORMAL);
+                            let copied = copy_to_clipboard(h, &format!("{title}\n\n{body}"));
+                            let r = ShellExecuteW(None, w!("open"), &HSTRING::from(report::feedback_issue_url(&title, &body)), None, None, SW_SHOWNORMAL);
                             let opened = r.0 as isize > 32;
                             set_text(
                                 IDC_STATUS,
                                 &match (copied, opened) {
-                                    (true, true) => tr("Copied! Discord opens the device-requests forum: click New Post, use the device's name as the title, paste the request (Ctrl+V) and post it. Thank you!"),
+                                    (_, true) => tr("Copied! Discord opens the device-requests forum: click New Post, use the device's name as the title, paste the request (Ctrl+V) and post it. Thank you!"),
                                     (true, false) => tr("Copied! Open discord.gg/ST5YWwcCxb (the device-requests forum), click New Post, use the device's name as the title and paste the request (Ctrl+V). Thank you!"),
                                     _ => tr("Couldn't copy the request. Please try again."),
                                 },

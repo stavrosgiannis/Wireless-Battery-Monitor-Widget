@@ -265,7 +265,6 @@ GPU = GPU
 Recent updates = Aggiornamenti recenti
 RAM = RAM
 Loading... = Caricamento...
-Join the Discord server = Unisciti al server Discord
 Information display = Visualizzazione delle informazioni
 New device defaults = Impostazioni predefinite dei nuovi dispositivi
 Defaults for all new devices = Impostazioni predefinite di tutti i nuovi dispositivi

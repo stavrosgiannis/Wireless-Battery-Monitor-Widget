@@ -548,7 +548,7 @@ fn probe_items(bar: isize) -> Option<(Vec<(i32, i32, String)>, Vec<(i32, i32)>, 
                     tray.push((b.left, b.right));
                     continue;
                 }
-                if class.starts_with("BatteryHub") || matches!(class.as_str(), "TrayNotifyWnd" | "ReBarWindow32" | "MSTaskSwWClass" | "MSTaskListWClass") {
+                if class.starts_with("WirelessBatteryMonitor") || matches!(class.as_str(), "TrayNotifyWnd" | "ReBarWindow32" | "MSTaskSwWClass" | "MSTaskListWClass") {
                     continue;
                 }
                 // Class / automation id / name: what covered the widget, in the log (BH_DEBUG).

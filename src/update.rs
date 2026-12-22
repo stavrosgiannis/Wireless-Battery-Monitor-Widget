@@ -22,14 +22,14 @@ use windows::Win32::Security::Cryptography::*;
 use windows::core::{HSTRING, PCWSTR};
 
 /// GitHub repository the updates come from (owner/name).
-pub const REPO: &str = "ferloom/Wireless-Device-Battery-Monitor";
-/// Prefix of the setup file in a release ("BatteryHub-Taskbar-Setup-v1.1.exe").
-const SETUP_PREFIX: &str = "BatteryHub-Taskbar-Setup-";
+pub const REPO: &str = "stavrosgiannis/Wireless-Battery-Monitor-Widget";
+/// Prefix of the setup file in a release ("WirelessBatteryMonitor-Setup-v1.1.exe").
+const SETUP_PREFIX: &str = "WirelessBatteryMonitor-Setup-";
 /// End of this build's setup: the ARM64 program updates itself with the ARM64 setup
 /// ("...-v1.1-arm64.exe"), the x64 one with the plain one, and neither takes the other's.
 const SETUP_SUFFIX: &str = if cfg!(target_arch = "aarch64") { "-arm64.exe" } else { ".exe" };
 
-/// The version in the name of a setup for this processor ("BatteryHub-Taskbar-Setup-v2.9.exe").
+/// The version in the name of a setup for this processor ("WirelessBatteryMonitor-Setup-v2.9.exe").
 fn setup_version(name: &str) -> Option<&str> {
     let version = name.strip_prefix(SETUP_PREFIX)?.strip_prefix('v')?.strip_suffix(SETUP_SUFFIX)?;
     let parts = version.split('.');
@@ -313,7 +313,7 @@ pub fn download(r: &Release) -> Result<Verified, String> {
         return Err(format!("checksum mismatch (expected {expected}, got {actual}) - the setup was not started"));
     }
     // A fresh folder per download (no fixed, guessable path).
-    let dir = std::env::temp_dir().join(format!("BatteryHub-Update-{}-{}", std::process::id(), crate::history::now_secs()));
+    let dir = std::env::temp_dir().join(format!("WirelessBatteryMonitor-Update-{}-{}", std::process::id(), crate::history::now_secs()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let path = dir.join(&r.setup_name);
     std::fs::write(&path, &data).map_err(|e| e.to_string())?;
@@ -482,7 +482,7 @@ fn http_get_response(url: &str) -> Result<HttpBody, String> {
     https_target(url)?;
     unsafe {
         let session = Handle(WinHttpOpen(
-            &HSTRING::from(format!("BatteryHub/{}", crate::install::VERSION)),
+            &HSTRING::from(format!("WirelessBatteryMonitor/{}", crate::install::VERSION)),
             WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
             PCWSTR::null(),
             PCWSTR::null(),
@@ -583,14 +583,14 @@ mod tests {
     use super::*;
 
     const SAMPLE: &str = r#"{
-      "html_url": "https://github.com/ferloom/Wireless-Device-Battery-Monitor/releases/tag/v1.5",
+      "html_url": "https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/tag/v1.5",
       "tag_name": "v1.5",
       "prerelease": false,
       "assets": [
-        { "name": "BatteryHub-Taskbar-Setup-v1.5.exe",
-          "browser_download_url": "https://github.com/ferloom/Wireless-Device-Battery-Monitor/releases/download/v1.5/BatteryHub-Taskbar-Setup-v1.5.exe" },
+        { "name": "WirelessBatteryMonitor-Setup-v1.5.exe",
+          "browser_download_url": "https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/download/v1.5/WirelessBatteryMonitor-Setup-v1.5.exe" },
         { "name": "SHA256SUMS.txt",
-          "browser_download_url": "https://github.com/ferloom/Wireless-Device-Battery-Monitor/releases/download/v1.5/SHA256SUMS.txt" }
+          "browser_download_url": "https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/download/v1.5/SHA256SUMS.txt" }
       ]
     }"#;
 
@@ -598,7 +598,7 @@ mod tests {
     fn parses_a_github_release() {
         let r = parse_release(SAMPLE).unwrap();
         assert_eq!(r.version, "1.5");
-        assert_eq!(r.setup_name, "BatteryHub-Taskbar-Setup-v1.5.exe");
+        assert_eq!(r.setup_name, "WirelessBatteryMonitor-Setup-v1.5.exe");
         assert!(r.sums_url.unwrap().ends_with("/SHA256SUMS.txt"));
         assert!(r.page_url.ends_with("/tag/v1.5"));
         assert!(r.sig_url.is_none() && !r.prerelease);
@@ -608,7 +608,7 @@ mod tests {
     fn latest_release_falls_back_to_the_official_manifest_on_403_and_429() {
         for status in ["HTTP 403", "HTTP 429"] {
             let mut requests = Vec::new();
-            let sums = format!("{}  BatteryHub-Taskbar-Setup-v2.8.exe\r\n", "a".repeat(64));
+            let sums = format!("{}  WirelessBatteryMonitor-Setup-v2.8.exe\r\n", "a".repeat(64));
             let assets = format!("https://github.com/{REPO}/releases/download/v2.8.0");
             let release = latest_release_with(|url| {
                 requests.push(url.to_string());
@@ -624,7 +624,7 @@ mod tests {
                 format!("https://github.com/{REPO}/releases/latest/download/SHA256SUMS.txt"),
             ]);
             assert_eq!(release.version, "2.8");
-            assert_eq!(release.setup_name, "BatteryHub-Taskbar-Setup-v2.8.exe");
+            assert_eq!(release.setup_name, "WirelessBatteryMonitor-Setup-v2.8.exe");
             assert_eq!(release.setup_url, format!("{assets}/{}", release.setup_name));
             assert_eq!(release.sums_url, Some(format!("{assets}/SHA256SUMS.txt")));
             assert_eq!(release.sig_url, Some(format!("{assets}/SHA256SUMS.txt.sig")));
@@ -650,11 +650,11 @@ mod tests {
     fn latest_release_fallback_does_not_accept_ambiguous_setup_versions() {
         let hash = "a".repeat(64);
         for invalid in [
-            "invalid BatteryHub-Taskbar-Setup-v2.8.exe".to_string(),
-            format!("{hash} BatteryHub-Taskbar-Setup-v2..8.exe"),
-            format!("{hash} BatteryHub-Taskbar-Setup-v+2.8.exe"),
-            format!("{hash} BatteryHub-Taskbar-Setup-v2.8-rc1.exe"),
-            format!("{hash} BatteryHub-Taskbar-Setup-v2.8.exe\n{hash} BatteryHub-Taskbar-Setup-v2.9.exe"),
+            "invalid WirelessBatteryMonitor-Setup-v2.8.exe".to_string(),
+            format!("{hash} WirelessBatteryMonitor-Setup-v2..8.exe"),
+            format!("{hash} WirelessBatteryMonitor-Setup-v+2.8.exe"),
+            format!("{hash} WirelessBatteryMonitor-Setup-v2.8-rc1.exe"),
+            format!("{hash} WirelessBatteryMonitor-Setup-v2.8.exe\n{hash} WirelessBatteryMonitor-Setup-v2.9.exe"),
         ] {
             let result = latest_release_with(|url| {
                 if url.starts_with("https://api.github.com/") {
@@ -672,7 +672,7 @@ mod tests {
 
     #[test]
     fn latest_release_fallback_requires_a_pinned_manifest_in_this_repository() {
-        let sums = format!("{}  BatteryHub-Taskbar-Setup-v2.8.exe\n", "a".repeat(64));
+        let sums = format!("{}  WirelessBatteryMonitor-Setup-v2.8.exe\n", "a".repeat(64));
         for first_redirect in [
             None,
             Some("https://github.com/other/repo/releases/download/v2.8/SHA256SUMS.txt".into()),
@@ -693,17 +693,17 @@ mod tests {
     #[test]
     fn each_processor_takes_only_its_own_setup() {
         let hash = "a".repeat(64);
-        let sums = format!("{hash}  BatteryHub-Taskbar-Setup-v2.9.exe\n{hash}  BatteryHub-Taskbar-Setup-v2.9-arm64.exe\n");
+        let sums = format!("{hash}  WirelessBatteryMonitor-Setup-v2.9.exe\n{hash}  WirelessBatteryMonitor-Setup-v2.9-arm64.exe\n");
         let url = format!("https://github.com/{REPO}/releases/download/v2.9/SHA256SUMS.txt");
         let r = release_from_sums(&sums, &url).unwrap();
-        let own = if cfg!(target_arch = "aarch64") { "BatteryHub-Taskbar-Setup-v2.9-arm64.exe" } else { "BatteryHub-Taskbar-Setup-v2.9.exe" };
+        let own = if cfg!(target_arch = "aarch64") { "WirelessBatteryMonitor-Setup-v2.9-arm64.exe" } else { "WirelessBatteryMonitor-Setup-v2.9.exe" };
         assert_eq!((r.setup_name.as_str(), r.version.as_str()), (own, "2.9"));
         let json = |names: &[&str]| {
             let urls: Vec<String> = names.iter().map(|n| format!(r#""browser_download_url":"https://github.com/{REPO}/releases/download/v2.9/{n}""#)).collect();
             format!(r#"{{"tag_name":"v2.9",{}}}"#, urls.join(","))
         };
-        assert_eq!(parse_release(&json(&["BatteryHub-Taskbar-Setup-v2.9-arm64.exe", "BatteryHub-Taskbar-Setup-v2.9.exe"])).unwrap().setup_name, own);
-        let other = if cfg!(target_arch = "aarch64") { "BatteryHub-Taskbar-Setup-v2.9.exe" } else { "BatteryHub-Taskbar-Setup-v2.9-arm64.exe" };
+        assert_eq!(parse_release(&json(&["WirelessBatteryMonitor-Setup-v2.9-arm64.exe", "WirelessBatteryMonitor-Setup-v2.9.exe"])).unwrap().setup_name, own);
+        let other = if cfg!(target_arch = "aarch64") { "WirelessBatteryMonitor-Setup-v2.9.exe" } else { "WirelessBatteryMonitor-Setup-v2.9-arm64.exe" };
         assert!(parse_release(&json(&[other])).is_none());
     }
 
@@ -711,13 +711,13 @@ mod tests {
     fn one_checksum_file_for_all_platforms_never_selects_a_foreign_setup() {
         let hash = |c: char| c.to_string().repeat(64);
         let names = [
-            "BatteryHub-Taskbar-Setup-v2.9.exe",
-            "BatteryHub-Taskbar-Setup-v2.9-arm64.exe",
-            "BatteryHub-Taskbar-Setup-v2.9-x64.exe",
-            "BatteryHub-Taskbar-Setup-v2.9-macos.dmg",
-            "BatteryHub-Taskbar-Setup-v2.9-linux.tar.gz",
-            "BatteryHub-Taskbar-Setup-v2.9-macos.exe",
-            "BatteryHub-Taskbar-Setup-v2.9-arm64.exe.sig",
+            "WirelessBatteryMonitor-Setup-v2.9.exe",
+            "WirelessBatteryMonitor-Setup-v2.9-arm64.exe",
+            "WirelessBatteryMonitor-Setup-v2.9-x64.exe",
+            "WirelessBatteryMonitor-Setup-v2.9-macos.dmg",
+            "WirelessBatteryMonitor-Setup-v2.9-linux.tar.gz",
+            "WirelessBatteryMonitor-Setup-v2.9-macos.exe",
+            "WirelessBatteryMonitor-Setup-v2.9-arm64.exe.sig",
             "Other-v2.9.exe",
         ];
         let sums = names.iter().zip("abcdefgh".chars()).map(|(n, c)| format!("{}  {n}\n", hash(c))).collect::<String>();
@@ -747,24 +747,24 @@ mod tests {
     fn assets_from_elsewhere_are_ignored() {
         // A setup hosted anywhere else (another repository, another host, plain http) is not used.
         for bad in [
-            "https://github.com/someone/else/releases/download/v9/BatteryHub-Taskbar-Setup-v9.exe",
-            "http://github.com/ferloom/Wireless-Device-Battery-Monitor/releases/download/v9/BatteryHub-Taskbar-Setup-v9.exe",
-            "https://evil.example/ferloom/Wireless-Device-Battery-Monitor/releases/download/v9/BatteryHub-Taskbar-Setup-v9.exe",
-            "https://github.com/ferloom/Wireless-Device-Battery-Monitor/releases/download/../x/BatteryHub-Taskbar-Setup-v9.exe",
+            "https://github.com/someone/else/releases/download/v9/WirelessBatteryMonitor-Setup-v9.exe",
+            "http://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/download/v9/WirelessBatteryMonitor-Setup-v9.exe",
+            "https://evil.example/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/download/v9/WirelessBatteryMonitor-Setup-v9.exe",
+            "https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/download/../x/WirelessBatteryMonitor-Setup-v9.exe",
         ] {
             assert!(!is_release_asset(bad), "{bad}");
             let json = format!(r#"{{"tag_name": "v9", "assets": [{{"browser_download_url": "{bad}"}}]}}"#);
             assert!(parse_release(&json).is_none(), "{bad}");
         }
-        assert!(is_release_asset("https://github.com/ferloom/Wireless-Device-Battery-Monitor/releases/download/v1.5/SHA256SUMS.txt"));
+        assert!(is_release_asset("https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/download/v1.5/SHA256SUMS.txt"));
         assert!(parse_release(r#"{"tag_name": "v1.5; rm", "assets": []}"#).is_none());
     }
 
     #[test]
     fn checksum_lines() {
         let h = "a".repeat(64);
-        let sums = format!("{h}  BatteryHub-Taskbar-Setup-v1.5.exe\n{}  other.exe\n", "b".repeat(64));
-        assert_eq!(expected_hash(&sums, "BatteryHub-Taskbar-Setup-v1.5.exe"), Some(h.clone()));
+        let sums = format!("{h}  WirelessBatteryMonitor-Setup-v1.5.exe\n{}  other.exe\n", "b".repeat(64));
+        assert_eq!(expected_hash(&sums, "WirelessBatteryMonitor-Setup-v1.5.exe"), Some(h.clone()));
         assert_eq!(expected_hash(&format!("{h} *x.exe"), "x.exe"), Some(h));
         assert_eq!(expected_hash(&sums, "missing.exe"), None);
         assert_eq!(expected_hash("zz  x.exe", "x.exe"), None); // not a SHA-256
@@ -819,7 +819,7 @@ mod tests {
     #[test]
     fn release_list_is_split_into_objects() {
         let json = format!(
-            r#"[{SAMPLE}, {{"tag_name": "v1.4", "body": "notes with {{ braces }} and \"quotes\"", "browser_download_url": "https://github.com/ferloom/Wireless-Device-Battery-Monitor/releases/download/v1.4/BatteryHub-Taskbar-Setup-v1.4.exe"}}]"#
+            r#"[{SAMPLE}, {{"tag_name": "v1.4", "body": "notes with {{ braces }} and \"quotes\"", "browser_download_url": "https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases/download/v1.4/WirelessBatteryMonitor-Setup-v1.4.exe"}}]"#
         );
         let objs = split_objects(&json);
         assert_eq!(objs.len(), 2);
@@ -874,7 +874,7 @@ mod tests {
             let mut k = BCRYPT_KEY_HANDLE::default();
             BCryptGenerateKeyPair(BCRYPT_ECDSA_P256_ALG_HANDLE, &mut k, 256, 0).ok().unwrap();
             BCryptFinalizeKeyPair(k, 0).ok().unwrap();
-            let data = b"0123  BatteryHub-Taskbar-Setup-v9.exe\n";
+            let data = b"0123  WirelessBatteryMonitor-Setup-v9.exe\n";
             let hash = sha256(data).unwrap();
             let mut sig = vec![0u8; 64];
             let mut n = 0u32;
@@ -884,7 +884,7 @@ mod tests {
             let _ = BCryptDestroyKey(k);
             let key: [u8; 64] = blob[8..72].try_into().unwrap();
             assert!(verify_signature(data, &sig, &key));
-            assert!(!verify_signature(b"0123  BatteryHub-Taskbar-Setup-v6.exe\n", &sig, &key));
+            assert!(!verify_signature(b"0123  WirelessBatteryMonitor-Setup-v6.exe\n", &sig, &key));
             let mut bad = sig.clone();
             bad[5] ^= 1;
             assert!(!verify_signature(data, &bad, &key));

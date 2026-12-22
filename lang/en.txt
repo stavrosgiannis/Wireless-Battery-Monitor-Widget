@@ -266,7 +266,6 @@ GPU = GPU
 Recent updates = Recent updates
 RAM = RAM
 Loading... = Loading...
-Join the Discord server = Join the Discord server
 Information display = Information display
 New device defaults = New device defaults
 Defaults for all new devices = Defaults for all new devices

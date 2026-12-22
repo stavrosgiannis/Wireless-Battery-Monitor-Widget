@@ -265,7 +265,6 @@ GPU = GPU
 Recent updates = Pembaruan terbaru
 RAM = RAM
 Loading... = Memuat...
-Join the Discord server = Gabung ke server Discord
 Information display = Tampilan informasi
 New device defaults = Setelan bawaan perangkat baru
 Defaults for all new devices = Setelan bawaan semua perangkat baru
