@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The package that replaces version 1's MSIX (README.md). Name, publisher and application id are those of
+     version 1: with them Windows takes it as an update. pack.ps1 sets the version and the architecture. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap5 desktop6 rescap">
+
+  <Identity
+    Name="9f8676b6-fd41-4633-9c94-56dc765f905b"
+    Publisher="CN=stavrosgiannis"
+    Version="0.0.0.0"
+    ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>Wireless Battery Monitor (update)</DisplayName>
+    <PublisherDisplayName>stavrosgiannis</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <!-- What the setup writes must land in the real folders and registry keys, not in the package's own. -->
+    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
+    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26226.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App" Executable="Wireless Battery Monitor Widget.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Wireless Battery Monitor (update)"
+        Description="Installs the new Wireless Battery Monitor and removes this package"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- Version 1's "Start with Windows": says whether it was on, and finishes the update at the next
+             sign-in when the app was not started after it. -->
+        <uap5:Extension Category="windows.startupTask">
+          <uap5:StartupTask TaskId="WirelessBatteryMonitorStartup" Enabled="false" DisplayName="Wireless Battery Monitor" />
+        </uap5:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+  </Capabilities>
+</Package>

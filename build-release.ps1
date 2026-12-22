@@ -1,7 +1,9 @@
-﻿# Builds Wireless Battery Monitor and writes the release files (the only files users download) to release\:
+﻿# Builds Wireless Battery Monitor and writes the release files (the files users download) to release\:
 #   release\WirelessBatteryMonitor-Setup-v2.0.0.exe        (x64)
 #   release\WirelessBatteryMonitor-Setup-v2.0.0-arm64.exe  (Windows on ARM)
 #   release\SHA256SUMS.txt
+#   release\WirelessBatteryMonitor-2.0.0-win-x64.zip, -win-arm64.zip  (the setup again, for the updater of
+#                                                          version 1, see installer\version1\README.md)
 # The version comes from the environment variable WBM_VERSION (the release workflow takes it from the
 # git tag); without it the build is 0.0.0. The updater needs these file names (src\update.rs).
 # cargo prints progress on stderr, so failures are detected through exit codes.
@@ -39,6 +41,11 @@ foreach ($triple in $suffix.Keys) {
 $sums = Get-ChildItem release\*.exe | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name }
 # Unix line ends, for sha256sum -c in the release workflow.
 [IO.File]::WriteAllText((Join-Path $PWD 'release\SHA256SUMS.txt'), (($sums -join "`n") + "`n"))
+
+foreach ($triple in $suffix.Keys) {
+    $arch = if ($suffix[$triple]) { 'arm64' } else { 'x64' }
+    & "$PSScriptRoot\installer\version1\pack.ps1" -Setup $setups[$triple] -Version $version -Arch $arch -OutDir release
+}
 
 # With a release-signing key (scripts\new-signing-key.ps1), SHA256SUMS.txt is signed: programs
 # built with release-signing.pub refuse updates whose checksums are not signed with this key.
