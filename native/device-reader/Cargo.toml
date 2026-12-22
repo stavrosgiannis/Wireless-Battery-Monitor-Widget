@@ -1,0 +1,26 @@
+[package]
+name = "device-reader"
+version = "1.0.0"
+edition = "2024"
+license = "GPL-3.0-only"
+description = "Reads the battery levels of wireless devices with BatteryHub's drivers for the Wireless Battery Monitor Widget"
+publish = false
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["raw_value"] }
+
+[target.'cfg(windows)'.dependencies]
+batteryhub = { path = "../../external/BatteryHub" }
+windows = { version = "0.62.2", features = ["Win32_System_SystemInformation", "Win32_System_WinRT", "Win32_UI_Input_KeyboardAndMouse"] }
+
+[build-dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["raw_value"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+# Not panic = "abort": a driver that panics must cost one read, not the process (see main.rs).

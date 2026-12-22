@@ -1,0 +1,3 @@
+[submodule "external/BatteryHub"]
+	path = external/BatteryHub
+	url = https://github.com/ferloom/Wireless-Device-Battery-Monitor
