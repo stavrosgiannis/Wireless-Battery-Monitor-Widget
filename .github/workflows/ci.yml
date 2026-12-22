@@ -103,6 +103,7 @@ jobs:
         if: ${{ !inputs.version }}
         with:
           key: ${{ matrix.arch }}
+          cache-on-failure: true # the update below may fail after a good build
           workspaces: |
             .
             installer

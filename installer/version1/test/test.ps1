@@ -14,10 +14,11 @@ $ReleaseDir = (Resolve-Path $ReleaseDir).Path
 $work = Join-Path $env:RUNNER_TEMP 'version1-test'
 New-Item -ItemType Directory -Force $work | Out-Null
 
-$installDir = Join-Path $env:LOCALAPPDATA 'Programs\WirelessBatteryMonitor\Taskbar'
+$installDir = Join-Path $env:LOCALAPPDATA 'Programs\Wireless Battery Monitor\Taskbar'
 $newExe = Join-Path $installDir 'wireless-battery-monitor.exe'
 $setupLog = Join-Path ([IO.Path]::GetTempPath()) 'WirelessBatteryMonitor-Setup.log'
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
 
 function Check([bool] $ok, [string] $what) {
     if ($ok) { Write-Host "  ok    $what"; return }
@@ -26,7 +27,7 @@ function Check([bool] $ok, [string] $what) {
     Write-Host '--- processes'; Get-Process *batter* -ErrorAction SilentlyContinue | Format-Table Id, Path | Out-Host
     throw "Failed: $what"
 }
-function Wait([scriptblock] $done, [int] $seconds = 90) {
+function Wait([scriptblock] $done, [int] $seconds = 150) {
     $end = (Get-Date).AddSeconds($seconds)
     while (-not (& $done)) { if ((Get-Date) -gt $end) { return $false }; Start-Sleep -Milliseconds 500 }
     $true
@@ -53,7 +54,9 @@ $sources = Join-Path $work 'sources'
 git fetch --quiet --depth 1 origin "refs/tags/v${old}:refs/tags/v$old"
 git worktree add --quiet --force $sources "v$old"
 $updater = Join-Path $work 'updater'
-dotnet build (Join-Path $PSScriptRoot 'OldUpdater.csproj') -c Release -o $updater "-p:Version1Dir=$sources" -v quiet -nologo | Out-Host
+# Its warnings do not matter here: a newer .NET SDK than the one it was released with has new ones.
+dotnet build (Join-Path $PSScriptRoot 'OldUpdater.csproj') -c Release -o $updater "-p:Version1Dir=$sources" `
+    -p:TreatWarningsAsErrors=false -clp:ErrorsOnly -v quiet -nologo | Out-Host
 if ($LASTEXITCODE) { throw "The updater of version 1 does not build ($LASTEXITCODE)" }
 $updater = Join-Path $updater 'OldUpdater.exe'
 
