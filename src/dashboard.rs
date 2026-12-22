@@ -1247,8 +1247,13 @@ impl Dash {
             b.text(line, brand, t.text, r, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         }
         let small = self.fonts.get(self.px(12.0), 400, Face::Text);
-        let link = rect(self.px(22.0), h - self.px(40.0), side - self.px(34.0), self.px(24.0));
-        b.text(&tr("Quick tour"), small, if self.hover == Some(ID_TOUR_OPEN) { t.accent } else { t.dim }, link, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        // The version of this program at the right, the tour in the room that is left.
+        let version = crate::install::version_label();
+        let (edge, top, row) = (self.px(22.0), h - self.px(40.0), self.px(24.0));
+        let vw = b.measure(&version, small).cx;
+        b.text(&version, small, t.faint, rect(side - edge - vw, top, vw, row), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+        let link = rect(edge, top, side - 2 * edge - vw - self.px(8.0), row);
+        b.text(&tr("Quick tour"), small, if self.hover == Some(ID_TOUR_OPEN) { t.accent } else { t.dim }, link, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         self.hits.add(link, ID_TOUR_OPEN);
         let (f, fsel) = (self.fonts.get(self.px(14.0), 400, Face::Text), self.fonts.get(self.px(14.0), 600, Face::Text));
         let gf = self.fonts.get(self.px(16.0), 400, Face::Icons);
@@ -2571,6 +2576,25 @@ mod tests {
 
             d.devices[0].0.connected = true;
             assert_eq!(draw(&mut d, &mut b), [selected, sleeping, offline]);
+        }
+    }
+
+    #[test]
+    fn sidebar_shows_the_version_beside_the_quick_tour() {
+        for (theme, scale) in [(Theme::dark(), 1.0), (Theme::light(), 1.5)] {
+            let mut d = Dash::new(HWND::default(), DeviceStatus::default(), String::new(), theme, scale, 0);
+            let (side, h) = (d.px(SIDEBAR), d.px(600.0));
+            let mut b = Buffer::new(side, h).unwrap();
+            d.sidebar(&mut b, side, h);
+            let link = d.hits.rect_of(ID_TOUR_OPEN).unwrap();
+            let font = d.fonts.get(d.px(12.0), 400, Face::Text);
+            assert!(b.measure(&tr("Quick tour"), font).cx <= link.right - link.left);
+            let room = rect(link.right, link.top, side - d.px(22.0) - link.right, link.bottom - link.top);
+            assert!(b.measure(&crate::install::version_label(), font).cx <= room.right - room.left);
+            let background = gui::pixel(gui::mix(theme.bg, theme.card, 0.55));
+            let px = b.px();
+            let drawn = (room.top..room.bottom).any(|y| (room.left..room.right).any(|x| px[(y * side + x) as usize] != background));
+            assert!(drawn, "the version is in the room right of the link");
         }
     }
 
