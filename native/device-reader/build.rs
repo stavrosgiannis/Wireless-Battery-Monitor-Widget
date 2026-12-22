@@ -5,6 +5,8 @@ use std::process::Command;
 
 #[path = "src/families.rs"]
 mod families;
+#[path = "src/skipped.rs"]
+mod skipped;
 #[path = "src/version.rs"]
 mod version;
 
@@ -13,6 +15,7 @@ fn main() {
     let readme = hub.join("README.md");
     println!("cargo:rerun-if-changed={}", readme.display());
     println!("cargo:rerun-if-changed=src/families.rs");
+    println!("cargo:rerun-if-changed=src/skipped.rs");
     println!("cargo:rerun-if-changed=src/version.rs");
     let text = std::fs::read_to_string(&readme)
         .expect("external/BatteryHub is empty: run \"git submodule update --init\" first");

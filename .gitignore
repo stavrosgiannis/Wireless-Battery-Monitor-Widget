@@ -361,5 +361,6 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
-# Rust (native/)
+# Rust (native/), and the built helper programs
 target/
+native/out/

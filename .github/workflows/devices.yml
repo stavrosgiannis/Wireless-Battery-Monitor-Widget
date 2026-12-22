@@ -1,0 +1,107 @@
+# Publishes the device state for "Update devices" in the app (Services/Devices/DeviceUpdater.cs): the helper
+# program native/device-reader, built with the BatteryHub commit that external/BatteryHub points to.
+#
+# Runs when that commit changes on master, which happens by merging Dependabot's pull request. The release is
+# devices-<version>, with the version made from the time of the BatteryHub commit. It is a pre-release and never
+# "latest": releases/latest belongs to the app's own update check.
+# A change to native/ alone keeps the version, so there is nothing to publish: it comes with the next app release.
+name: Devices
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - external/BatteryHub
+      - native/**
+      - .github/workflows/devices.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devices
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/master'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true # BatteryHub's drivers
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        shell: pwsh
+        run: |
+          ./native/build.ps1 -Arch x64
+          ./native/build.ps1 -Arch arm64
+
+      # Starts the x64 program and reads its replies the way the app does (DeviceReaderProgramTests).
+      - name: Test
+        shell: pwsh
+        run: dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj -c Debug
+
+      - name: Collect the downloads
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          foreach ($arch in 'x64', 'arm64') {
+            $program = Get-Item "native/out/win-$arch/*.exe"
+            Copy-Item $program "dist/$($program.BaseName)-win-$arch.exe" # DevicePrograms.AssetName
+          }
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: devices
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 7 # only carries the files to the release job
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: devices
+          path: dist
+
+      - name: Publish the device state
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          name=$(basename dist/*-win-x64.exe)
+          if ! [[ "$name" =~ -p[0-9]+-([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)-win-x64\.exe$ ]]; then
+            echo "::error::Unexpected file name $name"; exit 1
+          fi
+          version=${BASH_REMATCH[1]}
+          tag="devices-$version"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "::notice::$tag is already published; a change to native/ comes with the next app release."
+            exit 0
+          fi
+          commit=$(git rev-parse HEAD:external/BatteryHub)
+          cat > notes.md <<EOF
+          The app fetches this by itself: settings → General → "Update devices". There is nothing to download by hand.
+
+          Built from [BatteryHub ${commit:0:7}](https://github.com/ferloom/Wireless-Device-Battery-Monitor/tree/$commit) by ferloom (GPL-3.0-or-later).
+          EOF
+          # gh uploads the files to a draft first, so the app never sees a release without them.
+          gh release create "$tag" dist/*.exe --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Devices $version" --notes-file notes.md

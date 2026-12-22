@@ -15,6 +15,7 @@
 
 mod memory;
 mod reply;
+mod skipped;
 
 #[cfg(windows)]
 mod devices;

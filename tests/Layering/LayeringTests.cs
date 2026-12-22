@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Reflection.Emit;
 using Wireless_Battery_Monitor_Widget.Core;
-using Wireless_Battery_Monitor_Widget.Services.Diagnostics;
+using Wireless_Battery_Monitor_Widget.Services.Devices;
 
 namespace Wireless_Battery_Monitor_Widget.Tests.Layering;
 
@@ -71,9 +71,9 @@ public class LayeringTests
         Assert.True(offending.Count == 0, Describe(offending));
     }
 
-    /// <summary>A provider uses Core, Infrastructure, its own folder and the shared HidProtocols reader; never another vendor, Services, Catalog or UI.</summary>
+    /// <summary>A provider uses Core, Infrastructure and its own folder; never another provider, Services or UI.</summary>
     [Fact]
-    public void Providers_reference_only_Core_Infrastructure_their_own_folder_and_HidProtocols()
+    public void Providers_reference_only_Core_Infrastructure_and_their_own_folder()
     {
         var offending = AllReferences()
             .Where(r => IsIn(r.Source, $"{Root}.Providers") && IsApp(r.Target))
@@ -81,7 +81,7 @@ public class LayeringTests
             {
                 string target = r.Target.Namespace!;
                 return !IsIn(target, $"{Root}.Core") && !IsIn(target, $"{Root}.Infrastructure")
-                    && !IsIn(target, $"{Root}.Providers.HidProtocols") && !IsIn(target, ProviderFolder(r.Source));
+                    && !IsIn(target, ProviderFolder(r.Source));
             })
             .ToList();
 
@@ -103,12 +103,11 @@ public class LayeringTests
     public void Scanner_sees_references_inside_method_bodies()
     {
         var targets = AllReferences()
-            .Where(r => r.SourceType == typeof(BatteryQueryTest) || IsNestedIn(r.SourceType, typeof(BatteryQueryTest)))
+            .Where(r => r.SourceType == typeof(DeviceUpdater) || IsNestedIn(r.SourceType, typeof(DeviceUpdater)))
             .Select(r => r.Target.FullName)
             .ToHashSet();
 
-        Assert.Contains($"{Root}.Catalog.DeviceCatalog", targets);
-        Assert.Contains($"{Root}.Providers.HidProtocols.HidProtocolReader", targets);
+        Assert.Contains($"{Root}.Services.Updates.VerifiedDownload", targets);
     }
 
     private sealed record Reference(Type SourceType, Type Target)
@@ -133,7 +132,7 @@ public class LayeringTests
     private static bool IsNestedIn(Type type, Type outer) =>
         type.DeclaringType is { } declaring && (declaring == outer || IsNestedIn(declaring, outer));
 
-    /// <summary>"…Providers.Logitech" for any type in or below Providers/Logitech.</summary>
+    /// <summary>"…Providers.BatteryHub" for any type in or below Providers/BatteryHub.</summary>
     private static string ProviderFolder(string ns)
     {
         string[] parts = ns.Split('.');

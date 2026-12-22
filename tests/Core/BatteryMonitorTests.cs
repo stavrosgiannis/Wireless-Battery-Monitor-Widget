@@ -124,10 +124,10 @@ public class BatteryMonitorTests
         Assert.Empty(monitor.Devices);
     }
 
-    // ---- one physical device seen by two providers ----
+    // ---- one physical device seen over Bluetooth and over its receiver ----
 
     private static WirelessDevice Bluetooth(string id, string name, DeviceKind kind = DeviceKind.Headphones, int? percent = 70) =>
-        new(id, name, kind, ConnectionType.BluetoothClassic, percent is { } p ? new BatteryState(p, null) : null);
+        new(id, name, kind, ConnectionType.Bluetooth, percent is { } p ? new BatteryState(p, null) : null);
 
     [Fact]
     public void Same_device_over_bluetooth_and_vendor_protocol_shows_once_with_charging_state()
@@ -141,6 +141,17 @@ public class BatteryMonitorTests
         var device = Assert.Single(monitor.Devices);
         Assert.Equal("hid", device.Id);
         Assert.Equal(new BatteryState(75, true), device.Battery);
+    }
+
+    [Fact]
+    public void Names_match_ignoring_the_brand_in_front()
+    {
+        var provider = new FakeProvider();
+        var (monitor, _) = Create(provider);
+        provider.Set(Bluetooth("bt", "Arctis Nova Pro Wireless"), Bluetooth("bt2", "Nova Pro Wireless"),
+            Device("hid", kind: DeviceKind.Headphones, name: "SteelSeries Arctis Nova Pro Wireless"));
+
+        Assert.Equal(["bt2", "hid"], monitor.Devices.Select(d => d.Id).Order());
     }
 
     [Fact]
@@ -168,15 +179,13 @@ public class BatteryMonitorTests
     }
 
     [Fact]
-    public void Equal_information_keeps_the_first_provider()
+    public void Equal_information_keeps_the_receivers_reading()
     {
-        var a = new FakeProvider("a");
-        var b = new FakeProvider("b");
-        var (monitor, _) = Create(a, b);
-        a.Set(Device("1", name: "Same"));
-        b.Set(Device("2", name: "Same"));
+        var provider = new FakeProvider();
+        var (monitor, _) = Create(provider);
+        provider.Set(Bluetooth("bt", "Buds", percent: null), Device("hid", percent: null, kind: DeviceKind.Headphones, name: "Buds"));
 
-        Assert.Equal("1", Assert.Single(monitor.Devices).Id);
+        Assert.Equal("hid", Assert.Single(monitor.Devices).Id);
     }
 
     [Fact]
@@ -192,7 +201,7 @@ public class BatteryMonitorTests
     }
 
     [Fact]
-    public void Two_identical_devices_of_one_provider_both_stay()
+    public void Two_identical_devices_of_one_connection_both_stay()
     {
         var vendor = new FakeProvider("vendor");
         var (monitor, _) = Create(vendor);
@@ -218,11 +227,9 @@ public class BatteryMonitorTests
     [Fact]
     public void Unknown_kind_is_never_merged()
     {
-        var a = new FakeProvider("a");
-        var b = new FakeProvider("b");
-        var (monitor, _) = Create(a, b);
-        a.Set(Device("1", kind: DeviceKind.Unknown, name: "Thing"));
-        b.Set(Device("2", kind: DeviceKind.Unknown, name: "Thing"));
+        var provider = new FakeProvider();
+        var (monitor, _) = Create(provider);
+        provider.Set(Bluetooth("1", "Thing", DeviceKind.Unknown), Device("2", kind: DeviceKind.Unknown, name: "Thing"));
 
         Assert.Equal(2, monitor.Devices.Count);
     }

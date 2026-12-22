@@ -8,7 +8,7 @@ using Wireless_Battery_Monitor_Widget.Services.Settings;
 namespace Wireless_Battery_Monitor_Widget.UI;
 
 /// <summary>
-/// One device on the <c>TabDevices</c> tab: icon tile, name, <c>DeviceConnected</c> · LIGHTSPEED
+/// One device on the <c>TabDevices</c> tab: icon tile, name, <c>DeviceConnected</c> · <c>ConnectionReceiver</c>
 /// (· ⚡ <c>DeviceCharging</c>), extra batteries such as <c>ExtraBatteryChargingSlot</c> 80%, and on the right the
 /// battery icon with the level.
 /// </summary>
@@ -43,7 +43,6 @@ internal static class DeviceCard
         text.Children.Add(CreateDetailLine(device, styles));
         foreach (var extra in device.ExtraBatteries)
             text.Children.Add(CreateExtraBatteryLine(extra, styles));
-        if (device.Unconfirmed) text.Children.Add(CreateUnconfirmedLine(styles));
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
 
@@ -57,7 +56,7 @@ internal static class DeviceCard
         return card;
     }
 
-    /// <summary><c>DeviceConnected</c> · LIGHTSPEED, followed by · ⚡ <c>DeviceCharging</c> while charging.</summary>
+    /// <summary><c>DeviceConnected</c> · <c>ConnectionReceiver</c>, followed by · ⚡ <c>DeviceCharging</c> while charging.</summary>
     private static FrameworkElement CreateDetailLine(WirelessDevice device, Styles styles)
     {
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
@@ -79,16 +78,6 @@ internal static class DeviceCard
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 2, 0, 0) };
         line.Children.Add(BatteryIcon.Create(percent, isCharging, ExtraIconSize, styles.Look));
         line.Children.Add(Secondary(ExtraBatteryText(extra), styles));
-        return line;
-    }
-
-    /// <summary>ⓘ <c>DeviceUnconfirmed</c>, with a tooltip (<c>DeviceUnconfirmedTooltip</c>) that asks for a report if the value looks wrong.</summary>
-    private static FrameworkElement CreateUnconfirmedLine(Styles styles)
-    {
-        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 2, 0, 0) };
-        line.Children.Add(new FontIcon { Glyph = Glyphs.Info, FontSize = ExtraIconSize, Opacity = 0.8 });
-        line.Children.Add(Secondary(Strings.Get("DeviceUnconfirmed"), styles));
-        ToolTipService.SetToolTip(line, Strings.Get("DeviceUnconfirmedTooltip"));
         return line;
     }
 
@@ -132,8 +121,8 @@ internal static class DeviceCard
 
     private static string ConnectionText(WirelessDevice device) => device.Connection switch
     {
-        ConnectionType.BluetoothLe or ConnectionType.BluetoothClassic => Strings.Get("ConnectionBluetooth"),
-        ConnectionType.UsbReceiver => device.ReceiverName ?? Strings.Get("ConnectionReceiver"),
+        ConnectionType.Bluetooth => Strings.Get("ConnectionBluetooth"),
+        ConnectionType.UsbReceiver => Strings.Get("ConnectionReceiver"),
         ConnectionType.BaseStation => Strings.Get("ConnectionBaseStation"),
         ConnectionType.UsbCable => Strings.Get("ConnectionUsbCable"),
         _ => "",
@@ -149,7 +138,6 @@ internal static class DeviceCard
             if (battery.IsCharging == true) parts.Add(Strings.Get("DeviceCharging"));
         }
         parts.AddRange(device.ExtraBatteries.Select(ExtraBatteryText));
-        if (device.Unconfirmed) parts.Add(Strings.Get("DeviceUnconfirmed"));
         return string.Join(", ", parts);
     }
 

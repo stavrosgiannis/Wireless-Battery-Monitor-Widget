@@ -5,6 +5,8 @@ using Wireless_Battery_Monitor_Widget.Composition;
 using Wireless_Battery_Monitor_Widget.Core;
 using Wireless_Battery_Monitor_Widget.Interop;
 using Wireless_Battery_Monitor_Widget.Services;
+using Wireless_Battery_Monitor_Widget.Infrastructure.DeviceReader;
+using Wireless_Battery_Monitor_Widget.Services.Devices;
 using Wireless_Battery_Monitor_Widget.Services.Diagnostics;
 using Wireless_Battery_Monitor_Widget.Services.Notifications;
 using Wireless_Battery_Monitor_Widget.Services.Settings;
@@ -165,6 +167,8 @@ namespace Wireless_Battery_Monitor_Widget
                     _settings,
                     _services.GetRequiredService<DeviceReportBuilder>(),
                     _updates!,
+                    _services.GetRequiredService<DeviceReaderHost>(),
+                    _services.GetRequiredService<DeviceUpdater>(),
                     _notifications.IsAvailable,
                     _alerts!.ShowTest,
                     Restart),

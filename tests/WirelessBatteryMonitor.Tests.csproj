@@ -25,10 +25,8 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
-  <!-- Recorded device reports, one file per model (see tests/Fixtures/README.md). -->
   <ItemGroup>
-    <None Include="Fixtures\**\*.json" CopyToOutputDirectory="PreserveNewest" />
-    <!-- A recorded GitHub API answer for the update check (outside Fixtures/, which holds device reports only). -->
+    <!-- Recorded GitHub API answers for the update check. -->
     <None Include="Services\Data\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

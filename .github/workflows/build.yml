@@ -29,10 +29,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # the version comes from the latest v* tag (src/build/Versioning.targets)
+          submodules: true # BatteryHub's drivers
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json # the SDK floor and roll-forward policy live there
+
+      - name: Build and test the device program
+        shell: pwsh
+        run: ./native/build.ps1 -Arch x64 -Test
 
       - name: Build
         shell: pwsh
@@ -95,10 +100,16 @@ jobs:
       VERSION: 0.0.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true # BatteryHub's drivers
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+
+      - name: Build the device program
+        shell: pwsh
+        run: ./native/build.ps1 -Arch ${{ matrix.arch }}
 
       # Same command as the "Publish (unpackaged, self-contained)" step of release.yml: keep them in step.
       - name: Publish (unpackaged, self-contained)
@@ -120,7 +131,18 @@ jobs:
           # WinUI's translations only for the app's languages (KeepWinUIStringsOfAppLanguagesOnly in the csproj).
           $languages = (Get-ChildItem out/app -Directory | Where-Object { $_.Name -match '^[a-z]{2,3}(-[A-Za-z]+)+$' } | ForEach-Object Name | Sort-Object) -join ', '
           if ($languages -ne 'de-DE, en-us') { throw "Language folders: '$languages', expected 'de-DE, en-us'" }
+          # The program that reads the devices: exactly one, or an older one would come along.
+          $programs = @(Get-ChildItem out/app/Devices -File)
+          if ($programs.Count -ne 1 -or $programs[0].Name -notmatch '^WirelessBatteryMonitor\.Devices-p\d+-[\d.]+\.exe$') { throw "Unexpected files in Devices: '$($programs.Name -join ', ')'" }
           # The size of what the portable ZIP carries, so that a pull request shows when it grows.
           $files = Get-ChildItem out/app -Recurse -File
           $mb = [math]::Round(($files | Measure-Object Length -Sum).Sum / 1MB, 1)
           "Publish output (${{ matrix.arch }}): $mb MB, $($files.Count) files" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      # To try a pull request on a PC: unpack and run, no Rust or .NET SDK needed.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: portable-${{ matrix.arch }}
+          path: out/app
+          if-no-files-found: error
+          retention-days: 7

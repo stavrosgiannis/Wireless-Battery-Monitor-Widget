@@ -35,7 +35,7 @@ public sealed record UpdateCheckResult(UpdateCheckStatus Status, ReleaseVersion?
 [SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "SemaphoreSlim without a wait handle needs no Dispose")]
 public sealed class UpdateChecker(HttpClient http)
 {
-    private const string ReleaseApiBaseUrl =
+    internal const string ReleaseApiBaseUrl =
         "https://api.github.com/repos/stavrosgiannis/Wireless-Battery-Monitor-Widget/releases";
 
     public const string LatestReleaseApiUrl = ReleaseApiBaseUrl + "/latest";

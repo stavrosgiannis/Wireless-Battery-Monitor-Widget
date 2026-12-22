@@ -2,6 +2,8 @@
 //! search looks through. Used by build.rs (which writes them into the program) and by the tests.
 use serde::Serialize;
 
+use crate::skipped::SWITCHED_FOR_A_READ;
+
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct Family {
     pub name: String,
@@ -9,7 +11,8 @@ pub struct Family {
     pub notes: String,
 }
 
-/// Every row of the tables between "## Supported devices" and the next "## " heading.
+/// Every row of the tables between "## Supported devices" and the next "## " heading, with a remark on the
+/// receivers this app leaves out.
 pub fn parse(readme: &str) -> Vec<Family> {
     readme
         .lines()
@@ -26,7 +29,16 @@ fn row(line: &str) -> Option<Family> {
     let name = cells.next()?;
     let notes = cells.filter(|c| !c.is_empty()).collect::<Vec<_>>().join(" · ");
     let is_header = name == "Family" || name.chars().all(|c| matches!(c, '-' | ':' | ' '));
-    (!is_header && !notes.is_empty()).then_some(Family { name, notes })
+    (!is_header && !notes.is_empty()).then(|| Family { notes: with_remark(notes), name })
+}
+
+fn with_remark(notes: String) -> String {
+    let skipped: Vec<String> = SWITCHED_FOR_A_READ
+        .iter()
+        .map(|(vid, pid)| format!("{vid:04X}:{pid:04X}"))
+        .filter(|id| notes.contains(id.as_str()))
+        .collect();
+    if skipped.is_empty() { notes } else { format!("Not read by this app: {}. {notes}", skipped.join(", ")) }
 }
 
 /// Markdown without its markup: links become their text, code and bold marks go.
@@ -52,7 +64,7 @@ mod tests {
     use super::*;
 
     const README: &str = "# X\n| Not | this |\n## Supported devices\n\n| Family | Notes |\n|---|---|\n\
-        | Logitech | HID++ over **LIGHTSPEED** |\n| Razer X | Dongle `1532:0550` ([docs](https://a.b/c), MIT) |\n\
+        | Logitech | HID++ over **LIGHTSPEED** |\n| Razer X | Dongle `1532:0099` ([docs](https://a.b/c), MIT) |\n\
         | Solakaka | SM809 (`04F3:026F`) | pushes |\ntext\n## Unsupported devices\n| No | way |\n";
 
     #[test]
@@ -62,10 +74,16 @@ mod tests {
             parse(README),
             [
                 family("Logitech", "HID++ over LIGHTSPEED"),
-                family("Razer X", "Dongle 1532:0550 (docs, MIT)"),
+                family("Razer X", "Dongle 1532:0099 (docs, MIT)"),
                 family("Solakaka", "SM809 (04F3:026F) · pushes")
             ]
         );
+    }
+
+    #[test]
+    fn says_which_receivers_this_app_leaves_out() {
+        let families = parse("## Supported devices\n| Headset | `1532:0550` or `1532:0099` |\n");
+        assert_eq!(families[0].notes, "Not read by this app: 1532:0550. 1532:0550 or 1532:0099");
     }
 
     #[test]

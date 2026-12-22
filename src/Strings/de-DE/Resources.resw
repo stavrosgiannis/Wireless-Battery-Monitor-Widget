@@ -77,10 +77,10 @@
     <comment>Expander below the device list</comment>
   </data>
   <data name="MissingDeviceText.Text" xml:space="preserve">
-    <value>Nicht jedes Gerät meldet seinen Akkustand an Windows. Sag uns, welches Gerät fehlt – wir prüfen, ob wir es unterstützen können.</value>
+    <value>Hol dir zuerst die neueste Geräteliste. Fehlt dein Gerät dann noch, sag uns, welches es ist. Nicht jedes Gerät meldet seinen Akkustand.</value>
   </data>
   <data name="MissingDeviceButton.Content" xml:space="preserve">
-    <value>Kompatibilität anfragen</value>
+    <value>Geräteliste und Anfrage öffnen</value>
   </data>
   <data name="DeviceConnected" xml:space="preserve">
     <value>Verbunden</value>
@@ -89,21 +89,6 @@
   <data name="DeviceCharging" xml:space="preserve">
     <value>Lädt</value>
     <comment>Device card</comment>
-  </data>
-  <data name="DeviceUnconfirmed" xml:space="preserve">
-    <value>Modell noch nicht bestätigt</value>
-  </data>
-  <data name="DeviceUnconfirmedTooltip" xml:space="preserve">
-    <value>Dieses Modell wurde noch nicht mit der App getestet. Wenn der Akkustand nicht stimmt, melde es bitte unter Allgemein → Kompatibilität anfragen.</value>
-  </data>
-  <data name="QueryTestButton.Content" xml:space="preserve">
-    <value>Akku-Abfrage testen</value>
-  </data>
-  <data name="QueryTestRunning" xml:space="preserve">
-    <value>Frage die bekannten Geräte ab …</value>
-  </data>
-  <data name="QueryTestButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>Fragt jedes erkannte Gerät einmal nach seinem Akkustand (nur Leseabfragen) und hängt die Antworten an den Bericht an.</value>
   </data>
   <data name="DeviceNoLevel" xml:space="preserve">
     <value>Kein Akkuwert verfügbar</value>
@@ -278,7 +263,37 @@
     <value>Ja, zurücksetzen</value>
   </data>
   <data name="SectionCompatibility.Text" xml:space="preserve">
-    <value>Kompatibilität anfragen</value>
+    <value>Kompatibilität</value>
+  </data>
+  <data name="DevicesStateLabel.Text" xml:space="preserve">
+    <value>Geräteliste</value>
+  </data>
+  <data name="DevicesUpdateButton.Content" xml:space="preserve">
+    <value>Geräte aktualisieren</value>
+  </data>
+  <data name="DevicesUpdateButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Holt nur die neueste Geräteunterstützung, ohne die App zu aktualisieren.</value>
+  </data>
+  <data name="DevicesState" xml:space="preserve">
+    <value>Stand vom {0:d} · {1} Gerätefamilien aus BatteryHub</value>
+  </data>
+  <data name="DevicesStateUnknown" xml:space="preserve">
+    <value>Das Leseprogramm für die Geräte läuft nicht.</value>
+  </data>
+  <data name="DevicesUpdateRunning" xml:space="preserve">
+    <value>Hole den neuesten Stand …</value>
+  </data>
+  <data name="DevicesUpdateDone" xml:space="preserve">
+    <value>Aktualisiert auf den Stand vom {0:d} · {1} Gerätefamilien</value>
+  </data>
+  <data name="DevicesUpdateNone" xml:space="preserve">
+    <value>Der Stand vom {0:d} ist der neueste.</value>
+  </data>
+  <data name="DevicesUpdateNeedsApp" xml:space="preserve">
+    <value>Für den neuesten Stand ist zuerst ein Update der App nötig.</value>
+  </data>
+  <data name="DevicesUpdateFailed" xml:space="preserve">
+    <value>Das hat nicht geklappt. Die Geräte laufen mit dem bisherigen Stand weiter.</value>
   </data>
   <data name="CompatibilitySearch.PlaceholderText" xml:space="preserve">
     <value>Gerät suchen, z. B. G502 oder Arctis</value>
@@ -311,79 +326,7 @@
     <value>Kein bekanntes Modell</value>
   </data>
   <data name="CompatibilityNoMatchDetail" xml:space="preserve">
-    <value>Bluetooth-Geräte funktionieren, wenn Windows ihren Akkustand kennt. Für alles andere: frag unten an.</value>
-  </data>
-  <data name="Catalog_logitech_Title" xml:space="preserve">
-    <value>Logitech – unterstützt</value>
-  </data>
-  <data name="Catalog_logitech_Detail" xml:space="preserve">
-    <value>Mäuse und Tastaturen mit HID++ 2.0 über LIGHTSPEED-, Unifying- oder Bolt-Empfänger, per USB-Kabel oder Bluetooth; dazu G-Headsets (G533, G633, G733, G933, G935, PRO X).</value>
-  </data>
-  <data name="Catalog_steelseries_Title" xml:space="preserve">
-    <value>SteelSeries – unterstützt</value>
-  </data>
-  <data name="Catalog_steelseries_Detail" xml:space="preserve">
-    <value>Arctis- und Arctis-Nova-Headsets über Empfänger oder Basisstation (Nova Pro inklusive Ersatzakku im Ladeschacht).</value>
-  </data>
-  <data name="Catalog_hyperx_Title" xml:space="preserve">
-    <value>HyperX – unterstützt (noch nicht bestätigt)</value>
-  </data>
-  <data name="Catalog_hyperx_Detail" xml:space="preserve">
-    <value>Cloud II Wireless und Cloud Alpha 2 Wireless über den USB-Empfänger, mit Ladestatus.</value>
-  </data>
-  <data name="Catalog_corsair_Title" xml:space="preserve">
-    <value>Corsair – unterstützt (noch nicht bestätigt)</value>
-  </data>
-  <data name="Catalog_corsair_Detail" xml:space="preserve">
-    <value>Void-, Void-Pro- und HS70-Headsets über den USB-Empfänger; Bragi-Mäuse und -Tastaturen (Dark Core RGB SE / Pro SE, Ironclaw RGB Wireless, Harpoon RGB Wireless, M65 RGB Ultra Wireless, M75 Wireless, K70 PRO MINI Wireless) über Slipstream oder Kabel; jeweils mit Ladestatus.</value>
-  </data>
-  <data name="Catalog_razer_Title" xml:space="preserve">
-    <value>Razer – unterstützt (noch nicht bestätigt)</value>
-  </data>
-  <data name="Catalog_razer_Detail" xml:space="preserve">
-    <value>Kabellose Mäuse (DeathAdder, Viper, Basilisk, Naga, Cobra, Pro Click, …) über den HyperSpeed-Empfänger oder am Kabel, meist mit Ladestatus. Basilisk V4 Pro, Viper V4 Pro, Tastaturen und Headsets folgen später.</value>
-  </data>
-  <data name="Catalog_sony_Title" xml:space="preserve">
-    <value>Sony – unterstützt (noch nicht bestätigt)</value>
-  </data>
-  <data name="Catalog_sony_Detail" xml:space="preserve">
-    <value>INZONE H5 und INZONE H9 II über den USB-Empfänger, mit Ladestatus. Andere Sony-Kopfhörer über Bluetooth (siehe dort).</value>
-  </data>
-  <data name="Catalog_epos_Title" xml:space="preserve">
-    <value>EPOS – unterstützt (noch nicht bestätigt)</value>
-  </data>
-  <data name="Catalog_epos_Detail" xml:space="preserve">
-    <value>H3PRO Hybrid über den USB-Empfänger oder am Kabel (ohne Ladestatus).</value>
-  </data>
-  <data name="Catalog_audeze_Title" xml:space="preserve">
-    <value>Audeze – unterstützt (noch nicht bestätigt)</value>
-  </data>
-  <data name="Catalog_audeze_Detail" xml:space="preserve">
-    <value>Maxwell und Maxwell 2 über den USB-Empfänger oder am Kabel (ohne Ladestatus).</value>
-  </data>
-  <data name="Catalog_jabra_Title" xml:space="preserve">
-    <value>Jabra – unterstützt (noch nicht bestätigt)</value>
-  </data>
-  <data name="Catalog_jabra_Detail" xml:space="preserve">
-    <value>Headsets an den Link-380- und Link-390-Empfängern, Evolve2 65 Flex und Evolve3 75 am USB-Kabel, mit Ladestatus. Andere Jabra-Geräte über Bluetooth.</value>
-  </data>
-  <data name="Catalog_playstation_Title" xml:space="preserve">
-    <value>PlayStation-Controller – unterstützt (noch nicht bestätigt)</value>
-  </data>
-  <data name="Catalog_playstation_Detail" xml:space="preserve">
-    <value>DUALSHOCK 4 und DualSense (auch Edge) per USB, über den DUALSHOCK 4 USB Wireless Adaptor und per Bluetooth, mit Ladestatus. Per Bluetooth zeigen sie den Akkustand nur, wenn ein Programm wie Steam oder DS4Windows sie in den vollen Modus geschaltet hat, sonst erscheinen sie ohne Wert. Der DUALSHOCK 3 sendet unter Windows nur mit einem Treiber wie DsHidMini etwas.</value>
-  </data>
-  <data name="Catalog_xbox_Title" xml:space="preserve">
-    <value>Xbox-Controller – unterstützt (noch nicht bestätigt)</value>
-  </data>
-  <data name="Catalog_xbox_Detail" xml:space="preserve">
-    <value>Xbox 360 Wireless Controller über den Xbox 360 Wireless Receiver, Xbox One, Series X|S, Elite und Adaptive über den Xbox Wireless Adapter oder Bluetooth. Windows meldet nur vier Stufen (leer, niedrig, mittel, voll) und keinen Ladestatus; am USB-Kabel gibt es keinen Akkustand.</value>
-  </data>
-  <data name="Catalog_bluetooth_Title" xml:space="preserve">
-    <value>Bluetooth – meist unterstützt</value>
-  </data>
-  <data name="Catalog_bluetooth_Detail" xml:space="preserve">
-    <value>Jedes Bluetooth-Gerät, das seinen Akkustand an Windows meldet (sichtbar unter Einstellungen › Bluetooth und Geräte).</value>
+    <value>Bluetooth-Geräte funktionieren, wenn Windows ihren Akkustand kennt. Für alles andere: aktualisiere die Geräteliste oder frag unten an.</value>
   </data>
   <data name="GeneralFooter" xml:space="preserve">
     <value>Version {0} · Sammelt keine Daten. Fragt nur bei GitHub nach neuen Versionen (abschaltbar).</value>

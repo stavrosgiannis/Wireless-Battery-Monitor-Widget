@@ -52,6 +52,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      previous: ${{ steps.version.outputs.previous }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -103,6 +104,9 @@ jobs:
             fi
           fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
+          # For the release notes: the last v* tag before this one (a pushed tag is itself in the list).
+          previous=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -Fxv "v$v" | sort -V | tail -n 1 || true)
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
           echo "### Release $v" >> "$GITHUB_STEP_SUMMARY"
 
   test:
@@ -135,10 +139,16 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true # BatteryHub's drivers
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+
+      - name: Build the device program
+        shell: pwsh
+        run: ./native/build.ps1 -Arch ${{ matrix.arch }}
 
       - name: Publish (unpackaged, self-contained)
         shell: pwsh
@@ -190,11 +200,18 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.HAS_CERT == 'true'
+        with:
+          submodules: true # BatteryHub's drivers
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         if: env.HAS_CERT == 'true'
         with:
           global-json-file: global.json
+
+      - name: Build the device program
+        if: env.HAS_CERT == 'true'
+        shell: pwsh
+        run: ./native/build.ps1 -Arch ${{ matrix.arch }}
 
       - name: Build MSIX (unsigned)
         if: env.HAS_CERT == 'true'
@@ -295,6 +312,7 @@ jobs:
       contents: write
     env:
       VERSION: ${{ needs.version.outputs.version }}
+      PREVIOUS: ${{ needs.version.outputs.previous }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -308,6 +326,19 @@ jobs:
       - name: List files
         run: ls -l dist
 
+      # Not generate_release_notes of the action below: it could take a device state (tag devices-*, see
+      # devices.yml) for the previous release and list only the changes since then.
+      - name: Write the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          { cat .github/release-files/notes.md
+            echo
+            gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="v$VERSION" -f target_commitish="$GITHUB_SHA" \
+              ${PREVIOUS:+-f previous_tag_name="$PREVIOUS"} --jq .body
+          } > notes.md
+
       # A draft first: drafts are invisible to releases/latest (the in-app updater) and, for a new tag, the
       # tag is only created when the release is published.
       - id: draft
@@ -316,8 +347,7 @@ jobs:
           tag_name: v${{ env.VERSION }}
           target_commitish: ${{ github.sha }}
           name: Wireless Battery Monitor ${{ env.VERSION }}
-          body_path: .github/release-files/notes.md
-          generate_release_notes: true
+          body_path: notes.md
           draft: true
           files: dist/*
           fail_on_unmatched_files: true

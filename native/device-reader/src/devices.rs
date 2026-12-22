@@ -10,22 +10,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINF
 
 use crate::memory::{Memory, Seen};
 use crate::reply::{Battery, Connection, Device, Kind, percent};
-
-type Hardware = (u16, u16);
-
-/// Receivers that BatteryHub switches to another mode for every read (remote mode, a bootloader) and back.
-/// This app only sends plain queries, so they are left alone.
-const SWITCHED_FOR_A_READ: [Hardware; 9] = [
-    (0x1532, 0x0555), // Razer BlackShark V2 Pro (2023)
-    (0x1532, 0x0A49), // Razer BlackShark V2 Pro (Xbox)
-    (0x1532, 0x1014), // Razer BlackShark V2 Pro (PlayStation)
-    (0x1532, 0x054E), // Razer Barracuda X (2022)
-    (0x1532, 0x0550),
-    (0x1532, 0x0552),
-    (0x1532, 0x053A), // Razer Barracuda Pro
-    (0x1532, 0x053C), // Razer Barracuda
-    (0x046D, 0x0ACB), // Logitech G435, older receiver
-];
+use crate::skipped::{Hardware, SWITCHED_FOR_A_READ};
 
 /// How long a device may be silent before it is gone, as in BatteryHub's own program (some keep more, see
 /// `DeviceStatus::grace_sec`).

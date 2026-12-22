@@ -77,10 +77,10 @@
     <comment>Expander below the device list</comment>
   </data>
   <data name="MissingDeviceText.Text" xml:space="preserve">
-    <value>Not every device reports its battery level to Windows. Tell us which device is missing and we'll check whether we can support it.</value>
+    <value>Get the newest device list first. If your device is still missing, tell us which one it is. Not every device reports its battery level.</value>
   </data>
   <data name="MissingDeviceButton.Content" xml:space="preserve">
-    <value>Request compatibility</value>
+    <value>Open device list and request</value>
   </data>
   <data name="DeviceConnected" xml:space="preserve">
     <value>Connected</value>
@@ -89,21 +89,6 @@
   <data name="DeviceCharging" xml:space="preserve">
     <value>Charging</value>
     <comment>Device card</comment>
-  </data>
-  <data name="DeviceUnconfirmed" xml:space="preserve">
-    <value>Model not confirmed yet</value>
-  </data>
-  <data name="DeviceUnconfirmedTooltip" xml:space="preserve">
-    <value>This model has not been tested with the app yet. If the battery level is wrong, please report it under General → Request compatibility.</value>
-  </data>
-  <data name="QueryTestButton.Content" xml:space="preserve">
-    <value>Test battery query</value>
-  </data>
-  <data name="QueryTestRunning" xml:space="preserve">
-    <value>Querying the known devices …</value>
-  </data>
-  <data name="QueryTestButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>Asks every recognized device once for its battery level (read-only queries) and adds the answers to the report.</value>
   </data>
   <data name="DeviceNoLevel" xml:space="preserve">
     <value>No battery level available</value>
@@ -278,7 +263,37 @@
     <value>Yes, reset</value>
   </data>
   <data name="SectionCompatibility.Text" xml:space="preserve">
-    <value>Request compatibility</value>
+    <value>Compatibility</value>
+  </data>
+  <data name="DevicesStateLabel.Text" xml:space="preserve">
+    <value>Device list</value>
+  </data>
+  <data name="DevicesUpdateButton.Content" xml:space="preserve">
+    <value>Update devices</value>
+  </data>
+  <data name="DevicesUpdateButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Gets only the newest device support, without updating the app.</value>
+  </data>
+  <data name="DevicesState" xml:space="preserve">
+    <value>As of {0:d} · {1} device families from BatteryHub</value>
+  </data>
+  <data name="DevicesStateUnknown" xml:space="preserve">
+    <value>The program that reads the devices is not running.</value>
+  </data>
+  <data name="DevicesUpdateRunning" xml:space="preserve">
+    <value>Getting the newest list …</value>
+  </data>
+  <data name="DevicesUpdateDone" xml:space="preserve">
+    <value>Updated to the list of {0:d} · {1} device families</value>
+  </data>
+  <data name="DevicesUpdateNone" xml:space="preserve">
+    <value>The list of {0:d} is the newest.</value>
+  </data>
+  <data name="DevicesUpdateNeedsApp" xml:space="preserve">
+    <value>The newest list needs an update of the app first.</value>
+  </data>
+  <data name="DevicesUpdateFailed" xml:space="preserve">
+    <value>That did not work. The devices keep running with the previous list.</value>
   </data>
   <data name="CompatibilitySearch.PlaceholderText" xml:space="preserve">
     <value>Search a device, e.g. G502 or Arctis</value>
@@ -311,79 +326,7 @@
     <value>No known model</value>
   </data>
   <data name="CompatibilityNoMatchDetail" xml:space="preserve">
-    <value>Bluetooth devices work if Windows knows their battery level. For anything else: request it below.</value>
-  </data>
-  <data name="Catalog_logitech_Title" xml:space="preserve">
-    <value>Logitech – supported</value>
-  </data>
-  <data name="Catalog_logitech_Detail" xml:space="preserve">
-    <value>Mice and keyboards with HID++ 2.0 via LIGHTSPEED, Unifying or Bolt receivers, USB cable or Bluetooth; plus G headsets (G533, G633, G733, G933, G935, PRO X).</value>
-  </data>
-  <data name="Catalog_steelseries_Title" xml:space="preserve">
-    <value>SteelSeries – supported</value>
-  </data>
-  <data name="Catalog_steelseries_Detail" xml:space="preserve">
-    <value>Arctis and Arctis Nova headsets via receiver or base station (Nova Pro including the spare battery in the charging slot).</value>
-  </data>
-  <data name="Catalog_hyperx_Title" xml:space="preserve">
-    <value>HyperX – supported (not confirmed yet)</value>
-  </data>
-  <data name="Catalog_hyperx_Detail" xml:space="preserve">
-    <value>Cloud II Wireless and Cloud Alpha 2 Wireless via the USB receiver, with charging state.</value>
-  </data>
-  <data name="Catalog_corsair_Title" xml:space="preserve">
-    <value>Corsair – supported (not confirmed yet)</value>
-  </data>
-  <data name="Catalog_corsair_Detail" xml:space="preserve">
-    <value>Void, Void Pro and HS70 headsets via the USB receiver; Bragi mice and keyboards (Dark Core RGB SE / Pro SE, Ironclaw RGB Wireless, Harpoon RGB Wireless, M65 RGB Ultra Wireless, M75 Wireless, K70 PRO MINI Wireless) via Slipstream or cable; all with charging state.</value>
-  </data>
-  <data name="Catalog_razer_Title" xml:space="preserve">
-    <value>Razer – supported (not confirmed yet)</value>
-  </data>
-  <data name="Catalog_razer_Detail" xml:space="preserve">
-    <value>Wireless mice (DeathAdder, Viper, Basilisk, Naga, Cobra, Pro Click, …) through the HyperSpeed dongle or on the cable, mostly with charging state. Basilisk V4 Pro, Viper V4 Pro, keyboards and headsets come later.</value>
-  </data>
-  <data name="Catalog_sony_Title" xml:space="preserve">
-    <value>Sony – supported (not confirmed yet)</value>
-  </data>
-  <data name="Catalog_sony_Detail" xml:space="preserve">
-    <value>INZONE H5 and INZONE H9 II via the USB receiver, with charging state. Other Sony headphones over Bluetooth (see there).</value>
-  </data>
-  <data name="Catalog_epos_Title" xml:space="preserve">
-    <value>EPOS – supported (not confirmed yet)</value>
-  </data>
-  <data name="Catalog_epos_Detail" xml:space="preserve">
-    <value>H3PRO Hybrid via the USB dongle or on the cable (no charging state).</value>
-  </data>
-  <data name="Catalog_audeze_Title" xml:space="preserve">
-    <value>Audeze – supported (not confirmed yet)</value>
-  </data>
-  <data name="Catalog_audeze_Detail" xml:space="preserve">
-    <value>Maxwell and Maxwell 2 via the USB dongle or on the cable (no charging state).</value>
-  </data>
-  <data name="Catalog_jabra_Title" xml:space="preserve">
-    <value>Jabra – supported (not confirmed yet)</value>
-  </data>
-  <data name="Catalog_jabra_Detail" xml:space="preserve">
-    <value>Headsets on the Link 380 and Link 390 dongles, Evolve2 65 Flex and Evolve3 75 on the USB cable, with charging state. Other Jabra devices over Bluetooth.</value>
-  </data>
-  <data name="Catalog_playstation_Title" xml:space="preserve">
-    <value>PlayStation controllers – supported (not confirmed yet)</value>
-  </data>
-  <data name="Catalog_playstation_Detail" xml:space="preserve">
-    <value>DUALSHOCK 4 and DualSense (Edge too) over USB, the DUALSHOCK 4 USB Wireless Adaptor and Bluetooth, with charging state. Over Bluetooth they show a level only once a program like Steam or DS4Windows has switched them to full mode; otherwise they appear without a value. On Windows the DUALSHOCK 3 sends nothing without a driver such as DsHidMini.</value>
-  </data>
-  <data name="Catalog_xbox_Title" xml:space="preserve">
-    <value>Xbox controllers – supported (not confirmed yet)</value>
-  </data>
-  <data name="Catalog_xbox_Detail" xml:space="preserve">
-    <value>Xbox 360 Wireless Controller on the Xbox 360 Wireless Receiver; Xbox One, Series X|S, Elite and Adaptive on the Xbox Wireless Adapter or Bluetooth. Windows only reports four steps (empty, low, medium, full) and no charging state; on the USB cable there is no level.</value>
-  </data>
-  <data name="Catalog_bluetooth_Title" xml:space="preserve">
-    <value>Bluetooth – usually supported</value>
-  </data>
-  <data name="Catalog_bluetooth_Detail" xml:space="preserve">
-    <value>Any Bluetooth device that reports its battery level to Windows (visible in Settings › Bluetooth &amp; devices).</value>
+    <value>Bluetooth devices work when Windows knows their battery level. For anything else: update the device list or send a request below.</value>
   </data>
   <data name="GeneralFooter" xml:space="preserve">
     <value>Version {0} · Collects no data. Only asks GitHub for new versions (can be turned off).</value>

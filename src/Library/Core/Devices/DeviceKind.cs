@@ -14,8 +14,7 @@ public enum DeviceKind
 /// <summary>How the device talks to the PC.</summary>
 public enum ConnectionType
 {
-    BluetoothClassic,
-    BluetoothLe,
+    Bluetooth,
     /// <summary>Proprietary 2.4 GHz link through a USB receiver (e.g. Logitech LIGHTSPEED).</summary>
     UsbReceiver,
     /// <summary>Headset base station with its own 2.4 GHz link (SteelSeries Arctis Nova Pro).</summary>

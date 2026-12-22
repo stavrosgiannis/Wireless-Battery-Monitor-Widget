@@ -62,6 +62,25 @@
   </ItemGroup>
 
   <!--
+    The helper program that reads the devices (native/device-reader, BatteryHub's drivers), built beforehand by
+    native/build.ps1. It is a program of its own, in Devices\ next to the exe, so that "Update devices" in the
+    settings can fetch a newer one without a new version of the app (Services/Devices/DeviceUpdater.cs).
+  -->
+  <PropertyGroup>
+    <DeviceProgramDir>..\native\out\$(RuntimeIdentifier)\</DeviceProgramDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="$(DeviceProgramDir)WirelessBatteryMonitor.Devices-p*.exe" Link="Devices\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- Without it the app starts but finds no devices: fine for work on the UI, never for a release. -->
+  <Target Name="CheckDeviceProgram" BeforeTargets="PrepareForBuild" Condition="!Exists('$(DeviceProgramDir)')">
+    <Error Condition="'$(_IsPublishing)' == 'true' or '$(Portable)' == 'true'"
+           Text="The program that reads the devices is missing in $(DeviceProgramDir): run native/build.ps1 first (see README.md)." />
+    <Warning Text="The program that reads the devices is missing in $(DeviceProgramDir), so the app will find no devices: run native/build.ps1 first (see README.md)." />
+  </Target>
+
+  <!--
     Self-contained builds (portable ZIP, MSIX) get WinUI's own translations as a folder per language, 86 of them
     with Microsoft.ui.xaml.dll.mui and Microsoft.UI.Xaml.Phone.dll.mui (built-in texts such as the context menu of
     a text box). The app speaks German and English only (Strings/de-DE, Strings/en-US), so only those two stay;

@@ -359,9 +359,25 @@
             </Grid>
         </StackPanel>
 
-        <!-- 5. Kompatibilität anfragen -->
+        <!-- 5. Kompatibilität -->
         <TextBlock x:Name="CompatibilityHeader" x:Uid="SectionCompatibility" Style="{StaticResource SectionHeaderStyle}" />
         <StackPanel x:Name="CompatibilitySection" Padding="14,12" Spacing="10" Style="{StaticResource SettingsCardStyle}">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Uid="DevicesStateLabel" Style="{StaticResource LabelStyle}" />
+                    <TextBlock x:Name="DevicesStateText" Style="{StaticResource DescriptionStyle}" />
+                </StackPanel>
+                <Button
+                    x:Name="DevicesUpdateButton"
+                    x:Uid="DevicesUpdateButton"
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Click="DevicesUpdateButton_Click" />
+            </Grid>
             <TextBox x:Name="SearchBox" x:Uid="CompatibilitySearch" TextChanged="SearchBox_TextChanged" />
             <StackPanel x:Name="SearchResults" Spacing="6" Visibility="Collapsed" />
             <TextBlock x:Uid="CompatibilityExplanation" Style="{StaticResource DescriptionStyle}" />
@@ -385,7 +401,6 @@
                         IsTextSelectionEnabled="True"
                         TextWrapping="Wrap" />
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                        <Button x:Name="QueryTestButton" x:Uid="QueryTestButton" Click="QueryTestButton_Click" />
                         <Button x:Name="CopyReportButton" x:Uid="CopyReportButton" Click="CopyReportButton_Click" />
                         <TextBlock x:Name="CopyStatus" VerticalAlignment="Center" Style="{StaticResource DescriptionStyle}" />
                     </StackPanel>

@@ -1,7 +1,9 @@
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Dispatching;
+using Wireless_Battery_Monitor_Widget.Infrastructure.DeviceReader;
 using Wireless_Battery_Monitor_Widget.Services;
+using Wireless_Battery_Monitor_Widget.Services.Devices;
 using Wireless_Battery_Monitor_Widget.Services.Diagnostics;
 using Wireless_Battery_Monitor_Widget.Services.Notifications;
 using Wireless_Battery_Monitor_Widget.Services.Settings;
@@ -31,23 +33,17 @@ internal static class AppRegistration
 
     /// <summary>
     /// The update check (GitHub API client), the installer (download client, the app folder and the package kind
-    /// this build updates with), <see cref="UpdateService"/> and the <see cref="UpdateCoordinator"/> around it.
+    /// this build updates with), <see cref="UpdateService"/> and the <see cref="UpdateCoordinator"/> around it, and
+    /// the update of the devices alone (<see cref="DeviceUpdater"/>).
     /// </summary>
     private static IServiceCollection AddUpdateServices(this IServiceCollection services) => services
-        .AddSingleton(_ =>
-        {
-            var http = new HttpClient();
-            UpdateChecker.ConfigureClient(http, DeviceReportBuilder.AppVersion);
-            return new UpdateChecker(http);
-        })
+        .AddSingleton(_ => new UpdateChecker(ApiClient()))
         .AddSingleton(sp =>
         {
-            var http = new HttpClient();
-            UpdateInstaller.ConfigureDownloadClient(http, DeviceReportBuilder.AppVersion);
             string exePath = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "Wireless Battery Monitor Widget.exe");
             return new UpdateInstaller(
                 sp.GetRequiredService<UpdateChecker>(),
-                http,
+                DownloadClient(),
                 AppIdentity.IsPackaged ? UpdatePackageKind.Msix : UpdatePackageKind.Portable,
                 Path.GetDirectoryName(exePath)!,
                 Path.GetFileName(exePath),
@@ -59,5 +55,25 @@ internal static class AppRegistration
             DeviceReportBuilder.AppVersion,
             TimeProvider.System,
             sp.GetRequiredService<UpdateInstaller>()))
-        .AddSingleton<UpdateCoordinator>();
+        .AddSingleton<UpdateCoordinator>()
+        .AddSingleton(sp => new DeviceUpdater(
+            ApiClient(),
+            DownloadClient(),
+            sp.GetRequiredService<DeviceReaderHost>(),
+            sp.GetRequiredService<DevicePrograms>(),
+            RuntimeInformation.ProcessArchitecture));
+
+    private static HttpClient ApiClient()
+    {
+        var http = new HttpClient();
+        UpdateChecker.ConfigureClient(http, DeviceReportBuilder.AppVersion);
+        return http;
+    }
+
+    private static HttpClient DownloadClient()
+    {
+        var http = new HttpClient();
+        UpdateInstaller.ConfigureDownloadClient(http, DeviceReportBuilder.AppVersion);
+        return http;
+    }
 }

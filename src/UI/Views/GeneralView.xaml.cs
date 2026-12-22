@@ -1,5 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Wireless_Battery_Monitor_Widget.Infrastructure.DeviceReader;
+using Wireless_Battery_Monitor_Widget.Services.Devices;
 using Wireless_Battery_Monitor_Widget.Services.Diagnostics;
 using Wireless_Battery_Monitor_Widget.Services.Settings;
 using Wireless_Battery_Monitor_Widget.Services.Updates;
@@ -11,16 +13,19 @@ namespace Wireless_Battery_Monitor_Widget.UI.Views;
 /// shows them, and the test notification), not as the services behind them.
 /// </summary>
 /// <param name="Updates">The update check and download, whose state the "System" panel shows.</param>
+/// <param name="DeviceReader">Which devices are supported, and since when: the "Kompatibilität" panel.</param>
+/// <param name="DeviceUpdates">"Geräte aktualisieren" there.</param>
 /// <param name="NotificationsAvailable">False when Windows refused the notification registration: the tab says so.</param>
 /// <param name="ShowTestNotification">"Test senden": sends a sample notification; false if Windows did not show it.</param>
 /// <param name="Restart">Restarts the app (after a language change).</param>
 public sealed record GeneralViewServices(
     AppSettings Settings, DeviceReportBuilder Reports, UpdateService Updates,
+    DeviceReaderHost DeviceReader, DeviceUpdater DeviceUpdates,
     bool NotificationsAvailable, Func<bool> ShowTestNotification, Action Restart);
 
 /// <summary>
 /// The "Allgemein" tab: Widget-Position, Verhalten, Benachrichtigungen, System and Kompatibilität
-/// anfragen (one partial file per panel). Every control writes its setting at once; the controls
+/// (one partial file per panel). Every control writes its setting at once; the controls
 /// follow <see cref="AppSettings.Changed"/>, so changes made elsewhere (the pill's menu, dragging the pill,
 /// reset) show up live.
 /// </summary>
@@ -58,6 +63,8 @@ public sealed partial class GeneralView : UserControl
         NotificationsUnavailableText.Visibility = services.NotificationsAvailable ? Visibility.Collapsed : Visibility.Visible;
         s.Changed += (_, _) => DispatcherQueue.TryEnqueue(Refresh);
         services.Updates.StateChanged += (_, _) => DispatcherQueue.TryEnqueue(RefreshUpdates);
+        services.DeviceReader.CurrentChanged += (_, _) => DispatcherQueue.TryEnqueue(RefreshDevices);
+        services.DeviceUpdates.StateChanged += (_, _) => DispatcherQueue.TryEnqueue(RefreshDevices);
         Refresh();
     }
 
@@ -75,6 +82,7 @@ public sealed partial class GeneralView : UserControl
             RefreshThreshold();
             RefreshSystem();
             RefreshUpdates();
+            RefreshDevices();
         }
         finally
         {
@@ -82,7 +90,7 @@ public sealed partial class GeneralView : UserControl
         }
     }
 
-    /// <summary>Scrolls the tab to "Kompatibilität anfragen" (from "Fehlt ein Gerät?").</summary>
+    /// <summary>Scrolls the tab to "Kompatibilität" (from "Fehlt ein Gerät?").</summary>
     public void BringCompatibilityIntoView() =>
         CompatibilityHeader.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0, AnimationDesired = true });
 

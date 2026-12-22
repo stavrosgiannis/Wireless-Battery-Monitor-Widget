@@ -5,8 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Am einfachsten geht es aus der App: **Allgemein › Kompatibilität anfragen › Anfrage auf GitHub erstellen** füllt die Felder unten aus.
-        The easiest way is from the app: **General › Request compatibility › Create request on GitHub** fills in the fields below.
+        Am einfachsten geht es aus der App: **Allgemein › Kompatibilität › Anfrage auf GitHub erstellen** füllt die Felder unten aus.
+        The easiest way is from the app: **General › Compatibility › Create request on GitHub** fills in the fields below.
 
         Die Daten enthalten keine Seriennummern, Benutzer- oder Computernamen. / The data contains no serial numbers, user or machine names.
   - type: input

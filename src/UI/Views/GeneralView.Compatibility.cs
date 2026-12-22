@@ -1,23 +1,22 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.ApplicationModel.DataTransfer;
-using Wireless_Battery_Monitor_Widget.Catalog;
+using Wireless_Battery_Monitor_Widget.Services.Devices;
 using Wireless_Battery_Monitor_Widget.Services.Diagnostics;
 using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
 
 namespace Wireless_Battery_Monitor_Widget.UI.Views;
 
 /// <summary>
-/// Panel "Kompatibilität anfragen": search the supported models, and open a prefilled GitHub issue with
+/// Panel "Kompatibilität": search the supported devices, and open a prefilled GitHub issue with
 /// the device report (shown beforehand in the expander, and copyable). Nothing is sent by the app itself:
 /// the browser opens and the user decides whether to submit.
 /// </summary>
 public sealed partial class GeneralView
 {
-    private const int MaxModelsShown = 4;
+    private const int MaxResults = 5;
+    private const int MaxDetailLines = 4;
     private DeviceReport? _report;
-    /// <summary>Set by "Akku-Abfrage testen": later reports (and the issue) include the query test too.</summary>
-    private bool _testQueries;
 
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
@@ -26,20 +25,10 @@ public sealed partial class GeneralView
         SearchResults.Visibility = query.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (query.Length == 0) return;
 
-        bool found = false;
-        foreach (var family in DeviceCatalog.Families)
-        {
-            var models = family.Match(query);
-            bool isBluetooth = family.Id == "bluetooth";
-            if (models.Count == 0 && !(isBluetooth && family.Keywords.Any(k => query.Contains(k, StringComparison.OrdinalIgnoreCase))))
-                continue;
-            found = true;
-            string detail = Strings.Get($"Catalog_{family.Id}_Detail");
-            if (models.Count > 0)
-                detail = string.Join(", ", models.Take(MaxModelsShown)) + (models.Count > MaxModelsShown ? ", …" : "") + "\n" + detail;
-            SearchResults.Children.Add(ResultLine("", "SystemFillColorSuccessBrush", Strings.Get($"Catalog_{family.Id}_Title"), detail));
-        }
-        if (!found)
+        var families = DeviceSearch.Find(_services?.DeviceReader.Current?.Info.Families ?? [], query);
+        foreach (var family in families.Take(MaxResults))
+            SearchResults.Children.Add(ResultLine("", "SystemFillColorSuccessBrush", family.Name, family.Notes));
+        if (families.Count == 0)
             SearchResults.Children.Add(ResultLine("", "TextFillColorSecondaryBrush",
                 Strings.Get("CompatibilityNoMatchTitle"), Strings.Get("CompatibilityNoMatchDetail")));
     }
@@ -63,6 +52,8 @@ public sealed partial class GeneralView
         {
             Text = detail,
             TextWrapping = TextWrapping.Wrap,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxLines = MaxDetailLines,
             Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
         });
         Grid.SetColumn(text, 1);
@@ -96,11 +87,10 @@ public sealed partial class GeneralView
     /// <summary>Collects the report afresh (devices may have changed) and shows it in the expander.</summary>
     private async Task<DeviceReport?> LoadReportAsync()
     {
-        ReportText.Text = Strings.Get(_testQueries ? "QueryTestRunning" : "ReportCollecting");
+        ReportText.Text = Strings.Get("ReportCollecting");
         try
         {
-            bool testQueries = _testQueries;
-            _report = await Task.Run(() => _services!.Reports.BuildAsync(testQueries));
+            _report = await Task.Run(_services!.Reports.BuildAsync);
             ReportText.Text = _report.ToText();
             return _report;
         }
@@ -109,22 +99,6 @@ public sealed partial class GeneralView
             AppLog.Error("Compatibility", $"Report failed: {ex}");
             ReportText.Text = Strings.Get("ReportFailed");
             return null;
-        }
-    }
-
-    private async void QueryTestButton_Click(object sender, RoutedEventArgs e)
-    {
-        QueryTestButton.IsEnabled = false;
-        try
-        {
-            _testQueries = true;
-            CopyStatus.Text = Strings.Get("QueryTestRunning");
-            await LoadReportAsync();
-            CopyStatus.Text = "";
-        }
-        finally
-        {
-            QueryTestButton.IsEnabled = true;
         }
     }
 

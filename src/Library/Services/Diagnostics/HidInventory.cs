@@ -75,14 +75,14 @@ internal static partial class HidInventory
         try
         {
             // No access rights: allowed for every collection, including mice and keyboards.
-            using var handle = HidDevice.NativeHid.CreateFile(path, 0,
-                HidDevice.NativeHid.FILE_SHARE_READ | HidDevice.NativeHid.FILE_SHARE_WRITE, 0,
-                HidDevice.NativeHid.OPEN_EXISTING, 0, 0);
+            using var handle = NativeHid.CreateFile(path, 0,
+                NativeHid.FILE_SHARE_READ | NativeHid.FILE_SHARE_WRITE, 0,
+                NativeHid.OPEN_EXISTING, 0, 0);
             if (!handle.IsInvalid)
             {
-                HidDevice.NativeHid.TryGetReportLengths(handle, out input, out output, out feature);
-                manufacturer = HidDevice.NativeHid.ManufacturerString(handle);
-                product = HidDevice.NativeHid.ProductString(handle);
+                NativeHid.TryGetReportLengths(handle, out input, out output, out feature);
+                manufacturer = NativeHid.ManufacturerString(handle);
+                product = NativeHid.ProductString(handle);
             }
         }
         catch (Exception ex)

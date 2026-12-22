@@ -29,13 +29,7 @@ public sealed record ReleaseInfo(ReleaseVersion Version, IReadOnlyList<ReleaseAs
             if (!root.TryGetProperty("tag_name", out var tagName) || tagName.ValueKind != JsonValueKind.String) return null;
             if (!ReleaseVersion.TryParse(tagName.GetString(), out var version) || version.IsUnknown) return null;
 
-            List<ReleaseAsset> assets = [];
-            if (root.TryGetProperty("assets", out var list) && list.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var item in list.EnumerateArray())
-                    if (ParseAsset(item) is { } asset) assets.Add(asset);
-            }
-            return new ReleaseInfo(version, assets);
+            return new ReleaseInfo(version, ParseAssets(root));
         }
         catch (JsonException)
         {
@@ -49,16 +43,30 @@ public sealed record ReleaseInfo(ReleaseVersion Version, IReadOnlyList<ReleaseAs
     /// </summary>
     public ReleaseAsset? FindPackage(UpdatePackageKind kind, Architecture architecture)
     {
-        string? arch = architecture switch
-        {
-            Architecture.X64 => "x64",
-            Architecture.Arm64 => "arm64",
-            _ => null,
-        };
-        if (arch is null) return null;
+        if (ArchitectureName(architecture) is not { } arch) return null;
         string extension = kind == UpdatePackageKind.Msix ? "msix" : "zip";
         string name = $"WirelessBatteryMonitor-{Version}-win-{arch}.{extension}";
         return Assets.FirstOrDefault(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The architecture as the names of the downloads have it; null for one that is not built.</summary>
+    internal static string? ArchitectureName(Architecture architecture) => architecture switch
+    {
+        Architecture.X64 => "x64",
+        Architecture.Arm64 => "arm64",
+        _ => null,
+    };
+
+    /// <summary>The downloads of a release's JSON object.</summary>
+    internal static List<ReleaseAsset> ParseAssets(JsonElement release)
+    {
+        List<ReleaseAsset> assets = [];
+        if (release.TryGetProperty("assets", out var list) && list.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in list.EnumerateArray())
+                if (ParseAsset(item) is { } asset) assets.Add(asset);
+        }
+        return assets;
     }
 
     private static ReleaseAsset? ParseAsset(JsonElement item)

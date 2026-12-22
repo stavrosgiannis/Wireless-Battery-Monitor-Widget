@@ -1,8 +1,8 @@
 Wireless Battery Monitor
 ========================
 
-Shows the battery level of wireless mice, headsets, keyboards and controllers (Bluetooth,
-Logitech, SteelSeries, Razer, Corsair and more) as a small widget on the Windows 11 taskbar.
+Shows the battery level of wireless mice, headsets, keyboards and controllers (Logitech, Razer,
+SteelSeries, Corsair, HyperX, Bluetooth and many more) as a small widget on the Windows 11 taskbar.
 
 ENGLISH
 -------
@@ -23,6 +23,7 @@ Portable (ZIP), nothing to install:
   After moving the folder, start the app once from the new place (the autostart entry follows).
   Updates: when a new version exists, click "Install now" (notification), "Install update"
   (right-click menu of the widget) or "Install" (General → System). The app downloads it, checks it and replaces its files; settings stay.
+  New devices: General → Compatibility → "Update devices" fetches only the device support.
 
 MSIX (installed, with a Start menu entry):
   The package is signed with its own (self-signed) certificate. Once:
@@ -53,6 +54,7 @@ Portable (ZIP), keine Installation nötig:
   Nach dem Verschieben des Ordners die App einmal von dort starten (der Autostart-Eintrag folgt).
   Updates: Gibt es eine neue Version, "Jetzt installieren" (Benachrichtigung), "Update installieren"
   (Rechtsklick-Menü des Widgets) oder "Installieren" (Allgemein → System) klicken. Die App lädt sie herunter, prüft sie und ersetzt ihre Dateien; die Einstellungen bleiben.
+  Neue Geräte: Allgemein → Kompatibilität → "Geräte aktualisieren" holt nur die Geräteunterstützung.
 
 MSIX (Installation mit Startmenü-Eintrag):
   Das Paket ist mit einem eigenen (selbst signierten) Zertifikat signiert. Einmalig:
@@ -63,6 +65,9 @@ MSIX (Installation mit Startmenü-Eintrag):
   2. Die .msix für die eigene Architektur (x64 oder arm64) doppelklicken → "Installieren".
   Updates: "Jetzt installieren" in der App öffnet die neue .msix im App Installer, die Einstellungen bleiben.
   Oder die neue .msix wie oben von Hand installieren.
+
+The devices are read with the drivers of BatteryHub by ferloom (GPL-3.0-or-later):
+https://github.com/ferloom/Wireless-Device-Battery-Monitor
 
 License / Lizenz: GPL-3.0 (see LICENSE). Source and issues / Quellcode und Fehlermeldungen:
 https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget

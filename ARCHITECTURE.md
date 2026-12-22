@@ -2,8 +2,9 @@
 
 The app shows the battery levels of wireless devices in a taskbar pill and in the app window (a
 flyout with the tabs "Geräte", "Allgemein" and "Aussehen").
-Battery data comes from independent **providers** (one per technology or vendor protocol);
-the UI only ever sees the merged device list.
+Every device is read by a small helper program with the drivers of the
+[BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor) project ("Devices and BatteryHub"); the app
+has no device protocols of its own. The UI only ever sees the list of devices.
 
 
 Repository layout: everything the app is built from lives in `src/`: the WinUI app project in `src/` itself
@@ -16,13 +17,16 @@ Directory.Build.props, .editorconfig  build settings and code style of every pro
 src/                             the app project (WinUI exe): Wireless Battery Monitor Widget.csproj, Package.appxmanifest,
                                  app.manifest, Assets/ (icons; Source/: SVG sources + export.py), Properties/,
                                  build/Versioning.targets, Strings/, and the WinUI / Win32 code below
-src/Library/                     the library project (WirelessBatteryMonitor.Library.csproj): model, providers, HID,
-                                 settings, updates, diagnostics and the pill's pure logic; no WinUI (see "Projects")
-tests/                           unit tests of the library (see "Tests"); Fixtures/: recorded reports per model
+src/Library/                     the library project (WirelessBatteryMonitor.Library.csproj): model, reading, settings,
+                                 updates, diagnostics and the pill's pure logic; no WinUI (see "Projects")
+native/device-reader/            the helper program that reads the devices (Rust); native/build.ps1 builds it to native/out/
+external/BatteryHub              git submodule: the drivers, pinned to one commit
+tests/                           unit tests of the library (see "Tests")
 .github/ISSUE_TEMPLATE/          device-request.yml (issue form the app's GitHub link fills)
 .github/workflows/               build.yml (compile check + unit tests + Release publish x64/ARM64), release.yml (ZIPs + MSIX on a v* tag)
+                                 devices.yml (publishes a device state when external/BatteryHub moves on master)
                                  codeql.yml (code scanning: C# without a build, and the workflows)
-.github/dependabot.yml           weekly update PRs for the actions and NuGet packages (minor/patch grouped)
+.github/dependabot.yml           weekly update PRs for the actions and NuGet packages (minor/patch grouped), daily for BatteryHub
 .github/release-files/           README.txt (into the ZIP), notes.md (top of the GitHub release text)
 ```
 
@@ -38,10 +42,10 @@ Program.cs, App.xaml(.cs)        entry point; App builds the container, wires wi
 Composition/
   AppRegistration.cs             DI registration of the app services: AppSettings, NotificationService, BatteryAlerts,
                                  DeviceReportBuilder, UpdateChecker / UpdateInstaller (HTTP clients, app folder,
-                                 package kind), UpdateService, UpdateCoordinator; the UI thread's DispatcherQueue
-  ProviderRegistration.cs        DI registration of all providers + BatteryMonitor (IHidTransport once; one
-                                 HidProtocolReader per HidVendors entry)
-  PackagingRegistration.cs       settings store + autostart for packaged / unpackaged (see "Packaging")
+                                 package kind), UpdateService, UpdateCoordinator, DeviceUpdater; the UI thread's DispatcherQueue
+  ProviderRegistration.cs        DI registration of the device reader (DeviceReaderHost, BatteryHubReader) + BatteryMonitor
+  PackagingRegistration.cs       settings store, autostart and the folder for fetched device programs, for packaged /
+                                 unpackaged (see "Packaging")
 UI/                              TaskbarWindow (.Placement.cs: which taskbar and where, .Drag.cs: click
                                  vs. drag across taskbars), TaskbarOccupancy (cached UIA button scans),
                                  TaskbarWindow.Settings.cs (mode, monitor, topmost, hover, interactive,
@@ -52,7 +56,7 @@ UI/                              TaskbarWindow (.Placement.cs: which taskbar and
                                  PillMenuController (the pill's right-click menu; PillMenuActions: what App
                                  does for it), Glyphs, Strings (resource lookup for code)
   Views/                         one page per tab: DevicesView ("Geräte"), GeneralView ("Allgemein";
-                                 .Position/.Notifications/.System/.Compatibility.cs), AppearanceView
+                                 .Position/.Notifications/.System/.Compatibility/.Devices.cs), AppearanceView
                                  ("Aussehen"); SettingsStyles.xaml (cards, rows, labels, switches, footer;
                                  merged by both settings views)
   Controls/                      BatteryIcon (+ BatteryGeometry: pixel-snapped icon path, horizontal or
@@ -74,58 +78,22 @@ Services/                        what needs the Windows App SDK or the UI thread
 
 ```
 Core/                            no vendor knowledge
-  Devices/                       WirelessDevice, BatteryState, ExtraBattery, DeviceKind, ConnectionType
+  Devices/                       WirelessDevice, BatteryState, ExtraBattery, DeviceKind, ConnectionType (Bluetooth,
+                                 UsbReceiver, BaseStation, UsbCable)
   Providers/                     IBatteryProvider, IBatteryReader, IWatchingBatteryReader + ReaderEvent,
                                  ProviderInfo, ReaderBatteryProvider (events, debounce,
                                  safety poll, change detection for readers)
   Diagnostics/AppLog.cs          the app's log file (see "Logging"), LogLevel
-  BatteryMonitor.cs              merges all providers: dedup by id and by kind + name across providers, sort
+  BatteryMonitor.cs              the list of all devices: one entry per id, one for a device that is there over
+                                 Bluetooth and its receiver, sorted
   ValueList.cs                   immutable list with value equality (keeps records comparable)
-Catalog/
-  HidVendors.cs                  every table-driven HID vendor, declared once (HidVendor: provider info, table,
-                                 protocols, poll, search family + keywords)
-  DeviceCatalog.cs               HidTables (every table-driven device table + its protocols) and the
-                                 supported device families for the compatibility search, both derived from
-                                 HidVendors (plus the Logitech HID++, Xbox and Bluetooth families)
-Providers/                       one self-contained folder per source
-  HidProtocols/                  shared table-driven HID reader: DeviceDescriptor (one table entry, SupportLevel),
-                                 IHidBatteryProtocol (queries + reply decoding, pure; HidQuery, HidReport),
-                                 StatusQueryProtocol (one query, values at fixed offsets: StatusLayout), VoltageCurve,
-                                 HidProtocolReader (find, query, timeout; .Events.cs: arrivals + listeners;
-                                 .Presence.cs: found paths cached while watching),
-                                 HidVendor (one vendor's declaration; CreateReader)
-  Bluetooth/                     BluetoothBatteryProvider (scheduling: debounce, coalesced reads, watcher restart;
-                                 .Windows.cs: the app's constructor), BluetoothSnapshot + BluetoothEndpoint (pure:
-                                 grouping dual-mode endpoints, PnP-then-GATT order, clamping, property merge),
-                                 IBluetoothSource (the seam tests fake; WindowsBluetoothSource: AEP watcher, PnP
-                                 read, GATT, classification), PnP battery property watch / GATT notifications
-  Logitech/                      HID++ 2.0 channel, notification parser + listeners, battery reader
-                                 (.Events.cs: watchers; all HID access through an injected IHidTransport,
-                                 .Windows.cs: the app's constructor with WindowsHidTransport), decoder, receiver
-                                 table; Bluetooth LE devices through their HID++ collection FF43 / 0202
-                                 (LogitechDevices.BleReports, Bluetooth paths only)
-  SteelSeries/                   device table + protocols (SteelSeriesDevices: Arctis / Nova layouts), Nova Pro
-                                 protocol and its reply decoder (SteelSeriesStatus), GameBuds protocol
-  HyperX/, Corsair/              device table, protocols (same pattern); Corsair holds the Void headsets
-                                 and the Bragi mice / keyboards (CorsairBragiProtocol: property queries, receiver
-                                 child 1 named by the product id it reports)
-  Epos/, Audeze/, Jabra/         device table, protocol (EPOS: CRC-8 frames; Audeze: polled input reports,
-                                 HidQueryKind.PolledInput; Jabra: GN protocol with a fixed sequence number)
-  Sony/                          SonyDevices + SonyInzoneProtocol (vendor HCI over HID, fixed transaction id)
-  PlayStation/                   PlayStationDevices + PlayStationControllerProtocol: the battery byte of the streamed
-                                 gamepad reports (HidQueryKind.Input: nothing sent, no listener, polled every 30 s)
-  Xbox/                          XboxBatteryReader over IXInput (XInputNative: xinput1_4.dll, ordinal 108 for VID/PID);
-                                 plain reader, polled every 60 s
-  Razer/                         RazerDevices (model list: transaction id, reply delay, charging query) +
-                                 RazerProtocol (90-byte feature reports on the mouse collection)
-  Logitech/ (headsets)           LogitechHeadsetDevices + LogitechHeadsetProtocol (HID++ at a fixed feature index,
-                                 voltage curve per model); provider "logitech-headsets", search family "logitech"
-Infrastructure/Hid/              shared HID transport: IHidTransport / IHidConnection (the seam tests fake),
-                                 WindowsHidTransport (the real one), HidInterfaces (lists the present collections and
-                                 their usage through cfgmgr32), HidDevice (overlapped I/O; features-only handles
-                                 for mouse / keyboard collections), HidDeviceFilter
-                                 (VID / usage / PIDs), HidPath (id parsing, USB and Bluetooth paths), HidDeviceWatcher (arrival /
-                                 removal, all watchers on one HidClassNotification), HidInputListener (own handle, pushes input reports)
+Providers/BatteryHub/            BatteryHubReader: when to ask the helper program for what
+Infrastructure/
+  DeviceReader/                  DevicePrograms (the helper programs on this PC: bundled and fetched, names, versions),
+                                 DeviceReaderHost (starts the newest, restarts it, switches), DeviceReaderProcess (stdin /
+                                 stdout), DeviceReaderReplies (the JSON), DeviceChanges (USB / Bluetooth arrivals and
+                                 removals through cfgmgr32)
+  Hid/                           NativeHid, HidPath: what the device report needs to list HID collections
 Services/                        AppIdentity (packaged?)
   Autostart/                     IAutostartService: StartupTaskAutostart (MSIX), RegistryAutostart (HKCU Run)
   Settings/                      ISettingsStore: LocalSettingsStore (ApplicationData LocalSettings, packaged),
@@ -137,8 +105,9 @@ Services/                        AppIdentity (packaged?)
   Notifications/                 BatteryAlertPolicy (when to notify: low, full, connect / disconnect, quiet times)
   Updates/                       UpdateChecker, ReleaseInfo, ReleaseVersion, UpdateService, UpdateInstaller,
                                  PortableUpdate + UpdateHelper (the portable file swap), UpdateLog, UpdateErrorText
-  Diagnostics/                   HidInventory, BluetoothInventory, DeviceReport, DeviceReportBuilder, IssueLink,
-                                 BatteryQueryTest (one-off recorded read of every device table, on button press)
+                                 VerifiedDownload (download + SHA-256, also for device programs)
+  Devices/                       DeviceUpdater ("Geräte aktualisieren"), DeviceSearch (search in the supported devices)
+  Diagnostics/                   HidInventory, BluetoothInventory, DeviceReport, DeviceReportBuilder, IssueLink
 UI/                              the pill's logic without WinUI: TaskbarFreeSpace (free gaps between the shell's
                                  buttons), PillActivity (which timers and animations may run), PillHover (when the
                                  pill steps aside for the cursor), PillMenu (the context menu's entries; strings
@@ -195,7 +164,7 @@ placement (IDE0065). Analyzer rules that do not fit are turned off there with th
 (underscores: the root namespace and the sentence-style test names), CA1716 (`ISettingsStore.Set`, C# only),
 CA1000 (`ValueList<T>.Empty`), CS1591 / CS1573 (doc comments describe what needs describing, not every
 member or parameter). A single justified exception is a `[SuppressMessage]` on the type, with the reason
-(`UpdateChecker`, `LogitechBatteryReader`: CA1001). Text meant for the device report or a log is formatted
+(`UpdateChecker`: CA1001). Text meant for the device report or a log is formatted
 with `CultureInfo.InvariantCulture` (CA1305), so it reads the same on a German and an English Windows.
 
 `dotnet format <project> --verify-no-changes` (library and tests; the app project needs the Windows
@@ -208,10 +177,10 @@ reports what the build does not: whitespace, the order of the usings, the BOM, `
 - **Core** defines the model and the provider contract. It references neither WinUI nor a vendor, nor any
   other namespace of the app (only the BCL).
 - **Providers** depend on Core and Infrastructure, never on each other or on the UI.
-- **Catalog** is the one list of every table-driven vendor (`HidVendors.All`) and of the families for the
-  compatibility search; registration, the query test and the safety tests are derived from it.
-- **Services** (settings, updates, diagnostics, alert policy) depend on Core, Catalog, Providers and
-  Infrastructure, never on the UI namespace.
+- **Services** (settings, updates, diagnostics, alert policy) depend on Core and Infrastructure, never on the UI
+  namespace.
+- **Device knowledge** (ids, protocols, names, how long a silent device stays) lives in BatteryHub and
+  `native/device-reader`, never in the C# code.
 - **UI** depends on Core only (`BatteryMonitor`, `WirelessDevice`) and on `AppSettings`. It does not know
   which provider produced a device. Code and comments are English; every UI string lives in
   `Strings/<language>/Resources.resw` (German is the default and fallback, English the second language):
@@ -228,7 +197,7 @@ The project split enforces the WinUI boundary at compile time (the library has n
 signatures and the type / member tokens of its IL, so lambdas and async methods count): it references only
 the BCL and the Windows Runtime projection (no WinUI, no Windows App SDK, no new package without changing
 the test), `Core` references no other namespace of the app, `Infrastructure` only `Core`, a provider only
-`Core`, `Infrastructure`, `Providers.HidProtocols` and its own folder, and nothing outside `UI` references
+`Core`, `Infrastructure` and its own folder, and nothing outside `UI` references
 `UI`. A violation fails with the list of offending `type -> type` pairs.
 
 ## Logging
@@ -244,9 +213,9 @@ AppLog.Info(category, message)    rare state changes worth keeping (listener sta
 AppLog.Trace(category, message)   chatty traces (every read / event): Debug builds' Debug output only
 ```
 
-Category is the area in PascalCase (`Bluetooth`, `Logitech`, `Settings`, a provider's `Info.Id`, ...).
+Category is the area in PascalCase (`Devices`, `Settings`, a provider's `Info.Id`, ...).
 Info and up go to `%LOCALAPPDATA%\WirelessBatteryMonitor\app.log` (inside the package's LocalAppData for
-the MSIX build) as `2026-12-15 10:11:12.345 +01:00 WARN  [Bluetooth] message`, continuation lines of a stack
+the MSIX build) as `2026-12-15 10:11:12.345 +01:00 WARN  [Devices] message`, continuation lines of a stack
 trace indented; every line also goes to the Debug output. At 256 KB the file is renamed to `app.old.log`
 (replacing the previous one), so at most two files exist. Writing is locked per log, the file is opened per
 line with shared access (the update helper is a second process), and a log that cannot be written is
@@ -262,7 +231,7 @@ marked observed: a failed fire-and-forget task must not end the app), and `App` 
 `Application.UnhandledException` (logged; WinUI still ends the app). `OnLaunched` (`async void`) catches and
 logs a failed start; when it fails before the pill exists, the app ends instead of running invisibly.
 
-The device report does not include log lines: they carry device paths and Bluetooth ids, which the report
+The device report does not include log lines: they can carry device paths and Bluetooth ids, which the report
 promises to leave out.
 
 Tests: the test assembly points `AppLog.Default` and `UpdateLog` at a temporary folder (module initializer in
@@ -272,21 +241,17 @@ Tests: the test assembly points `AppLog.Default` and `UpdateLog` at a temporary 
 
 `tests/WirelessBatteryMonitor.Tests.csproj` (xUnit v3 on Microsoft.Testing.Platform, opted in by
 `global.json`) references the library (`src/Library`) and tests it: Core (merge, change detection, read
-scheduling and debounce, merging duplicates, `AppLog`), the protocol decoders (HID++, SteelSeries status,
-Bluetooth kind), the Bluetooth provider (`BluetoothSnapshot` / `BluetoothEndpoint`, and
-`BluetoothBatteryProvider` against `FakeBluetoothSource`: debounce, coalesced reads, watcher restart backoff,
-watch release, dispose), the shared `HidProtocolReader` and the Logitech HID++ reader
-(`LogitechBatteryReader` with the real `HidppChannel`, fed by `FakeHidppWire`) against `FakeHidTransport`
-(no hardware), the device tables, `BatteryAlertPolicy`, `AppSettings` and `JsonFileSettingsStore`, pill
+scheduling and debounce, merging duplicates, `AppLog`), the device layer (`DevicePrograms`, `DeviceReaderHost`,
+`BatteryHubReader` and `DeviceUpdater` with fake helper programs, `FakeDeviceReaders`: fallback, pause after a
+failure, switching, checksum, roll-back), `DeviceSearch`, `BatteryAlertPolicy`, `AppSettings` and `JsonFileSettingsStore`, pill
 placement math, the issue link and the update check (`ReleaseVersion`, `UpdateChecker` and `ReleaseInfo`
 against `FakeHttpHandler` with recorded GitHub answers, `UpdateService`, `UpdateInstaller`, the file swap of
 `PortableUpdate` in temporary folders, the helper's command line, `UpdateErrorText`), the pill's context menu
 (`PillMenu`, `PillHover`), and the layering of the library itself (`Layering/LayeringTests`, see "Layers and
 rules"). The tests see the library's internals (`InternalsVisibleTo`); a new file in the library needs no
 change to the test project. The WinUI app (`src/`) is not referenced and not tested. Timers and clocks are
-injected as `TimeProvider` (`ReaderBatteryProvider`, `BluetoothBatteryProvider`, `HidProtocolReader`,
-`BatteryAlertPolicy`), so tests drive time with `FakeTimeProvider`. Not covered (WinRT, no fake possible on
-Linux): `WindowsBluetoothSource`, `PnpBatteryWatch`, `GattBatterySubscription`, `WindowsHidTransport`. It builds
+injected as `TimeProvider` (`ReaderBatteryProvider`, `BatteryHubReader`, `DeviceReaderHost`,
+`BatteryAlertPolicy`), so tests drive time with `FakeTimeProvider`. Not covered: `WindowsDeviceChanges`. It builds
 and runs on any OS: `dotnet test --project tests/WirelessBatteryMonitor.Tests.csproj`. CI runs it after the build
 with code coverage, writes xUnit's Markdown report to the job summary and uploads the TRX report and the
 Cobertura coverage file as the `test-results` artifact (7 days).
@@ -296,14 +261,14 @@ Code coverage comes from `Microsoft.Testing.Extensions.CodeCoverage` (off unless
 test exe started directly (`dotnet WirelessBatteryMonitor.Tests.dll`) uses xUnit's own console runner, which
 has no coverage option: go through `dotnet test`.
 
-Every table-driven model is covered by data, not by new test code:
+`DeviceReaderProgramTests` starts the real helper program from `native/out/win-x64` and reads its replies with the
+app's code. It runs where `native/build.ps1` was run on Windows (`build.yml` and `devices.yml` do that first) and is
+skipped elsewhere. A runner has no wireless devices, so what a driver reads from real hardware is not tested here.
 
-- `tests/Fixtures/<Vendor>/<model>.json`: recorded status replies with the expected result (format in
-  `tests/Fixtures/README.md`). `ProtocolFixtureTests` runs every case through the protocol the table names.
-  An entry with `SupportLevel` Community or Verified must have a fixture.
-- `DeviceTableTests`: no product twice, every entry has a protocol, a name, a kind and a vendor-defined
-  collection, every model is in the compatibility search, and every status request is in the list of
-  reviewed queries (a protocol must never send a command that changes a device setting).
+The helper program has its own tests (`cargo test` in `native/device-reader`, run by `native/build.ps1 -Test` together
+with rustfmt and clippy): which devices are shown and for how long, the reply format, the versions and the parsed list
+of supported devices. They run on any OS; the drivers themselves only build for Windows. To check that part on Linux:
+`cargo clippy --target x86_64-pc-windows-gnu --release -- -D warnings` with mingw-w64.
 
 ## App window
 
@@ -327,7 +292,7 @@ change of the page height (tab switch, expander, devices) and the window follows
 `DevicesView` renders one `DeviceCard` per device (icon tile, name, "Verbunden · connection",
 charging, extra batteries such as "Akku in der Basis", battery icon and level), an empty state, the
 time of the last update and the "Fehlt ein Gerät?" expander, whose button raises
-`CompatibilityRequested` (the window switches to "Allgemein" and scrolls to "Kompatibilität anfragen").
+`CompatibilityRequested` (the window switches to "Allgemein" and scrolls to "Kompatibilität").
 Live updates keep the card of every
 unchanged device (records compare by value) and only move, insert or remove cards, so nothing flickers.
 
@@ -342,8 +307,8 @@ unchanged device (records compare by value) and only move, insert or remove card
 - **System**: start with Windows (the startup task, same as the context menu item), "Automatisch nach Updates
   suchen" (switch, last check, "Jetzt prüfen", hint with a link while a newer release exists), language
   (restart hint with "Jetzt neu starten"), reset all settings (with confirmation; keeps autostart).
-- **Kompatibilität anfragen**: search over `DeviceCatalog`, the report preview (expander, "Kopieren")
-  and "Anfrage auf GitHub erstellen".
+- **Kompatibilität**: the date of the device state with "Geräte aktualisieren", the search over the supported
+  devices, the report preview (expander, "Kopieren") and "Anfrage auf GitHub erstellen".
 
 Both settings views merge `Views/SettingsStyles.xaml`. Its `SwitchStyle` gives the ToggleSwitch the
 width of its template (40 DIP switch + 12 DIP gap to the empty content) and moves the gap into the row's
@@ -431,6 +396,25 @@ The helper's command line is a contract between versions (today's app starts a l
 keep it working. The first release with this code can only be updated *to* by hand; from then on the app
 updates itself.
 
+### Updating the devices
+
+"Geräte aktualisieren" (*Allgemein → Kompatibilität*) calls `DeviceUpdater.UpdateAsync`: a newer helper program
+without a new version of the app. Nothing is fetched before that click, and never from BatteryHub itself: the app only
+runs programs that this repository's workflow built from a reviewed BatteryHub commit.
+
+1. It lists this repository's releases and takes the newest `devices-<version>` that has a program for the app's
+   protocol and architecture (`WirelessBatteryMonitor.Devices-p<protocol>-<version>-win-<arch>.exe`). If the newest one
+   only has a newer protocol, the row says that the app has to be updated first.
+2. The program is downloaded next to the others as `.part` and checked like an update of the app
+   (`VerifiedDownload`: size and SHA-256, URLs of this repository only), then renamed.
+3. `DeviceReaderHost.SwitchToNewestAsync` ends the running program and starts the new one. When it does not answer,
+   its file is deleted and the previous one goes on. The devices are read again at once.
+
+Fetched programs live outside the app's folder, because that one is read-only for the MSIX and replaced by an update
+for the portable app: `%LOCALAPPDATA%\WirelessBatteryMonitor\devices` (portable) or `LocalState\devices` of the package.
+The app always starts the newest program of its protocol, bundled or fetched, so an update of the app never brings
+back an older device state, and a newer bundled one replaces the fetched one.
+
 ### Language
 
 `LanguageService.Apply` sets `PrimaryLanguageOverride` once at start, before any window loads strings:
@@ -441,7 +425,7 @@ A change needs a restart (`AppInstance.Restart`), which the view offers.
 ### Device report and GitHub request
 
 `DeviceReportBuilder` collects, in English: app version, Windows version/build, the devices the app
-recognizes, USB HID collections of peripheral vendors or with vendor-defined usage pages
+recognizes (with the version of the device state and the BatteryHub commit), USB HID collections of peripheral vendors or with vendor-defined usage pages
 (`HidInventory`: VID/PID, manufacturer/product strings, interface, usage page/usage, report lengths;
 opened with access 0, never read) and connected Bluetooth devices (`BluetoothInventory`: Classic/LE,
 device class or appearance, whether Windows has a battery level). Never serial numbers, paths, addresses,
@@ -449,16 +433,6 @@ user or machine names; a person's name in a Bluetooth name becomes "‹Name›".
 as "could not be read" instead of failing the report. `IssueLink` builds
 `issues/new?template=device-request.yml` with the form's field ids plus title/body (fallback), cut at a
 line end so the URL stays under 7000 characters. Nothing is sent by the app; the browser opens.
-
-**Akku-Abfrage testen** (button in the report expander): only on that press, `BatteryQueryTest` runs every
-table in `DeviceCatalog.HidTables` once through a recording wrapper around the HID transport and adds, per
-present device, its model and support level, the queries sent and reports received (hex, first 24 bytes)
-and the decoded result. Only the protocols' reviewed read-only queries go out; no listeners, no paths. It sits
-right after the recognized devices, so it survives when the issue link cuts the report.
-
-Models whose table entry is `SupportLevel.Untested` come out of `HidProtocolReader` with
-`WirelessDevice.Unconfirmed`; `DeviceCard` then shows "Modell noch nicht bestätigt" with a tooltip that points
-to the device request.
 
 ## Settings
 
@@ -584,6 +558,7 @@ at start, and `PackagingRegistration` picks the implementations:
 | Settings | `LocalSettingsStore` (ApplicationData.LocalSettings) | `JsonFileSettingsStore`: `%LOCALAPPDATA%\WirelessBatteryMonitor\settings.json`, written atomically (temp + replace); an unreadable file is kept as `.bad` |
 | Autostart | `StartupTaskAutostart` (manifest startup task) | `RegistryAutostart`: `HKCU\…\CurrentVersion\Run` value `WirelessBatteryMonitor` = quoted exe path (rewritten when the folder moved); a switch-off in Windows Settings (`StartupApproved\Run`) reads as `DisabledByUser` |
 | Notifications | `AppNotificationManager.Register()`, activator in the manifest | `Register(displayName, icon)`: the Windows App SDK registers the activator under HKCU for the running exe |
+| Fetched device programs | `ApplicationData.LocalFolder\devices` | `%LOCALAPPDATA%\WirelessBatteryMonitor\devices` |
 | Version (footer, report) | package version | assembly version (`-p:Version`) |
 
 Language override, single instance (`AppInstance`), restart and the `.pri` strings work the same in both
@@ -603,6 +578,8 @@ Builds (`Wireless Battery Monitor Widget.csproj`):
   86 language folders (`KeepWinUIStringsOfAppLanguagesOnly`); elsewhere WinUI falls back to en-US. `build.yml`
   fails when other language folders show up in the portable output. A portable update removes the old folders
   (`app-files.txt` / `LegacyAppFiles`).
+- The helper program from `native/out/<rid>/` goes to `Devices\` next to the exe. When `native/build.ps1` has not been
+  run, a build warns (the app then finds no devices) and a publish fails.
 - `dotnet publish` (portable ZIP, MSIX) is Native AOT (`PublishAot`): one native exe instead of the .NET
   runtime and the managed DLLs, so less memory and a faster start; the exe's native `.pdb` stays in `obj\`
   (`CopyOutputSymbolsToPublishDirectory=false`). Build, `dotnet run` and F5 still use the JIT. Publishing needs
@@ -634,124 +611,92 @@ secrets `MSIX_CERT_PFX_BASE64` / `MSIX_CERT_PASSWORD` exist, a signed `.msix` (p
 GitHub release with all files and generated notes below `.github/release-files/notes.md`. The release is
 created as a draft, gets its files and is published last, so `releases/latest` (the in-app updater) never
 shows a release without its downloads. `build.yml` also runs the same portable Release publish (Native AOT)
-for x64 and ARM64 on every pull request. `global.json` sets the SDK floor (10.0.100, latest
+for x64 and ARM64 on every pull request and keeps the result as the artifact `portable-<arch>` for 7 days, to try a
+pull request without building it. `global.json` sets the SDK floor (10.0.100, latest
 feature band), which the workflows install via `global-json-file`; the build-tools packages are pinned. Every
 action is pinned to a commit SHA with its version as a comment; Dependabot raises both.
+
+## Devices and BatteryHub
+
+BatteryHub is a Windows program in Rust (GPL-3.0-or-later) whose drivers read about 300 device families. Its project
+maintains the devices; this app only uses them. What is ours is the way between the drivers and the UI:
+
+```
+external/BatteryHub (drivers) → native/device-reader (helper program) → stdin/stdout, JSON → DeviceReaderHost
+  → BatteryHubReader → ReaderBatteryProvider → BatteryMonitor → pill, window, notifications
+```
+
+**A process of its own**, not a DLL: a driver that crashes or hangs costs one read instead of the app, and the program
+can be replaced while the app runs. The app starts it hidden, writes one command per line and gets one line of JSON
+back (`native/device-reader/src/main.rs`, `reply.rs`):
+
+| Command | What it does |
+|---|---|
+| `info` | protocol, version, BatteryHub commit, the supported device families (from BatteryHub's README) |
+| `read` | asks every device |
+| `rescan` | the same, and looks for paired devices again |
+| `quick` | asks only the devices whose state changes soon: headsets, devices that are off or asleep, and a few receivers that report charging late |
+
+Every read answers with all devices to show. The program ends when its input closes, so it never outlives the app, and
+has no window, no settings and no network access. It keeps running between reads, because the drivers remember what
+they asked when (some headsets drop their link when they are asked too often).
+
+**What it decides itself** (`memory.rs`, `devices.rs`): a device that says it is off disappears at once and comes back
+when it answers; one that is only silent (a sleeping mouse) keeps its last level for a while, as in BatteryHub; an
+unknown level keeps the last known one.
+
+**Only queries.** Some drivers switch the receiver to another mode before they can read, and the rule of this app is
+that reading never changes a device. `skipped.rs` lists those receivers; they are not read, and the search says so.
+
+**Protocol number.** `PROTOCOL` in `reply.rs` and `DevicePrograms.Protocol` belong together. A new field that older
+apps can ignore needs no new number; anything else raises both, and older apps are then told to update first.
+
+**Version.** The time of the BatteryHub commit in UTC, `year.month.day.hhmm` (`version.rs`). A change to
+`native/device-reader` alone keeps the version, so it reaches users with the next release of the app.
+
+### A new BatteryHub state
+
+1. Dependabot opens a pull request that moves `external/BatteryHub` (daily). Read the diff it links: this is the
+   review of code that will run on the users' PCs. `build.yml` checks that it still builds, that clippy and the tests
+   pass, that the list of supported devices can be read, and that the program starts.
+2. Check whether a new driver writes to a device beyond its query; if so, add its receiver to `skipped.rs`.
+3. Merging it runs `devices.yml`, which publishes the pre-release `devices-<version>` with one program per
+   architecture. From then on "Geräte aktualisieren" offers it. The next release of the app bundles it.
+
+`devices-*` releases are pre-releases and never "latest", so the app's own update check does not see them.
+
+A device that is missing or read wrongly is fixed in BatteryHub, not here.
 
 ## Data flow
 
 1. `App` builds the DI container (`AddBatteryProviders`, `AddAppIdentityServices`, `AddAppServices`) and
    resolves `BatteryMonitor`.
-2. `BatteryMonitor.Start()` starts every `IBatteryProvider`.
-   - Event-driven providers (Bluetooth) run their own watchers. A `DeviceWatcher` that Windows aborts
-     (Bluetooth endpoints) is recreated after 5 s, doubling up to 5 min; what changed meanwhile is then
-     reported like a live change.
-   - HID is found and watched through the configuration manager, not `DeviceInformation`: `HidInterfaces`
-     lists the present collections and reads their usage page / usage (well under 1 ms), and every
-     `HidDeviceWatcher` shares one `CM_Register_Notification` for the HID interface class. Measured on a
-     Ryzen 7 5800X3D (2026-12): the 20 `FindAllAsync` and 19 HID `DeviceWatcher`s that the readers used to
-     start at once cost about 4 of the 4.8 s of CPU the app used in its first 5 s, and blocked the UI thread
-     in `BatteryMonitor.Start()` for 0.8 s (a single `FindAllAsync` costs 7-9 ms, 20 at once over 100 ms each;
-     a `DeviceWatcher` 80-200 ms, however narrow its selector). Keep new HID code on `IHidTransport`.
-   - HID sources implement `IBatteryReader`; `ReaderBatteryProvider` reads them at start, one read at a
-     time, and only raises `DevicesChanged` when the result differs. Poll and event reads (here and in the
-     Bluetooth provider) never wait for a running read: they are merged into one follow-up read when it
-     ends, so a read slower than the interval cannot pile up waiters. A manual refresh still waits. A reader that also implements
-     `IWatchingBatteryReader` raises `ReaderEvent`s: `RefreshRequested` (debounced: a burst becomes one
-     read) or `DeviceUpdated` (new values pushed by the hardware, applied without any I/O). Such readers
-     are only polled at their `SafetyPollInterval`; plain readers every 60 s. A manual refresh (also the one
-     after resume / unlock) calls `IWatchingBatteryReader.RescanOnNextRead` first.
-   - A `HidProtocolReader` polls cheaply: while watching it keeps the collection paths its last scan found
-     (`HidProtocolReader.Presence.cs`) and does not list the collections again (`HidInterfaces`, one per filter)
-     until the arrival watcher reports a change. With no table device present a poll does no I/O at all;
-     with one present it only opens and queries that device. A full scan still runs on the first read, after
-     an arrival / removal / ended listener / collection that failed to open (and for 10 s after a change,
-     as a collection may enumerate late), on `RescanOnNextRead`, and at least every 5 min.
-   - `App` refreshes everything after resume from sleep (3 s later) and on session unlock
-     (`SystemResumeWatcher`, which also reports lock / display off to the pill).
-3. `BatteryMonitor` merges all snapshots and raises its own
-   `DevicesChanged`, which the pill, the app window and the tray tooltip render.
-   It skips the event when the merged list did not change, so the UI never rebuilds for nothing.
-   Merging: the same `Id` twice keeps the first provider's device. One physical device that two providers
-   see under different ids (a headset paired over Bluetooth that is also on its base station) is recognized by
-   kind and name (letters and digits, case ignored); the reading that tells more stays (a level, then a
-   charging state; ties: the first provider). Devices of one provider are never merged with each other.
+2. `BatteryMonitor.Start()` starts every `IBatteryProvider`; there is one, `ReaderBatteryProvider` around
+   `BatteryHubReader`. It reads at start, one read at a time, and only raises `DevicesChanged` when the result differs.
+   Poll and event reads never wait for a running read: they are merged into one follow-up read when it ends, so a
+   read slower than the interval cannot pile up waiters. A manual refresh still waits, and looks for new devices
+   (`IWatchingBatteryReader.RescanOnNextRead`).
+3. `BatteryHubReader` picks the command: `rescan` for the first read, after a device change and on a manual refresh,
+   `read` once a minute, `quick` every 10 s in between.
+   - Device changes come from `WindowsDeviceChanges`, one `CM_Register_Notification` for all interface classes (well
+     under a millisecond; a WinRT `DeviceWatcher` costs 80-200 ms). A USB HID or Bluetooth interface that comes or goes
+     asks for a read 1 s later. Bluetooth changes during a read are ignored: the read itself connects devices.
+   - The answers of a few devices count as input for Windows. While nobody uses the PC, the program leaves those alone,
+     so that reading does not keep the PC awake (BatteryHub's `InputWatch`, `mind_the_idle_timer` in `devices.rs`).
+4. `DeviceReaderHost` starts the newest helper program on the first read, passes the command on and waits up to a
+   minute for the answer. A program that fails, hangs or ends is stopped and started again after 10 s, doubling up to
+   10 min; meanwhile the last devices stay. A program that never answers is skipped for the next older one.
+5. `BatteryMonitor` raises its own `DevicesChanged`, which the pill and the app window render. It skips the event when
+   the list did not change, so the UI never rebuilds for nothing. One physical device that is there twice (a headset
+   paired over Bluetooth that is also on its base station) is recognized by kind and name (letters and digits, case
+   ignored, with or without the brand in front); the reading that tells more stays (a level, then a charging state;
+   ties: the receiver's). Two devices on the same kind of connection are never merged.
+6. `App` refreshes everything after resume from sleep (3 s later) and on session unlock (`SystemResumeWatcher`, which
+   also reports lock / display off to the pill).
 
-## Events per provider
+## Another source of devices
 
-| Provider | Events | Safety poll |
-|---|---|---|
-| Bluetooth | AEP watcher: connect / disconnect. Per connected device a `PnpBatteryWatch` (Device-kind watcher on its container, Updated on DEVPKEY_Bluetooth_Battery). BLE without that property: GATT Battery Level notifications. | 5 min |
-| Logitech | Arrival watch (`IHidTransport.WatchArrivals`, `HidDeviceWatcher` in the app): receiver / cable device plugged in or out (also LIGHTSPEED ↔ cable switch). `HidppListeners`: receiver link notifications (0x41, after enabling register 0x00 wireless notifications) and battery broadcasts (event 0 of 0x1004 / 0x1000 / 0x1001), applied directly. | 5 min |
-| SteelSeries (any `HidProtocolReader`) | `HidDeviceWatcher`: a table product plugged in or out. A listener per present collection re-reads on any unsolicited report and on a status reply with new values (another program's query); answers to other queries are ignored, and so are replies seen while our own read of that collection is under way (the device's answer to our query reaches the listener's handle too). The Nova Pro base was not seen to push battery or charging changes, hence the short poll; it reads only the known stations (presence cache) and is a no-op without one. | 5 s (other table readers: 30–60 s) |
-
-Listeners open their own HID handles. Windows gives every handle a copy of each input report, so the
-request/response channels (`HidppChannel`, the SteelSeries query) keep their own handles and never race
-with a listener; listeners skip answers (HID++: software id ≠ 0). Pending reads are overlapped I/O and
-watchers are PnP notifications: nothing runs while nothing happens. A removed device ends its listener;
-the next read (triggered by the removal, or by the ended listener itself, which notices an unplug
-about 2 s before PnP does) closes or reopens listeners. Every watcher and listener is
-disposed with its provider when the DI container is disposed on exit.
-
-## How to add a new provider
-
-**A HID dongle / headset base with a request / reply protocol (Razer, Corsair, HyperX, more SteelSeries, …)**
-
-This is the table-driven path; the shared `HidProtocolReader` does the finding, querying, timeouts and
-events.
-
-1. Create `src/Library/Providers/<Vendor>/` (everything of a provider lives in the library; the app only
-   registers it).
-2. Write the protocol. When one query returns level / charging / online at fixed offsets, a
-   `StatusQueryProtocol` with a `StatusLayout` is enough (no class; see `SteelSeriesDevices`). Otherwise
-   implement `IHidBatteryProtocol` (`<Vendor><Family>Protocol.cs`): the queries in order (`HidQuery`: request,
-   how to recognize its reply, optionally `StopIf` to skip the rest, e.g. when the headset is off), the replies →
-   `WirelessDevice` (null when the device is off), the bytes of a reply that matter (fingerprint) and which other
-   reports to ignore. Pure functions, no I/O: only queries, never a command that changes a device setting.
-   Replies arrive as hidapi gives them (`HidReport.Normalize`: no leading zero report id), so offsets from
-   hidapi-based projects such as HeadsetControl can be used as they are. A device that answers through
-   feature reports (Razer) uses `Kind = HidQueryKind.Feature` with a `ReplyDelay` and `Tries`: the reader then
-   opens the collection without read / write access (so a mouse or keyboard collection works), sets and gets
-   the feature report, asks again while the reply is not final, and opens no listener. A device that hands out its replies only on request (Audeze) uses
-   `Kind = HidQueryKind.PolledInput` with `ReplyReportId`, `ReplyDelay` and `Tries` (HidD_GetInputReport). `KeepLastWhenSilent`
-   keeps a sleeping device's last reading while its collection is present; a `UsbCable` reading hides the
-   reading of the same device behind its receiver.
-3. Add the device table (`<Vendor>Devices.cs`): `Table` (one `DeviceDescriptor` per product id and
-   collection: name, kind, protocol id, usage page / usage, `SupportLevel`) and `Protocols`. Models that differ
-   in how they are asked (report layout, address behind a receiver or on the cable) get one protocol instance
-   each, with its own id (e.g. `JabraGnpProtocol.Dongle` / `.Usb`); a table entry carries no protocol-specific data.
-4. Add one `HidVendor` to `Catalog/HidVendors.All`: `ProviderInfo` (id, name), `Table`,
-   `Protocols`, safety poll, search family and keywords. That is the whole declaration: the app registers a
-   `HidProtocolReader` for it, and `DeviceCatalog.HidTables` (query test, safety tests) and
-   `DeviceCatalog.Families` come from the same list. A new family needs its `Catalog_<id>_Title` / `_Detail`
-   texts in both .resw files.
-5. Tests: add one fixture per model under `tests/Fixtures/<Vendor>/` (the test project sees the new files
-   through its library reference; nothing to link), and add the reviewed status request to `DeviceTableTests.KnownQueries`.
-
-Nothing in `Core`, `UI` or the app's `Composition` changes. Extra batteries go into `ExtraBatteries` (add an `ExtraBatteryKind` + its
-text in `DeviceCard` / `TaskbarWindow` and both .resw files only if a new kind is needed).
-
-**A protocol that discovers devices itself (HID++ with its receiver slots and feature lookup)**
-
-Implement `IBatteryReader` / `IWatchingBatteryReader` directly (see `LogitechBatteryReader`), taking an
-`IHidTransport` for finding, opening, watching and listening (registered in `ProviderRegistration` with the
-container's `IHidTransport`, i.e. `WindowsHidTransport.Instance`, in the app's `Composition/`),
-so tests can run it against `FakeHidTransport`.
-
-**A source with its own events (another Bluetooth stack, a vendor SDK, a service)**
-
-Implement `IBatteryProvider` directly in the library (see `BluetoothBatteryProvider`) and register it with
-`.AddProvider<T>()` in the app's `ProviderRegistration`. Keep the platform calls behind a small interface (like `IBluetoothSource`) and take a `TimeProvider`, so
-the scheduling can be tested with fakes.
-
-**A new device of a supported vendor**
-
-Logitech: every HID++ device is found automatically; a new receiver family only needs an entry in
-`LogitechDevices.ReceiverFamilies`. Table-driven vendors (SteelSeries): one more entry in the vendor's
-`Table`, plus a fixture.
-
-## Later: enabling / disabling providers
-
-Every provider has a stable `ProviderInfo.Id`, and `BatteryMonitor.Providers` lists them.
-A settings switch would filter the registered `IBatteryProvider`s by id before `BatteryMonitor`
-is created (or skip `Start()` for disabled ones); providers themselves need no change.
+Implement `IBatteryReader` (or `IWatchingBatteryReader` with its own events) in `src/Library/Providers/<Name>/` and
+register it in the app's `ProviderRegistration` the way `BatteryHubReader` is; `ReaderBatteryProvider` does the
+scheduling. Keep the platform calls behind a small interface and take a `TimeProvider`, so it can be tested with fakes. Extra batteries go
+into `ExtraBatteries` (a new `ExtraBatteryKind` needs its text in `DeviceCard` / `TaskbarWindow` and both .resw files).

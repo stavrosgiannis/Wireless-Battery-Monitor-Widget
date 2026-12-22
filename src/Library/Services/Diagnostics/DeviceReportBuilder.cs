@@ -5,11 +5,12 @@ using Microsoft.Win32;
 using Wireless_Battery_Monitor_Widget.Core;
 using Wireless_Battery_Monitor_Widget.Core.Devices;
 using Wireless_Battery_Monitor_Widget.Core.Diagnostics;
+using Wireless_Battery_Monitor_Widget.Infrastructure.DeviceReader;
 
 namespace Wireless_Battery_Monitor_Widget.Services.Diagnostics;
 
 /// <summary>Collects a <see cref="DeviceReport"/> (a few hundred milliseconds of device queries).</summary>
-public sealed class DeviceReportBuilder(BatteryMonitor monitor)
+public sealed class DeviceReportBuilder(BatteryMonitor monitor, DeviceReaderHost host)
 {
     private const int FirstWindows11Build = 22000;
 
@@ -33,36 +34,16 @@ public sealed class DeviceReportBuilder(BatteryMonitor monitor)
         return assembly.GetName().Version?.ToString(3) ?? "?";
     }
 
-    public Task<DeviceReport> BuildAsync() => BuildAsync(testQueries: false);
-
-    /// <param name="testQueries">Also send every known device its read-only battery queries and add the answers
-    /// (<see cref="BatteryQueryTest"/>); only when the user pressed <c>QueryTestButton</c>.</param>
-    public async Task<DeviceReport> BuildAsync(bool testQueries)
+    public async Task<DeviceReport> BuildAsync()
     {
         var hid = await TryFindAsync(HidInventory.FindAsync).ConfigureAwait(false);
         var bluetooth = await TryFindAsync(BluetoothInventory.FindAsync).ConfigureAwait(false);
 
         var text = new StringBuilder();
         AppendRecognized(text, monitor.Devices);
-        if (testQueries) await AppendQueryTestAsync(text).ConfigureAwait(false);
         AppendHid(text, hid);
         AppendBluetooth(text, bluetooth);
         return new DeviceReport(AppVersion, WindowsVersion(), text.ToString().TrimEnd());
-    }
-
-    /// <summary>Right after the recognized devices: when the issue link has to cut the report, this stays.</summary>
-    private static async Task AppendQueryTestAsync(StringBuilder text)
-    {
-        try
-        {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            text.AppendLine(await BatteryQueryTest.RunAsync(Infrastructure.Hid.WindowsHidTransport.Instance, timeout.Token).ConfigureAwait(false));
-        }
-        catch (Exception ex)
-        {
-            AppLog.Error("DeviceReport", $"query test: {ex}");
-            text.AppendLine("Battery query test: failed").AppendLine();
-        }
     }
 
     /// <summary>One failing part (e.g. Bluetooth off) must not cost the rest of the report; null = "could not be read".</summary>
@@ -91,16 +72,15 @@ public sealed class DeviceReportBuilder(BatteryMonitor monitor)
         return $"{name} {release} (10.0.{build}.{ubr})".Replace("  ", " ");
     }
 
-    private static void AppendRecognized(StringBuilder text, IReadOnlyList<WirelessDevice> devices)
+    private void AppendRecognized(StringBuilder text, IReadOnlyList<WirelessDevice> devices)
     {
-        text.AppendLine("Recognized by the app:");
+        string state = host.Current is { } reader ? $"device state {reader.Info.Version}, BatteryHub {reader.Info.Commit}" : "no device reader";
+        text.AppendLine(CultureInfo.InvariantCulture, $"Recognized by the app ({state}):");
         if (devices.Count == 0) text.AppendLine("- none");
         foreach (var d in devices)
         {
-            string connection = d.ReceiverName is { } receiver ? $"{d.Connection} ({receiver})" : d.Connection.ToString();
             string battery = d.Battery is { } b ? $"{b.Percent}%" + (b.IsCharging == true ? ", charging" : "") : "no level";
-            string unconfirmed = d.Unconfirmed ? " · not confirmed" : "";
-            text.AppendLine(CultureInfo.InvariantCulture, $"- {BluetoothInventory.RedactPersonalName(d.Name)} · {d.Kind} · {connection} · {battery}{unconfirmed}");
+            text.AppendLine(CultureInfo.InvariantCulture, $"- {BluetoothInventory.RedactPersonalName(d.Name)} · {d.Kind} · {d.Connection} · {battery}");
         }
         text.AppendLine();
     }
