@@ -70,14 +70,11 @@ const OWN: &[Own] = &[
 /// A text of the program as it is shown here: `english` is the text in the sources, `translated` its
 /// translation into the language `code`.
 pub fn text(english: &str, translated: String, code: &str) -> String {
-    if !translated.contains("BatteryHub") && !translated.contains("Discord") && !translated.contains("batteryhub-taskbar.exe") {
-        return translated;
-    }
-    if ABOUT_BATTERYHUB.contains(&english) {
-        return translated;
-    }
     if let Some(own) = OWN.iter().find(|own| own.key == english) {
         return if code.eq_ignore_ascii_case("de") { own.de } else { own.en }.to_string();
+    }
+    if ABOUT_BATTERYHUB.contains(&english) || !(translated.contains("BatteryHub") || translated.contains("batteryhub-taskbar.exe")) {
+        return translated;
     }
     translated.replace("batteryhub-taskbar.exe", crate::install::TASKBAR.exe).replace("BatteryHub", NAME)
 }

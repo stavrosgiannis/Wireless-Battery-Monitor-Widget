@@ -9256,9 +9256,10 @@ fn covers(window: RECT, screen: RECT) -> bool {
     window.left <= screen.left && window.top <= screen.top && window.right >= screen.right && window.bottom >= screen.bottom
 }
 
-/// Check for updates when BatteryHub starts (default off).
+/// Check for updates when the program starts (default on here, off in BatteryHub): it asks before it
+/// updates, unless `silent_install` is on.
 fn auto_update() -> bool {
-    batteryhub::util::reg_get_dword(SETTINGS_KEY, "AutoCheckUpdates").unwrap_or(0) != 0
+    batteryhub::util::reg_get_dword(SETTINGS_KEY, "AutoCheckUpdates").unwrap_or(1) != 0
 }
 
 /// With the automatic check: install a new version in the background without asking (default off).

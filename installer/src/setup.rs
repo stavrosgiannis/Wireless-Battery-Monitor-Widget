@@ -543,11 +543,11 @@ fn owns_legacy_installation(ed: &Edition) -> bool {
 }
 
 /// Autostart entry of the WinUI app that Wireless Battery Monitor was before version 2.
-const WINUI_RUN_VALUE: &str = "WirelessBatteryMonitor";
+pub const WINUI_RUN_VALUE: &str = "WirelessBatteryMonitor";
 
 /// The WinUI app must not start next to this one at sign-in, or the taskbar shows both. Only its
-/// autostart entry goes: its files stay until the user deletes them.
-fn remove_winui_autostart(log: &Log) {
+/// autostart entry goes: its files stay, unless it was version 1 that started the update (version1.rs).
+pub fn remove_winui_autostart(log: &Log) {
     if inst::open(HKCU, inst::RUN_KEY, true).is_some_and(|r| r.delete_value(WINUI_RUN_VALUE)) {
         log.ok(format!("Autostart of the version before 2.0 off: removed HKCU\\{}\\{WINUI_RUN_VALUE}", inst::RUN_KEY));
     }
