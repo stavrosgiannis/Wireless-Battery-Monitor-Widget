@@ -61,7 +61,8 @@ const REDRAW_EVERY: std::time::Duration = std::time::Duration::from_millis(2_900
 /// A widget drawn as rings for lack of room stays so at least this long.
 const REGROW_AFTER: std::time::Duration = std::time::Duration::from_secs(3);
 
-/// Opens the menu a notification-area icon asked for (see WM_TRAY).
+/// Opens the menu a notification-area icon (see WM_TRAY) or a second start asked for (see
+/// `open_running_menu`).
 const WM_TRAY_MENU: u32 = WM_APP + 32;
 const WM_SYS_DONE: u32 = WM_APP + 30;
 /// A widget changed between its own style and rings for lack of room: draw it again.
@@ -5626,6 +5627,9 @@ impl App {
 
     /// One icon per device with its level drawn in it; the tooltip is the same as on the strip.
     fn sync_tray(&mut self) {
+        if !batteryhub::brand::TRAY_ICONS {
+            return;
+        }
         let light = self.light;
         let normal = if light { rgb(20, 20, 20) } else { rgb(255, 255, 255) };
         let size = unsafe { windows::Win32::UI::HiDpi::GetSystemMetricsForDpi(SM_CXSMICON, windows::Win32::UI::HiDpi::GetDpiForSystem()) };
@@ -5688,7 +5692,7 @@ impl App {
     /// The app's own notification-area icon: shown while the strip has nothing to show because the
     /// empty-strip icon is turned off, so the menu stays a right-click away.
     fn sync_app_icon(&mut self) {
-        let want = self.hide_empty && self.loaded && !self.fallback && self.visible().is_empty();
+        let want = batteryhub::brand::TRAY_ICONS && self.hide_empty && self.loaded && !self.fallback && self.visible().is_empty();
         unsafe {
             match (want, self.app_icon) {
                 (true, None) => {
@@ -8734,7 +8738,7 @@ impl App {
         self.temperature_unit = settings::temperature_unit(SETTINGS_KEY);
         self.offset_y = batteryhub::util::reg_get_dword(SETTINGS_KEY, "TaskbarOffsetY").unwrap_or(0) as i32;
         self.background = batteryhub::util::reg_get_dword(SETTINGS_KEY, "WidgetBackground").unwrap_or(0) != 0;
-        self.icons_mode = batteryhub::util::reg_get_dword(SETTINGS_KEY, "NotificationIcons").unwrap_or(0) != 0;
+        self.icons_mode = batteryhub::brand::TRAY_ICONS && batteryhub::util::reg_get_dword(SETTINGS_KEY, "NotificationIcons").unwrap_or(0) != 0;
         self.use_tray_space = batteryhub::util::reg_get_dword(SETTINGS_KEY, "WidgetInsideTray").unwrap_or(0) != 0;
         self.compact = batteryhub::util::reg_get_dword(SETTINGS_KEY, "CompactWidget").unwrap_or(0) != 0;
         self.choice = widget_choice();
@@ -10180,13 +10184,15 @@ unsafe fn show_menu_once(
                         &windows::core::HSTRING::from(tr("Show the icon when no device is connected")),
                     );
                     icons.set(sub, ID_SHOW_EMPTY as u32, false, ui::glyph::NO_BATTERY);
-                    let _ = AppendMenuW(
-                        sub,
-                        MF_STRING | check(icons_mode),
-                        ID_ICONS_MODE,
-                        &windows::core::HSTRING::from(tr("Show as notification-area icons (Windows arranges them)")),
-                    );
-                    icons.set(sub, ID_ICONS_MODE as u32, false, ui::glyph::TRAY);
+                    if batteryhub::brand::TRAY_ICONS {
+                        let _ = AppendMenuW(
+                            sub,
+                            MF_STRING | check(icons_mode),
+                            ID_ICONS_MODE,
+                            &windows::core::HSTRING::from(tr("Show as notification-area icons (Windows arranges them)")),
+                        );
+                        icons.set(sub, ID_ICONS_MODE as u32, false, ui::glyph::TRAY);
+                    }
                     let n = GetMenuItemCount(Some(appearance));
                     let _ = AppendMenuW(appearance, MF_STRING | MF_POPUP, sub.0 as usize, &windows::core::HSTRING::from(tr("Icons")));
                     icons.set(appearance, n as u32, true, ui::glyph::TRAY);
@@ -13075,6 +13081,20 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
     }
 }
 
+/// Started again while it runs: the running one opens its menu at the mouse. That is the way to the
+/// menu while the widget is hidden, as there is no notification-area icon (see brand::TRAY_ICONS).
+unsafe fn open_running_menu() {
+    unsafe {
+        let Ok(main) = FindWindowW(MAIN_CLASS, None) else { return };
+        // Only the program in front may hand that on; a menu of one in the back would not close
+        // with a click elsewhere.
+        let mut pid = 0;
+        GetWindowThreadProcessId(main, Some(&mut pid));
+        let _ = AllowSetForegroundWindow(pid);
+        let _ = PostMessageW(Some(main), WM_TRAY_MENU, WPARAM(0), LPARAM(0));
+    }
+}
+
 fn main() {
     unsafe {
         // The processor temperature's helper and its setup (see `cpuhelper.rs`).
@@ -13125,6 +13145,7 @@ fn main() {
         let already_running = GetLastError() == ERROR_ALREADY_EXISTS;
         let second_ok = std::env::var_os("BH_DEBUG").is_some() || std::env::var_os("BH_SECOND_INSTANCE").is_some();
         if already_running && !second_ok {
+            open_running_menu();
             return;
         }
         batteryhub::applog::init();

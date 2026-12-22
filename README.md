@@ -56,12 +56,13 @@ The app updates itself. It asks GitHub for a newer version each time it starts a
 
 ## Usage
 
-- **Right-click** the widget for everything: devices, *Appearance*, *Widget position*, *PC sensors*, *Notifications*, *Settings* and *Help*.
+- **Right-click** the widget for everything: devices, *Appearance*, *Widget position*, *PC sensors*, *Notifications*, *Settings*, *Help* and *Exit*. There is no icon in the notification area.
+- **Widget not visible**, for example because the taskbar is full? Start the app again from the Start menu, and the same menu opens at the mouse.
 - **Hover** a device for its card, or right-click it → *Dashboard...* for its history.
 - **Drag** a device along the widget to change the order. *Widget position* moves the widget.
 - A **green bolt** means charging, a **blue bolt** full, a **red percentage** low. A **dimmed** device is asleep and shows its last level.
 
-[BatteryHub's manual](https://github.com/ferloom/Wireless-Device-Battery-Monitor/blob/64b34d0edbbde8bab4440e606ced49ee2c56f811/README.md#using-it) explains every menu item. The menus are the same; only the name, the folders and the page for device requests differ.
+[BatteryHub's manual](https://github.com/ferloom/Wireless-Device-Battery-Monitor/blob/64b34d0edbbde8bab4440e606ced49ee2c56f811/README.md#using-it) explains every menu item. The menus are the same, except that there are no notification-area icons; the name, the folders and the page for device requests differ too.
 
 ## Supported devices
 

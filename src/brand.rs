@@ -14,6 +14,12 @@ pub const UPSTREAM_URL: &str = "https://github.com/ferloom/Wireless-Device-Batte
 /// The BatteryHub version this build is based on (the VERSION file, set by build.rs).
 pub const UPSTREAM_VERSION: &str = env!("BH_UPSTREAM_VERSION");
 
+/// BatteryHub shows notification-area icons when asked to, when the taskbar has no room for the
+/// widget and when no device is connected. This program shows none: its menu is a right-click on the
+/// widget, and while the widget is hidden, starting the program again opens it. (Notifications still
+/// come from a temporary icon that goes with them; Windows needs one.)
+pub const TRAY_ICONS: bool = false;
+
 /// Texts that speak about BatteryHub itself, not about this program.
 const ABOUT_BATTERYHUB: &[&str] = &["The original BatteryHub ({path}) is separate and stays as it is."];
 
@@ -27,6 +33,12 @@ struct Own {
 }
 
 const OWN: &[Own] = &[
+    // No notification-area icons here (TRAY_ICONS).
+    Own {
+        key: "The battery levels are shown as notification-area icons until there is room again. You can also move the widget: right-click it → Widget position.",
+        en: "The widget is hidden until there is room again. You can also move it: start Wireless Battery Monitor again and its menu opens → Widget position.",
+        de: "Das Widget ist ausgeblendet, bis wieder Platz ist. Du kannst es auch verschieben: Starte Wireless Battery Monitor noch einmal, dann öffnet sich das Menü → Widget-Position.",
+    },
     // Device requests go to this project's GitHub issues, not to BatteryHub's Discord.
     Own {
         key: "Is one of your devices not shown? Pick it below. Send copies what is shown here and opens the device-requests forum on BatteryHub's Discord: make a new post for the device and paste it there.",

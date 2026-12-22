@@ -33,6 +33,7 @@ Then open a pull request and merge it with **Create a merge commit**. Squash or 
 | Name, credit to BatteryHub, requests to GitHub instead of Discord | `src/brand.rs`. The sources and `lang/*.txt` keep BatteryHub's texts; `i18n::tr` passes each one through `brand::text` |
 | Own folders, registry keys, autostart entry, setup name | `src/install.rs`, `src/cpuhelper.rs` (names of the CPU temperature helper) |
 | Own window classes and mutex, so that both programs can run side by side | `src/bin/taskbar.rs` and the modules with windows |
+| No notification-area icons; starting the program again opens its menu instead | `TRAY_ICONS` in `src/brand.rs`, asked for in `src/bin/taskbar.rs`; `open_running_menu` there |
 | Updates from this repository; the check at every start is on unless switched off | `src/update.rs`, `auto_update` in `src/bin/taskbar.rs` |
 | Version 1 (the WinUI app) updates itself to this program | `installer/src/version1.rs`, `installer/version1/` |
 | Null checks and a parameter name that CodeQL understands (its alerts were false) | `res/file_version.rs`, `src/gui.rs`, `src/sysmon.rs`, `src/drivers/xbox_headset.rs`, `rnd` in `src/dashboard.rs` |
