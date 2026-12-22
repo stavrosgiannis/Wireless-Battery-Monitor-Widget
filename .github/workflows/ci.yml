@@ -2,7 +2,9 @@
 # every pull request and on master. The files are kept as the artifact "WirelessBatteryMonitor-Setup",
 # so a pull request can be tried on a PC. release.yml calls this workflow with the version to release.
 #
-# The job name "build" is the required status check of master: do not rename it.
+# The tests and the two setups run at the same time, each on its own machine. The last job, "build",
+# passes only when all of them did, and puts the files together. It is the required status check of
+# master: do not rename it.
 name: Build
 
 on:
@@ -32,14 +34,21 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  build:
+  tests:
+    name: Tests of the program
     runs-on: windows-latest
+    env: &quick-build
+      # Without link-time optimization the tests compile much faster. The setups below are built with it.
+      CARGO_PROFILE_RELEASE_LTO: 'off'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Rust
+      - &rust
+        name: Rust
         shell: pwsh
         run: |
           rustup toolchain install stable --profile minimal --target aarch64-pc-windows-msvc
@@ -48,7 +57,8 @@ jobs:
           rustc --version
 
       # Not for a release: its files are built from nothing but the sources.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - &cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: ${{ !inputs.version }}
         with:
           workspaces: |
@@ -61,9 +71,17 @@ jobs:
       - name: Documentation tests
         run: cargo test --release --locked --doc --target x86_64-pc-windows-msvc
 
-      - name: Build the setups (x64 and ARM64)
-        shell: pwsh
-        run: .\build-release.ps1
+  setup-tests:
+    name: Tests of the setup
+    runs-on: windows-latest
+    env: *quick-build
+    steps:
+      - *checkout
+      - *rust
+      - *cache
+
+      - name: Build the program the setup installs
+        run: cargo build --release --locked --bin wireless-battery-monitor --target x86_64-pc-windows-msvc
 
       - name: Tests of the setup
         shell: pwsh
@@ -71,14 +89,71 @@ jobs:
           $env:BH_PAYLOAD_DIR = Join-Path $PWD 'target\x86_64-pc-windows-msvc\release'
           cargo test --release --locked --manifest-path installer/Cargo.toml --target x86_64-pc-windows-msvc
 
+  setup:
+    name: Setup (${{ matrix.arch }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    steps:
+      - *checkout
+      - *rust
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: ${{ !inputs.version }}
+        with:
+          key: ${{ matrix.arch }}
+          workspaces: |
+            .
+            installer
+
+      - name: Build the setup
+        shell: pwsh
+        run: .\build-release.ps1 -Arch ${{ matrix.arch }}
+
       # Version 1 must be able to install this version with its own update function (installer/version1).
+      # Tried with the very files of the release. The ARM64 ones cannot run on this machine.
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: matrix.arch == 'x64'
         with:
           dotnet-version: 10.0.x
 
       - name: Update from version 1
+        if: matrix.arch == 'x64'
         shell: pwsh
         run: .\installer\version1\test\test.ps1 -Version $env:WBM_VERSION
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: part-${{ matrix.arch }}
+          path: release/
+          if-no-files-found: error
+          retention-days: 1
+
+  build:
+    needs: [tests, setup-tests, setup]
+    # Always: GitHub counts a required check that was skipped as passed.
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Did all jobs pass?
+        env:
+          ALL_PASSED: ${{ needs.tests.result == 'success' && needs.setup-tests.result == 'success' && needs.setup.result == 'success' }}
+        run: |
+          if [ "$ALL_PASSED" != true ]; then echo '::error::A job above failed or was cancelled.'; exit 1; fi
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: part-*
+          merge-multiple: true
+          path: release
+
+      # Each part has the checksum of its own setup only.
+      - name: Checksums of both setups
+        working-directory: release
+        run: |
+          sha256sum WirelessBatteryMonitor-Setup-*.exe > SHA256SUMS.txt
+          ls -l; cat SHA256SUMS.txt
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
