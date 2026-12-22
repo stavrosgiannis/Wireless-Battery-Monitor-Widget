@@ -8,6 +8,7 @@
 #
 # Start a release:   Actions → Release → Run workflow → Run (no input needed). The version is the last
 #                    v* tag plus one patch (v2.1.0 → 2.1.1); the run tags the commit and creates the release.
+#                    The first release of this app, after the last v1.* tag, is 2.0.0.
 #                    Optional: "bump" minor/major (v2.1.0 → 2.2.0 / 3.0.0) or an exact "version".
 # Or with a tag:     git tag v2.2.0 && git push origin v2.2.0
 # The version is passed to the build as WBM_VERSION (res/resources.rs); nothing is committed. The file
@@ -84,6 +85,8 @@ jobs:
               minor) v="$major.$((minor + 1)).0" ;;
               *)     v="$major.$minor.$((patch + 1))" ;;
             esac
+            # Version 1 was the WinUI app: whatever the bump, the first release after it is 2.0.0.
+            if [ "$major" -lt 2 ]; then v=2.0.0; fi
             echo "Last release tag: ${last:-none}; bump ${INPUT_BUMP:-patch} → $v"
             if [ -n "$last" ] && [ "$(git rev-parse "$last^{commit}")" = "$GITHUB_SHA" ]; then
               echo "::error::This commit is already released as $last. Merge a change first or give an exact version."; exit 1
