@@ -382,9 +382,9 @@ fn ease_out_back(t: f32) -> f32 {
     1.0 + (c1 + 1.0) * t.powi(3) + c1 * t.powi(2)
 }
 
-/// A repeatable pseudo-random number in 0..1 for particle `i` (`salt` tells its properties apart).
-fn rnd(i: u32, salt: u32) -> f32 {
-    let mut x = i.wrapping_mul(0x9E37_79B1) ^ salt.wrapping_mul(0x85EB_CA6B);
+/// A repeatable pseudo-random number in 0..1 for particle `i` (`property` tells its values apart).
+fn rnd(i: u32, property: u32) -> f32 {
+    let mut x = i.wrapping_mul(0x9E37_79B1) ^ property.wrapping_mul(0x85EB_CA6B);
     x ^= x >> 15;
     x = x.wrapping_mul(0x2C1B_3C6D);
     x ^= x >> 12;

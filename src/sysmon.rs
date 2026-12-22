@@ -17,6 +17,7 @@
 #![cfg(windows)]
 
 use std::collections::{BTreeMap, VecDeque};
+use std::ptr::NonNull;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -250,9 +251,10 @@ type NetworkCounters = BTreeMap<u64, (u64, u64)>;
 fn network_bytes() -> Option<NetworkCounters> {
     let mut table: *mut MIB_IF_TABLE2 = std::ptr::null_mut();
     unsafe {
-        if GetIfTable2(&mut table).0 != 0 || table.is_null() {
+        if GetIfTable2(&mut table).0 != 0 {
             return None;
         }
+        let table = NonNull::new(table)?.as_ptr();
         let rows = std::slice::from_raw_parts((&raw const (*table).Table).cast::<MIB_IF_ROW2>(), (*table).NumEntries as usize);
         let counters = rows
             .iter()

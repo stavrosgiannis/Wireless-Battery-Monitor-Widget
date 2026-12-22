@@ -15,6 +15,7 @@
 //!
 //! Nothing is sent to a device. Not confirmed on a headset here.
 use std::ffi::c_void;
+use std::ptr::NonNull;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -198,9 +199,10 @@ fn game_input() -> Option<*mut c_void> {
             let library: HMODULE = LoadLibraryExW(w!("GameInput.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
             let create: unsafe extern "system" fn(*mut *mut c_void) -> HRESULT = std::mem::transmute(GetProcAddress(library, s!("GameInputCreate"))?);
             let mut any = std::ptr::null_mut();
-            if create(&mut any).is_err() || any.is_null() {
+            if create(&mut any).is_err() {
                 return None;
             }
+            let any = NonNull::new(any)?.as_ptr();
             // Ask for v0 by its id, so that a newer library cannot hand over another layout.
             let query: unsafe extern "system" fn(*mut c_void, *const GUID, *mut *mut c_void) -> HRESULT = std::mem::transmute(slot(any, QUERY_INTERFACE));
             let mut v0 = std::ptr::null_mut();

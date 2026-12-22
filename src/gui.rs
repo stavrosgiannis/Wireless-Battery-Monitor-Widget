@@ -3,6 +3,7 @@
 //! areas and easing. Windows paint from a back buffer only when something changed, and animate
 //! with a timer only while an animation runs.
 use std::ffi::c_void;
+use std::ptr::NonNull;
 use std::time::Instant;
 
 use windows::Win32::Foundation::{COLORREF, HWND, RECT, SIZE};
@@ -282,11 +283,11 @@ impl Buffer {
                 let _ = DeleteDC(dc);
                 return None;
             };
-            if bits.is_null() {
+            let Some(bits) = NonNull::new(bits) else {
                 let _ = DeleteObject(HGDIOBJ(bmp.0));
                 let _ = DeleteDC(dc);
                 return None;
-            }
+            };
             let old = SelectObject(dc, HGDIOBJ(bmp.0));
             if old.is_invalid() {
                 let _ = DeleteObject(HGDIOBJ(bmp.0));
@@ -296,7 +297,7 @@ impl Buffer {
             SetBkMode(dc, TRANSPARENT);
             let bits = bits.cast::<u32>();
             bits.write_bytes(0, pixel_len);
-            Some(Buffer { dc, bmp, old, bits, pixel_len, w, h })
+            Some(Buffer { dc, bmp, old, bits: bits.as_ptr(), pixel_len, w, h })
         }
     }
 

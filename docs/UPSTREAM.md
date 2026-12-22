@@ -35,6 +35,7 @@ Then open a pull request and merge it with **Create a merge commit**. Squash or 
 | Own window classes and mutex, so that both programs can run side by side | `src/bin/taskbar.rs` and the modules with windows |
 | Updates from this repository; the check at every start is on unless switched off | `src/update.rs`, `auto_update` in `src/bin/taskbar.rs` |
 | Version 1 (the WinUI app) updates itself to this program | `installer/src/version1.rs`, `installer/version1/` |
+| Null checks and a parameter name that CodeQL understands (its alerts were false) | `res/file_version.rs`, `src/gui.rs`, `src/sysmon.rs`, `src/drivers/xbox_headset.rs`, `rnd` in `src/dashboard.rs` |
 | Logo | `res/wireless-battery-monitor.*`, sources in `res/logo/` |
 | README, workflows, release files | `README.md`, `.github/`, `build-release.ps1`. `RELEASE_NOTES.md` is BatteryHub's, unchanged |
 

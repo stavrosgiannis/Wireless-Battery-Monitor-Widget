@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::ptr::NonNull;
 
 use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VS_FIXEDFILEINFO, VerQueryValueW};
 use windows::core::{HSTRING, w};
@@ -16,11 +17,11 @@ pub fn product_version(path: &Path) -> Option<[u16; 4]> {
         let mut info = std::ptr::null_mut();
         let mut len = 0;
         if !VerQueryValueW(data.as_ptr().cast(), w!("\\"), &mut info, &mut len).as_bool()
-            || info.is_null() || (len as usize) < size_of::<VS_FIXEDFILEINFO>()
+            || (len as usize) < size_of::<VS_FIXEDFILEINFO>()
         {
             return None;
         }
-        let fixed = info.cast::<VS_FIXEDFILEINFO>().read_unaligned();
+        let fixed = NonNull::new(info)?.cast::<VS_FIXEDFILEINFO>().read_unaligned();
         if fixed.dwSignature != 0xFEEF04BD {
             return None;
         }
