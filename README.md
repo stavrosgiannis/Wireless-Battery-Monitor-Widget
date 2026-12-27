@@ -44,28 +44,29 @@ The app updates itself. It asks GitHub for a newer version each time it starts a
 
 ## Features
 
-- **On the taskbar.** Icon and percentage of every device, next to the clock or anywhere else on the taskbar, on one or all monitors, together or each device on its own.
+- **On the taskbar or anywhere else.** Icon and percentage of every device, next to the clock, elsewhere on the taskbar or on the desktop, on one or all monitors, together or each device on its own.
 - **Hover for details.** Time left, connection, and a chart of the last 12 hours with a forecast.
-- **Dashboard.** Seven days of battery history, charging sessions and statistics for each device.
+- **Dashboard.** 30 days of battery history (up to 5 years if you choose so), charging sessions and statistics for each device.
 - **Alerts.** Warning level per device, notification when full, evening charging reminder, sound.
-- **Your look.** Icons beside or above the percentage, battery rings, colors by level, own icons and card backgrounds, light and dark.
-- **PC sensors.** Optional CPU, GPU, RAM and network widgets, with temperatures.
-- **Mouse DPI** on the hover card for Razer and Logitech.
-- **Small and private.** About 1 to 1.5 MB of memory as measured by BatteryHub. No telemetry; the app only contacts GitHub, for the release list and updates.
+- **Your look.** Icons beside or above the percentage, battery rings, colors by level, own icons and card backgrounds, 28 light and dark themes.
+- **Mouse and keyboard settings** for models whose protocol is known: DPI stages, polling rate, sleep time, key mapping, lighting. Tests for mouse, keyboard and gamepad.
+- **Add-ons**, installed only if you want them: *Components* (CPU, GPU, RAM, network, disks, temperatures), *Music* (what is playing, with buttons and lyrics), *Microphone* (mute) and *Ping*. You can also [write your own](docs/ADDONS.md).
+- **Small.** About 2 MB of memory, or 5 MB with all four add-ons, [as measured by BatteryHub](docs/PERFORMANCE.md).
+- **Private.** No telemetry. The app contacts GitHub for the release list, updates and add-ons. Lyrics and sharper covers in *Music* ask lrclib.net and Apple, only if you switch them on, and *Ping* pings the servers on its list.
 - **23 languages**, and you can add your own.
 
 ## Usage
 
-- **Right-click** the widget for everything: devices, *Appearance*, *Widget position*, *PC sensors*, *Notifications*, *Settings* and *Help*.
+- **Right-click** the widget for the menu: your devices, *Dashboard...*, *Add-ons*, *Refresh*, *Settings* and *Help*. Everything about look, position and alerts is in *Settings*.
 - **Hover** a device for its card, or right-click it → *Dashboard...* for its history.
-- **Drag** a device along the widget to change the order. *Widget position* moves the widget.
+- **Drag** a device along the widget to change the order, or off the taskbar to put it anywhere on the screen.
 - A **green bolt** means charging, a **blue bolt** full, a **red percentage** low. A **dimmed** device is asleep and shows its last level.
 
-[BatteryHub's manual](https://github.com/ferloom/Wireless-Device-Battery-Monitor/blob/64b34d0edbbde8bab4440e606ced49ee2c56f811/README.md#using-it) explains every menu item. The menus are the same; only the name, the folders and the page for device requests differ.
+[BatteryHub's manual](docs/GUIDE.md#using-it) explains every menu item. The menus are the same; only the name, the folders, the downloads and the page for device requests differ.
 
 ## Supported devices
 
-About 300 device families, for example:
+Several hundred models, for example:
 
 | | |
 |---|---|
@@ -77,7 +78,7 @@ About 300 device families, for example:
 | **Pulsar, LAMZU, ATK, VXE, VGN, MCHOSE, AJAZZ, AULA, Rapoo, Keychron, Glorious, Endgame Gear, ZOWIE** | Mice and keyboards |
 | **Controllers** | Xbox · DualShock 4, DualSense · 8BitDo, GameSir, Flydigi |
 
-The [full list](https://github.com/ferloom/Wireless-Device-Battery-Monitor/blob/64b34d0edbbde8bab4440e606ced49ee2c56f811/README.md#supported-devices) names each model, how it is read, and which ones nobody has confirmed yet.
+The [full list](DEVICES.md) names each model, how it is read, and which ones nobody has confirmed yet.
 
 **Your device is missing?** Right-click the widget → *Help* → *Request support for a device*. The app opens a filled-in GitHub issue; nothing is sent until you submit it there. You can also [open a request](https://github.com/stavrosgiannis/Wireless-Battery-Monitor-Widget/issues/new?template=device-request.yml) by hand.
 
@@ -92,7 +93,7 @@ cargo run --release     # build and start
 cargo test              # tests
 ```
 
-`.\build-release.ps1` builds the setups for x64 and ARM64 into `release\`. It also needs `rustup target add aarch64-pc-windows-msvc` and the ARM64 build tools of Visual Studio.
+`.\build-release.ps1` builds the setups and the add-ons for x64 and ARM64 into `release\`. It also needs `rustup target add aarch64-pc-windows-msvc` and the ARM64 build tools of Visual Studio.
 
 The version comes only from the git tag: *Actions → Release → Run workflow* raises the last tag by one patch (or minor, major, or an exact version), tests, builds and publishes.
 
@@ -100,10 +101,10 @@ What differs from BatteryHub and how a newer BatteryHub is merged: **[docs/UPSTR
 
 ## Credits
 
-- [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor) by [ferloom](https://github.com/ferloom) and [its contributors](https://github.com/ferloom/Wireless-Device-Battery-Monitor/blob/64b34d0edbbde8bab4440e606ced49ee2c56f811/README.md#contributors), the base of this program
+- [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor) by [ferloom](https://github.com/ferloom) and [its contributors](CONTRIBUTORS.md), the base of this program
 - [The original BatteryHub](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor) by [krisgfx9](https://github.com/krisgfx9), which it is based on in turn
-- The projects whose protocol work is used are named with each device in the [device list](https://github.com/ferloom/Wireless-Device-Battery-Monitor/blob/64b34d0edbbde8bab4440e606ced49ee2c56f811/README.md#supported-devices)
-- [PawnIO](https://pawnio.eu) modules by namazso for the CPU temperature (LGPL-2.1-or-later, [assets/pawnio](assets/pawnio))
+- The projects whose protocol work is used are named with each device in the [device list](DEVICES.md)
+- [PawnIO](https://pawnio.eu) modules by namazso for the CPU temperature (LGPL-2.1-or-later, [addons/components/pawnio](addons/components/pawnio))
 
 ## License
 

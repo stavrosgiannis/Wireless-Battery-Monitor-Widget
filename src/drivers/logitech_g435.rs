@@ -178,7 +178,17 @@ fn transact(d: &HidDev, cmd: u8, body: &[u8], wait_ms: u64, want_mv: bool) -> Op
     Some(None)
 }
 
+/// One more session when the first brings no level, as the reference does: the dongle misses some.
 fn read_mv(c: &HidColl) -> Option<Option<i32>> {
+    let got = match session(c) {
+        Some(Some(mv)) => Some(Some(mv)),
+        first => session(c).or(first),
+    };
+    crate::util::debug_log(|| format!("G435 046D:0ADF: {got:?} mV"));
+    got
+}
+
+fn session(c: &HidColl) -> Option<Option<i32>> {
     let d = HidDev::open(c)?;
     transact(&d, 0x84, &[0x01], 50, false)?;
     let mut seq: u8 = 2;
@@ -193,7 +203,7 @@ fn read_mv(c: &HidColl) -> Option<Option<i32>> {
         transact(&d, 0x80, &next(CAT_WIRELESS, 1, &[GET_MODE]), 120, false)?;
         transact(&d, 0x80, &next(CAT_WIRELESS, 2, &[SET_MODE, 0x01]), 120, false)?;
         transact(&d, 0x80, &next(CAT_WIRELESS, 1, &[GET_MODE]), 120, false)?;
-        transact(&d, 0x80, &next(CAT_OTA, 1, &[0x00, 0x31]), 250, true)
+        transact(&d, 0x80, &next(CAT_OTA, 1, &[0x00, 0x31]), 600, true)
     })();
     // The session is always closed once it was opened.
     let _ = transact(&d, 0x85, &[0x02], 50, false);
@@ -205,6 +215,13 @@ struct AdfState {
     at: Option<Instant>,
     mv: Option<i32>,
     charge: ChargeEstimate,
+    /// Reads without an answer since the last one with it.
+    misses: u32,
+}
+
+/// The dongle misses some reads of a headset that is on: a few more a minute apart, before it is left alone.
+fn adf_interval(misses: u32) -> Duration {
+    if misses <= 3 { QUERY_EVERY } else { OFF_QUERY_EVERY }
 }
 
 static LAST_ADF: LazyLock<Mutex<AdfState>> = LazyLock::new(|| Mutex::new(AdfState::default()));
@@ -219,7 +236,7 @@ pub(crate) fn poll_adf(ctx: &mut PollContext) {
         *state = AdfState::default();
         return;
     }
-    let interval = if state.mv.is_some() { QUERY_EVERY } else { OFF_QUERY_EVERY };
+    let interval = adf_interval(state.misses);
     if !state.at.is_some_and(|at| at.elapsed() < interval) {
         let Some(mv) = colls.iter().find_map(read_mv) else {
             state.charge = ChargeEstimate::default();
@@ -228,6 +245,7 @@ pub(crate) fn poll_adf(ctx: &mut PollContext) {
         let at = Instant::now();
         state.at = Some(at);
         state.mv = mv;
+        state.misses = if mv.is_some() { 0 } else { state.misses + 1 };
         if let Some(mv) = mv {
             state.charge.observe(at, mv);
         } else {
@@ -578,6 +596,12 @@ pub(crate) fn poll_acb(ctx: &mut PollContext) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missed_answer_is_not_a_headset_switched_off() {
+        assert_eq!([0, 1, 3].map(adf_interval), [QUERY_EVERY; 3]);
+        assert_eq!(adf_interval(4), OFF_QUERY_EVERY);
+    }
 
     #[test]
     fn unconfirmed_entry_always_tries_to_restore_audio_with_bounded_retries() {
