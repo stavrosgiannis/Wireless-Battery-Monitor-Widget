@@ -1,6 +1,7 @@
 ﻿# Builds Wireless Battery Monitor and writes the release files (the files users download) to release\:
 #   release\WirelessBatteryMonitor-Setup-v2.0.0.exe        (x64)
 #   release\WirelessBatteryMonitor-Setup-v2.0.0-arm64.exe  (Windows on ARM)
+#   release\WirelessBatteryMonitor-<name>-Addon-x64.dll, -aarch64.dll  (the official add-ons, addons\)
 #   release\SHA256SUMS.txt
 #   release\WirelessBatteryMonitor-2.0.0-win-x64.zip, -win-arm64.zip  (the setup again, for the updater of
 #                                                          version 1, see installer\version1\README.md)
@@ -24,8 +25,18 @@ if (-not $env:CARGO_TARGET_DIR -and $PSScriptRoot.Length -gt 100) {
 $triples = @{ x64 = 'x86_64-pc-windows-msvc'; arm64 = 'aarch64-pc-windows-msvc' }
 $suffix = @{ x64 = ''; arm64 = '-arm64' }
 $setups = @{}
+# The official add-ons are built first: the program is built knowing their checksums, so an add-on
+# installed from a file can be checked to be the real one. It downloads them from the release it came
+# with (src\addons.rs), so they need these names.
+$addonArch = @{ x64 = 'x64'; arm64 = 'aarch64' }
+$addons = [ordered]@{ components = 'Components'; music = 'Music'; microphone = 'Microphone'; ping = 'Ping' }
 foreach ($a in $Arch) {
     $triple = $triples[$a]
+    foreach ($addon in $addons.Keys) {
+        cargo build --release --locked --manifest-path "addons\$addon\Cargo.toml" --target $triple --target-dir target\addons
+        if ($LASTEXITCODE) { throw "add-on build failed ($addon, $triple)" }
+        Set-Item "env:BH_ADDON_SHA_$($addon.ToUpper())" (Get-FileHash "target\addons\$triple\release\batteryhub_addon_$addon.dll" -Algorithm SHA256).Hash.ToLower()
+    }
     cargo build --release --locked --bin wireless-battery-monitor --target $triple
     if ($LASTEXITCODE) { throw "cargo build failed ($triple)" }
     $target = (cargo metadata --format-version 1 --no-deps | ConvertFrom-Json).target_directory
@@ -35,6 +46,8 @@ foreach ($a in $Arch) {
     # The setup is its own cargo project, so it may build into a different target directory.
     $setupTarget = (cargo metadata --format-version 1 --no-deps --manifest-path installer\Cargo.toml | ConvertFrom-Json).target_directory
     $setups[$a] = Join-Path $setupTarget "$triple\release\WirelessBatteryMonitor-Setup.exe"
+    # A PC without the Visual C++ Redistributable could not start it.
+    if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($setups[$a])) -match 'VCRUNTIME140') { throw "the setup needs VCRUNTIME140.dll ($triple)" }
 }
 
 $version = if ($env:WBM_VERSION) { $env:WBM_VERSION.Trim() } else { '0.0.0' }
@@ -42,8 +55,11 @@ Remove-Item release -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory release | Out-Null
 foreach ($a in $Arch) {
     Copy-Item $setups[$a] "release\WirelessBatteryMonitor-Setup-v$version$($suffix[$a]).exe"
+    foreach ($addon in $addons.Keys) {
+        Copy-Item "target\addons\$($triples[$a])\release\batteryhub_addon_$addon.dll" "release\WirelessBatteryMonitor-$($addons[$addon])-Addon-$($addonArch[$a]).dll"
+    }
 }
-$sums = Get-ChildItem release\*.exe | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name }
+$sums = Get-ChildItem release\*.exe, release\*.dll | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name }
 # Unix line ends, for sha256sum -c in the release workflow.
 [IO.File]::WriteAllText((Join-Path $PWD 'release\SHA256SUMS.txt'), (($sums -join "`n") + "`n"))
 

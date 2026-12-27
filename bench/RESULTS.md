@@ -4,7 +4,51 @@ Measured on 2026-11-21 on Windows 11 (build 26300), x64, with the same devices c
 
 Each program was sampled every 2 s with [`measure.ps1`](measure.ps1), which reports the numbers Task Manager shows. "Steady" means after start-up (t ≥ 30 s).
 
-## Latest: side by side, v2.2 vs. C++ 1.1.1
+## Latest: side by side, v3.0 vs. C++ 1.1.5
+
+Measured on 2026-12-23, both programs at once, sampled every 2 s for 120 s after 35 s to start. The Rust program was a test build of 3.0 (build 128) with the release's optimization and debug assertions on, because only such a build can run on a copy of the settings; the C++ version was the installed 1.1.5 with its own settings, showing the devices only. A second installed copy of BatteryHub kept running on the same PC during both runs, and the PC was in light use. Whether a song played during the run with the add-ons was not recorded; an animated music widget costs more. Raw samples: [`side-by-side-rust-v3.0.csv`](side-by-side-rust-v3.0.csv), [`side-by-side-rust-v3.0-addons.csv`](side-by-side-rust-v3.0-addons.csv), [`side-by-side-cpp-1.1.5.csv`](side-by-side-cpp-1.1.5.csv), [`side-by-side-cpp-1.1.5-run2.csv`](side-by-side-cpp-1.1.5-run2.csv).
+
+| | **Rust v3.0**, add-ons off | C++ 1.1.5, same run | **Rust v3.0**, add-ons on | C++ 1.1.5, same run |
+|---|---:|---:|---:|---:|
+| RAM in Task Manager, median | **1.54 MB** | 2.79 MB | 3.95 MB | **2.85 MB** |
+| RAM in Task Manager, average | **1.43 MB** | 2.74 MB | 3.61 MB | **2.84 MB** |
+| RAM in Task Manager, max | **2.69 MB** | 3.56 MB | 5.39 MB | **3.16 MB** |
+| Working set incl. shared system DLLs, average | **5.32 MB** | 10.55 MB | **10.35 MB** | 10.56 MB |
+| Private bytes (commit), average | **5.40 MB** | 6.44 MB | 10.13 MB | **6.54 MB** |
+| CPU time per minute | **1.27 s** | 1.88 s | **1.81 s** | 1.92 s |
+| Threads (max) | **17** | 18 | 25 | **17** |
+| Handles (max) | 426 | **390** | 675 | **405** |
+
+## v3.1, test build 170
+
+Measured on 2026-12-26: the installed test build with its real settings on two monitors, no C++ version beside it, sampled every 2 s for 120 s, one run each; the PC was in light use. Add-ons: Components with loads, temperatures and two disks, Music with lyrics, Microphone, Ping. Raw samples: [`rust-v3.1.csv`](rust-v3.1.csv), [`rust-v3.1-addons-music.csv`](rust-v3.1-addons-music.csv), [`rust-v3.1-addons-paused.csv`](rust-v3.1-addons-paused.csv).
+
+| | Add-ons off | Four add-ons, music playing | Four add-ons, music paused |
+|---|---:|---:|---:|
+| RAM in Task Manager, median | **2.18 MB** | 4.70 MB | 4.86 MB |
+| RAM in Task Manager, average / max | 2.07 / 2.55 MB | 4.54 / 5.31 MB | 4.84 / 5.87 MB |
+| Working set incl. shared system DLLs, average | 8.25 MB | 14.88 MB | 15.19 MB |
+| Private bytes (commit), average | 5.75 MB | 12.86 MB | 13.06 MB |
+| CPU time per minute | **0.22 s** | 1.47 s | 1.57 s |
+| Threads / handles (max) | 14 / 445 | 26 / 686 | 25 / 645 |
+
+The CPU time is Windows' own count, which misses many of the very short moments a frame takes; that is why paused music does not come out lower. Counted in processor cycles over 6 to 20 s, the same settings took 0.25-0.27 % of the processor with music and 0.12 % paused (test build 168: 0.32 % and 0.20 %).
+
+What changed: memory is handed back only when it is clearly over what the program needs, not several times a second (over 2000 page faults a second before, about 350 now); a new reading redraws only its own widget; a picture off the taskbar is copied fewer times on its way to the screen.
+
+## v3.1 with four add-ons, test build 164
+
+Measured on 2026-12-26: the installed test build 164 with its real settings (Components with loads, temperatures and two disks, Music, Microphone, Ping), no C++ version beside it, sampled every 2 s for 120 s. Raw samples: [`rust-v3.1-addons.csv`](rust-v3.1-addons.csv). The build before it (163) and 164 were also run for one minute each with the same settings.
+
+| | 164, 120 s | 164, 60 s | 163, 60 s |
+|---|---:|---:|---:|
+| RAM in Task Manager, median | **3.86 MB** | 3.97 MB | 4.81 MB |
+| RAM in Task Manager, average / max | 3.30 / 6.42 MB | 2.96 / 5.12 MB | 4.51 / 5.77 MB |
+| Private bytes (commit), average | 13.35 MB | 13.13 MB | 15.11 MB |
+| CPU time per minute | **1.42 s** | 1.48 s | 2.21 s |
+| Threads / handles (max) | 22 / 624 | 25 / 657 | 25 / 664 |
+
+## Side by side, v2.2 vs. C++ 1.1.1
 
 Measured on 2026-11-30, set up as for v2.1 below. Raw samples: [`side-by-side-rust-v2.2.csv`](side-by-side-rust-v2.2.csv), [`side-by-side-cpp-1.1.1-v2.2.csv`](side-by-side-cpp-1.1.1-v2.2.csv). The C++ app's CPU time varies from run to run (1.19–1.56 s a minute over two days).
 

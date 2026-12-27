@@ -15,7 +15,13 @@ pub const UPSTREAM_URL: &str = "https://github.com/ferloom/Wireless-Device-Batte
 pub const UPSTREAM_VERSION: &str = env!("BH_UPSTREAM_VERSION");
 
 /// Texts that speak about BatteryHub itself, not about this program.
-const ABOUT_BATTERYHUB: &[&str] = &["The original BatteryHub ({path}) is separate and stays as it is."];
+const ABOUT_BATTERYHUB: &[&str] = &[
+    "The original BatteryHub ({path}) is separate and stays as it is.",
+    // The page of its authors, and the link to its website in the settings.
+    "Go to the BatteryHub website",
+    "Everyone who helped build BatteryHub",
+    "Another version of BatteryHub (C++) is running. Only one can run at a time.\n\nClose it and use this one?",
+];
 
 /// A text that says something else here than in BatteryHub. Languages other than German show the
 /// English one.
@@ -52,6 +58,11 @@ const OWN: &[Own] = &[
         key: "The full report (with every device BatteryHub sees) is copied. Paste it on Discord if we ask for more details.",
         en: "The full report (with every device Wireless Battery Monitor sees) is copied. Paste it into the GitHub issue if you are asked for more details.",
         de: "Der vollständige Bericht (mit allen Geräten, die Wireless Battery Monitor sieht) ist kopiert. Füge ihn ins GitHub-Issue ein, wenn du nach mehr Details gefragt wirst.",
+    },
+    Own {
+        key: "Every unofficial add-on was not tested by the creators of BatteryHub and may contain malicious software. It talks to BatteryHub through a pipe: it is a program of its own. Only the official add-ons are loaded straight into BatteryHub's process, to use less of your PC. If you would like your add-on to become an official one, ask for it on Discord.",
+        en: "Unofficial add-ons were not tested by the makers of Wireless Battery Monitor and may contain malicious software. Such an add-on talks to Wireless Battery Monitor through a pipe: it is a program of its own. Only the official add-ons are loaded straight into its process, to use less of your PC.",
+        de: "Inoffizielle Add-ons wurden von den Machern von Wireless Battery Monitor nicht getestet und können Schadsoftware enthalten. Ein solches Add-on spricht über eine Pipe mit Wireless Battery Monitor: Es ist ein eigenes Programm. Nur die offiziellen Add-ons werden direkt in dessen Prozess geladen, um deinen PC weniger zu belasten.",
     },
     // BatteryHub's "is free" notice and tip page: here the credit to BatteryHub.
     Own {

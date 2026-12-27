@@ -21,5 +21,5 @@ fn main() {
         println!("cargo:rustc-env=BH_RELEASE_KEY={hex}");
     }
     let dir = root.join("res");
-    resources::embed(&dir, "Wireless Battery Monitor - battery levels of wireless devices", None);
+    resources::embed_for(&dir, "Wireless Battery Monitor - battery levels of wireless devices", None, &["wireless-battery-monitor", "batteryhub-json"]);
 }
