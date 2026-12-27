@@ -1775,7 +1775,7 @@ impl Dash {
     }
 
     /// The font of up to `size` units in which `text` fits into `room` px, and its width there.
-    fn fitting(&mut self, b: &mut Buffer, text: &str, room: i32, size: f32, weight: i32) -> (HFONT, i32) {
+    pub(super) fn fitting(&mut self, b: &mut Buffer, text: &str, room: i32, size: f32, weight: i32) -> (HFONT, i32) {
         let least = self.px(9.0).max(6);
         let mut px = self.px(size);
         loop {

@@ -2888,10 +2888,11 @@ impl Dash {
         let room = gear.left - self.px(4.0) - x;
         self.footer_room = room;
         // The name in two lines ("Wireless" / "Battery Monitor") and the version of this program.
-        let (nf, sf) = (self.fonts.get(self.px(13.0), 600, Face::Text), self.fonts.get(self.px(11.0), 400, Face::Text));
+        let [first, second] = name_lines();
+        let (nf, _) = self.fitting(b, second, room, 13.0, 600);
+        let sf = self.fonts.get(self.px(11.0), 400, Face::Text);
         let flags = DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS;
         let top = r.top + h / 2 - self.px(24.0);
-        let [first, second] = name_lines();
         b.text(first, nf, t.text, rect(x, top, room, self.px(16.0)), flags);
         b.text(second, nf, t.text, rect(x, top + self.px(16.0), room, self.px(16.0)), flags);
         b.text(&crate::install::version_label(), sf, t.dim, rect(x, top + self.px(33.0), room, self.px(15.0)), flags);
@@ -4954,7 +4955,8 @@ mod tests {
             d.paint(&mut b, w, h);
             let nav = d.hits.rect_of(ID_TAB).unwrap();
             let nav_room = nav.right - nav.left - d.px(43.0) - d.px(8.0);
-            let (nf, bf, sf) = (d.fonts.get(d.px(14.0), 600, Face::Text), d.fonts.get(d.px(13.0), 600, Face::Text), d.fonts.get(d.px(11.0), 400, Face::Text));
+            let (nf, sf) = (d.fonts.get(d.px(14.0), 600, Face::Text), d.fonts.get(d.px(11.0), 400, Face::Text));
+            let (bf, _) = d.fitting(&mut b, name_lines()[1], d.footer_room, 13.0, 600);
             for line in name_lines() {
                 assert!(b.measure(line, bf).cx <= d.footer_room, "{line} at {s}");
             }

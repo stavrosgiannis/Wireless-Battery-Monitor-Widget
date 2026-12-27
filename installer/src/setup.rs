@@ -741,9 +741,9 @@ mod tests {
     #[test]
     fn a_picked_folder_gets_a_folder_of_its_own() {
         let dir = |a: &str| parse_opts([a.to_string()].into_iter()).dir;
-        assert_eq!(dir(r"/DIR=D:\Apps"), Some(PathBuf::from(r"D:\Apps\BatteryHub")));
-        assert_eq!(dir(r"/dir=D:\Apps\batteryhub"), Some(PathBuf::from(r"D:\Apps\batteryhub")));
-        assert_eq!(dir(r"/DIR=D:\"), Some(PathBuf::from(r"D:\BatteryHub")));
+        assert_eq!(dir(r"/DIR=D:\Apps"), Some(PathBuf::from(r"D:\Apps").join(inst::PRODUCT)));
+        assert_eq!(dir(r"/dir=D:\Apps\wireless battery monitor"), Some(PathBuf::from(r"D:\Apps\wireless battery monitor")));
+        assert_eq!(dir(r"/DIR=D:\"), Some(PathBuf::from(r"D:\").join(inst::PRODUCT)));
         assert_eq!((dir("/DIR=Apps"), dir("/DIR=")), (None, None));
     }
 

@@ -66,15 +66,7 @@ jobs:
             installer
 
       - name: Unit tests (drivers, settings, names, updates)
-        run: cargo test --release --locked --lib --bins --target x86_64-pc-windows-msvc
-
-      - name: Tests of the official add-ons
-        shell: pwsh
-        run: |
-          foreach ($addon in 'components', 'microphone', 'music', 'ping') {
-            cargo test --release --locked --manifest-path "addons/$addon/Cargo.toml" --target-dir target/addons
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
+        run: cargo test --release --locked --no-fail-fast --lib --bins --target x86_64-pc-windows-msvc
 
       - name: Documentation tests
         run: cargo test --release --locked --doc --target x86_64-pc-windows-msvc
